@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ロードバイク 3Dジオメトリ＆フィッティングシミュレーター</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="app-container">
+    <!-- 左側: 3Dビューポート (約70%) -->
+    <main class="viewport-area">
+      <div id="canvas-container"></div>
+
+      <!-- カメラプリセットボタン -->
+      <div class="camera-presets">
+        <button data-cam="side" class="cam-btn active">真横</button>
+        <button data-cam="angle" class="cam-btn">斜め</button>
+        <button data-cam="front" class="cam-btn">正面</button>
+        <button data-cam="top" class="cam-btn">真上</button>
+      </div>
+
+      <!-- リアルタイム計測・警告表示 (HUD) -->
+      <div class="hud-panel">
+        <div class="hud-title">リアルタイム計測</div>
+        <div class="hud-row">
+          <span class="hud-label">サドル〜ハンドル落差</span>
+          <span class="hud-value" id="hud-drop">-- mm</span>
+        </div>
+        <div class="hud-row">
+          <span class="hud-label">サドル〜ブラケット距離</span>
+          <span class="hud-value" id="hud-reach">-- mm</span>
+        </div>
+        <div class="hud-row">
+          <span class="hud-label">最大膝角度 (1周)</span>
+          <span class="hud-value" id="hud-knee-max">--°</span>
+        </div>
+        <div class="hud-row">
+          <span class="hud-label">現在膝角度 (参考)</span>
+          <span class="hud-value" id="hud-knee">--°</span>
+        </div>
+        <div class="hud-row">
+          <span class="hud-label">肘の余裕 (曲げ角)</span>
+          <span class="hud-value" id="hud-elbow">--°</span>
+        </div>
+        <div id="hud-warning" class="hud-warning hidden">
+          ⚠️ リーチオーバー / 関節の伸び切りを検出
+        </div>
+      </div>
+    </main>
+
+    <!-- 右側: コントロールパネル (約30%) -->
+    <aside class="control-panel">
+      <header class="panel-header">
+        <h1>3D Bike Fit Sim</h1>
+        <p class="subtitle">実寸ジオメトリ &amp; IKシミュレーター</p>
+      </header>
+
+      <nav class="tabs">
+        <button class="tab-btn active" data-tab="rider">ライダー体型</button>
+        <button class="tab-btn" data-tab="frame">フレーム</button>
+        <button class="tab-btn" data-tab="parts">ポジション・パーツ</button>
+      </nav>
+
+      <div class="tab-content-wrapper">
+        <!-- タブ1: ライダー体型 -->
+        <section id="tab-rider" class="tab-content active">
+          <div class="control-group">
+            <label>身長 <span class="val" id="val-height">1780 mm</span></label>
+            <input type="range" id="inp-height" min="1500" max="1950" step="5" value="1780" />
+          </div>
+          <div class="control-group">
+            <label>股下 (Inseam) <span class="val" id="val-inseam">810 mm</span></label>
+            <input type="range" id="inp-inseam" min="650" max="950" step="1" value="810" />
+          </div>
+          <div class="control-group">
+            <label>大腿長 (股関節〜膝) <span class="val" id="val-thighLength">437 mm</span></label>
+            <input type="range" id="inp-thighLength" min="330" max="540" step="1" value="437" />
+          </div>
+          <div class="control-group">
+            <label>下腿長 (膝〜足首) <span class="val" id="val-shinLength">437 mm</span></label>
+            <input type="range" id="inp-shinLength" min="300" max="540" step="1" value="437" />
+          </div>
+          <div class="control-group">
+            <label>腕長 (肩〜握り) <span class="val" id="val-armLength">660 mm</span></label>
+            <input type="range" id="inp-armLength" min="480" max="800" step="1" value="660" />
+          </div>
+          <div class="control-group">
+            <label>上腕長 (肩〜肘) <span class="val" id="val-upperArmLength">330 mm</span></label>
+            <input type="range" id="inp-upperArmLength" min="220" max="400" step="1" value="330" />
+          </div>
+          <div class="control-group">
+            <label>前腕長+手 (肘〜握り) <span class="val" id="val-forearmLength">330 mm</span></label>
+            <input type="range" id="inp-forearmLength" min="240" max="400" step="1" value="330" />
+          </div>
+          <div class="control-group">
+            <label>胴長 (股関節〜肩) <span class="val" id="val-torsoLength">534 mm</span></label>
+            <input type="range" id="inp-torsoLength" min="420" max="650" step="1" value="534" />
+          </div>
+          <div class="control-group">
+            <label>上半身の前傾角 <span class="val" id="val-torsoAngle">42°</span></label>
+            <input type="range" id="inp-torsoAngle" min="20" max="65" step="1" value="42" />
+          </div>
+          <div class="control-group">
+            <label>クランク回転角 <span class="val" id="val-crankAngle">90°</span></label>
+            <input type="range" id="inp-crankAngle" min="0" max="360" step="1" value="90" />
+          </div>
+          <div class="control-group checkbox-group">
+            <label>
+              <input type="checkbox" id="inp-autoRotate" />
+              ペダリング自動回転
+            </label>
+          </div>
+        </section>
+
+        <!-- タブ2: フレーム -->
+        <section id="tab-frame" class="tab-content">
+          <div class="control-group">
+            <label>フレームプリセット</label>
+            <select id="inp-framePreset">
+              <option value="tarmac">Specialized Tarmac SL8 (54)</option>
+              <option value="dogma">Pinarello Dogma F (530)</option>
+              <option value="madone">Trek Madone Gen 8 (M/L)</option>
+              <option value="domane_al5">Trek Domane AL 5 Gen 4 (56)</option>
+              <option value="custom">カスタム</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label>スタック (Stack) <span class="val" id="val-stack">544 mm</span></label>
+            <input type="range" id="inp-stack" min="480" max="630" step="1" value="544" />
+          </div>
+          <div class="control-group">
+            <label>リーチ (Reach) <span class="val" id="val-reach">387 mm</span></label>
+            <input type="range" id="inp-reach" min="350" max="430" step="1" value="387" />
+          </div>
+          <div class="control-group">
+            <label>ヘッド角 <span class="val" id="val-headTubeAngle">73.0°</span></label>
+            <input type="range" id="inp-headTubeAngle" min="70.0" max="75.0" step="0.1" value="73.0" />
+          </div>
+          <div class="control-group">
+            <label>ヘッドチューブ長 <span class="val" id="val-headTubeLength">143 mm</span></label>
+            <input type="range" id="inp-headTubeLength" min="90" max="220" step="1" value="143" />
+          </div>
+          <div class="control-group">
+            <label>シート角 <span class="val" id="val-seatTubeAngle">73.5°</span></label>
+            <input type="range" id="inp-seatTubeAngle" min="71.0" max="76.0" step="0.1" value="73.5" />
+          </div>
+          <div class="control-group">
+            <label>BBドロップ <span class="val" id="val-bbDrop">72 mm</span></label>
+            <input type="range" id="inp-bbDrop" min="55" max="85" step="1" value="72" />
+          </div>
+          <div class="control-group">
+            <label>チェーンステー長 <span class="val" id="val-chainstayLength">410 mm</span></label>
+            <input type="range" id="inp-chainstayLength" min="395" max="435" step="1" value="410" />
+          </div>
+          <div class="control-group">
+            <label>フォークオフセット <span class="val" id="val-forkOffset">44 mm</span></label>
+            <input type="range" id="inp-forkOffset" min="35" max="55" step="1" value="44" />
+          </div>
+        </section>
+
+        <!-- タブ3: ポジション・パーツ -->
+        <section id="tab-parts" class="tab-content">
+          <div class="control-group">
+            <label>サドル高 (BB〜座面) <span class="val" id="val-saddleHeight">693 mm</span></label>
+            <input type="range" id="inp-saddleHeight" min="580" max="850" step="1" value="693" />
+          </div>
+          <div class="control-group">
+            <label>サドル前後オフセット <span class="val" id="val-saddleSetback">20 mm</span></label>
+            <input type="range" id="inp-saddleSetback" min="-30" max="60" step="1" value="20" />
+          </div>
+          <div class="control-group">
+            <label>コラムスペーサー厚 <span class="val" id="val-spacerHeight">20 mm</span></label>
+            <input type="range" id="inp-spacerHeight" min="0" max="50" step="1" value="20" />
+          </div>
+          <div class="control-group">
+            <label>ステム長 <span class="val" id="val-stemLength">100 mm</span></label>
+            <input type="range" id="inp-stemLength" min="60" max="140" step="5" value="100" />
+          </div>
+          <div class="control-group">
+            <label>ステム角 <span class="val" id="val-stemAngle">-6°</span></label>
+            <input type="range" id="inp-stemAngle" min="-17" max="6" step="1" value="-6" />
+          </div>
+          <div class="control-group">
+            <label>ハンドル幅 <span class="val" id="val-handleWidth">400 mm</span></label>
+            <input type="range" id="inp-handleWidth" min="340" max="460" step="10" value="400" />
+          </div>
+          <div class="control-group">
+            <label>リムハイト <span class="val" id="val-rimHeight">50 mm</span></label>
+            <input type="range" id="inp-rimHeight" min="20" max="80" step="1" value="50" />
+          </div>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
