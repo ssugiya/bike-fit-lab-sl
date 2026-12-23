@@ -1,0 +1,336 @@
+// ==========================================
+// 純粋幾何学・人体運動学計算モジュール (単位: mm, deg)
+// ==========================================
+
+export const deg2rad = (deg) => (deg * Math.PI) / 180;
+export const rad2deg = (rad) => (rad * 180) / Math.PI;
+
+function vecAdd(a, b) {
+  return { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z };
+}
+function vecSub(a, b) {
+  return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z };
+}
+function vecScale(v, s) {
+  return { x: v.x * s, y: v.y * s, z: v.z * s };
+}
+function vecDot(a, b) {
+  return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+function vecLen(v) {
+  return Math.hypot(v.x, v.y, v.z);
+}
+function vecNorm(v) {
+  const l = vecLen(v);
+  return l > 1e-9 ? vecScale(v, 1 / l) : { x: 0, y: 0, z: 0 };
+}
+function vecCross(a, b) {
+  return {
+    x: a.y * b.z - a.z * b.y,
+    y: a.z * b.x - a.x * b.z,
+    z: a.x * b.y - a.y * b.x,
+  };
+}
+function clamp(val, min, max) {
+  return Math.max(min, Math.min(max, val));
+}
+
+/**
+ * 2ベクトル間の角度 (deg)
+ */
+export function angleBetweenDeg(u, v) {
+  const nu = vecNorm(u);
+  const nv = vecNorm(v);
+  return rad2deg(Math.acos(clamp(vecDot(nu, nv), -1, 1)));
+}
+
+/**
+ * バイクジオメトリ座標・検証値の算出
+ */
+export function computeBikeGeometry(frame, setup) {
+  const warnings = [];
+  const BB = { x: 0, y: 0, z: 0 };
+
+  const htRad = deg2rad(frame.headTubeAngle);
+  const stRad = deg2rad(frame.seatTubeAngle);
+
+  // 1. ヘッドチューブ上下端
+  const HT_top = { x: frame.reach, y: frame.stack, z: 0 };
+  const dirHT = { x: Math.cos(htRad), y: -Math.sin(htRad), z: 0 };
+  const HT_bottom = vecAdd(HT_top, vecScale(dirHT, frame.headTubeLength));
+
+  // 2. シートチューブ上端
+  const dirST = { x: -Math.cos(stRad), y: Math.sin(stRad), z: 0 };
+  const ST_top = vecAdd(BB, vecScale(dirST, frame.seatTubeLength));
+
+  // 3. リアハブ
+  if (frame.chainstayLength <= Math.abs(frame.bbDrop)) {
+    warnings.push(`チェーンステー長 (${frame.chainstayLength}mm) がBBドロップ (${frame.bbDrop}mm) 以下です。`);
+  }
+  const rearHubX = -Math.sqrt(Math.max(0, frame.chainstayLength ** 2 - frame.bbDrop ** 2));
+  const RearHub = { x: rearHubX, y: frame.bbDrop, z: 0 };
+
+  // 4. フロントハブ（ステアリング軸に垂直なフォークオフセット -> 車軸高さでの水平シフト = forkOffset / sin(htRad)）
+  const sinHT = Math.sin(htRad);
+  const tAxis = sinHT > 1e-4 ? (HT_bottom.y - frame.bbDrop) / sinHT : 0;
+  const P_axis = vecAdd(HT_bottom, vecScale(dirHT, tAxis));
+  const FrontHub = {
+    x: P_axis.x + (sinHT > 1e-4 ? frame.forkOffset / sinHT : frame.forkOffset),
+    y: frame.bbDrop,
+    z: 0,
+  };
+
+  // トレイル・ホイールベース・BBハイト
+  const trail = sinHT > 1e-4
+    ? (setup.wheelOuterRadius * Math.cos(htRad) - frame.forkOffset) / sinHT
+    : 0;
+  const wheelbase = vecLen(vecSub(FrontHub, RearHub));
+  const bbHeight = setup.wheelOuterRadius - frame.bbDrop;
+
+  if (wheelbase <= 0) warnings.push('ホイールベースが0以下です。');
+  if (trail <= 0) warnings.push(`トレイルが0以下 (${trail.toFixed(1)}mm) です。ヘッド角またはフォークオフセットを確認してください。`);
+
+  // 5. サドル位置 & シートポスト上端
+  // saddleSetback: BBからサドル先端までの水平距離 (mm)
+  // saddleHeight: BB中心からサドル上面基準点までの実距離 (mm)
+  const SADDLE_NOSE_FROM_SIT = 175; // ASSUMPTION: ショートノーズサドル座面基準点〜先端長
+  const saddleX = -setup.saddleSetback - SADDLE_NOSE_FROM_SIT;
+  const saddleY = Math.sqrt(Math.max(0, setup.saddleHeight ** 2 - saddleX ** 2));
+  const Saddle = { x: saddleX, y: saddleY, z: 0 };
+  const seatpostTop = vecAdd(BB, vecScale(dirST, setup.saddleHeight - 18));
+
+  // 6. ステム・ハンドル・ブラケット（スペーサー + ヘッドセット上蓋 + ステムクランプ半高）
+  const HEADSET_CAP_HEIGHT = 10; // ASSUMPTION: ヘッドセット上蓋厚 (mm)
+  const STEM_CLAMP_HALF_HEIGHT = 20; // ASSUMPTION: ステムコラムクランプ半高 (mm)
+  const stemOffsetAlongHT = setup.spacerHeight + HEADSET_CAP_HEIGHT + STEM_CLAMP_HALF_HEIGHT;
+  const StemBase = vecAdd(HT_top, vecScale(dirHT, -stemOffsetAlongHT));
+  const stemGroundAngleRad = deg2rad(90 - frame.headTubeAngle + setup.stemAngle);
+  const dirStem = { x: Math.cos(stemGroundAngleRad), y: Math.sin(stemGroundAngleRad), z: 0 };
+  const StemTip = vecAdd(StemBase, vecScale(dirStem, setup.stemLength));
+  const Hood = vecAdd(StemTip, { x: setup.handleReach, y: 15, z: 0 });
+
+  if (warnings.length > 0) {
+    console.warn('[BikeGeometry Warning]', warnings.join(' / '));
+  }
+
+  return {
+    BB,
+    HT_top,
+    HT_bottom,
+    dirHT,
+    ST_top,
+    dirST,
+    RearHub,
+    FrontHub,
+    seatpostTop,
+    Saddle,
+    StemBase,
+    StemTip,
+    Hood,
+    metrics: {
+      wheelbase,
+      trail,
+      bbHeight,
+      saddleHeight: setup.saddleHeight,
+      saddleSetback: -Saddle.x,
+      saddleDrop: Saddle.y - StemTip.y,
+      saddleToHoodX: Hood.x - Saddle.x,
+    },
+    warnings,
+  };
+}
+
+/**
+ * 3D 2リンク逆運動学ソルバー（骨格長L1, L2を厳密維持）
+ */
+export function solve2LinkIK3D(A, B, L1, L2, bendRefDir) {
+  const AB = vecSub(B, A);
+  const d = vecLen(AB);
+
+  if (d >= L1 + L2 - 0.5) {
+    const dir = vecNorm(AB);
+    const C = vecAdd(A, vecScale(dir, L1));
+    return { C, overreach: true, tooClose: false, interiorAngleDeg: 180 };
+  }
+
+  const minD = Math.abs(L1 - L2) + 0.5;
+  const tooClose = d < minD;
+  const clampedD = Math.max(minD, d);
+
+  const cosAlpha = clamp((L1 * L1 + clampedD * clampedD - L2 * L2) / (2 * L1 * clampedD), -1, 1);
+  const alpha = Math.acos(cosAlpha);
+
+  const cosGamma = clamp((L1 * L1 + L2 * L2 - clampedD * clampedD) / (2 * L1 * L2), -1, 1);
+  const interiorAngleDeg = rad2deg(Math.acos(cosGamma));
+
+  const u = vecNorm(AB);
+  let v = vecSub(bendRefDir, vecScale(u, vecDot(bendRefDir, u)));
+  if (vecLen(v) < 1e-6) {
+    v = vecCross({ x: 0, y: 0, z: 1 }, u);
+  }
+  v = vecNorm(v);
+
+  const C = vecAdd(
+    vecAdd(A, vecScale(u, L1 * Math.cos(alpha))),
+    vecScale(v, L1 * Math.sin(alpha))
+  );
+
+  return {
+    C,
+    overreach: false,
+    tooClose,
+    interiorAngleDeg,
+  };
+}
+
+/**
+ * ライダー上半身・骨格ランドマーク・腕IKの算出
+ */
+export function computeRiderLandmarks(bike, setup, rider, hipSaddleOffsetY = 60) {
+  const torsoRad = deg2rad(rider.torsoAngle);
+  const HipCenter = vecAdd(bike.Saddle, { x: 0, y: hipSaddleOffsetY, z: 0 });
+  const ShoulderCenter = vecAdd(HipCenter, {
+    x: Math.cos(torsoRad) * rider.torsoLength,
+    y: Math.sin(torsoRad) * rider.torsoLength,
+    z: 0,
+  });
+
+  const spineNormal = { x: -Math.sin(torsoRad), y: Math.cos(torsoRad), z: 0 };
+  const WaistPos = vecAdd(
+    {
+      x: HipCenter.x + (ShoulderCenter.x - HipCenter.x) * 0.35,
+      y: HipCenter.y + (ShoulderCenter.y - HipCenter.y) * 0.35,
+      z: 0,
+    },
+    vecScale(spineNormal, 18)
+  );
+  const ChestPos = vecAdd(
+    {
+      x: HipCenter.x + (ShoulderCenter.x - HipCenter.x) * 0.72,
+      y: HipCenter.y + (ShoulderCenter.y - HipCenter.y) * 0.72,
+      z: 0,
+    },
+    vecScale(spineNormal, 24)
+  );
+
+  const pedalOffsetZ = (setup.stanceWidth || 250) / 2;
+  const hipHalfZ = (rider.hipWidth || 180) / 2;
+  const hipR = vecAdd(HipCenter, { x: 0, y: 0, z: hipHalfZ });
+  const hipL = vecAdd(HipCenter, { x: 0, y: 0, z: -hipHalfZ });
+
+  // 肩幅は state.rider.shoulderWidth を使用
+  const shoulderHalf = rider.shoulderWidth / 2;
+  const shoulderR = vecAdd(ShoulderCenter, { x: 0, y: 0, z: shoulderHalf });
+  const shoulderL = vecAdd(ShoulderCenter, { x: 0, y: 0, z: -shoulderHalf });
+
+  const halfW = setup.handleWidth / 2;
+  const hoodR = vecAdd(bike.Hood, { x: 0, y: 0, z: halfW });
+  const hoodL = vecAdd(bike.Hood, { x: 0, y: 0, z: -halfW });
+
+  const elbowBendDir = { x: -0.85, y: -0.55, z: 0 };
+  const elbowIK_R = solve2LinkIK3D(shoulderR, hoodR, rider.upperArmLength, rider.forearmLength, elbowBendDir);
+  const elbowIK_L = solve2LinkIK3D(shoulderL, hoodL, rider.upperArmLength, rider.forearmLength, elbowBendDir);
+
+  const armOverreach = elbowIK_R.overreach || elbowIK_L.overreach;
+  const elbowFlexionDeg = 180 - elbowIK_R.interiorAngleDeg;
+  const armWarning = armOverreach || elbowFlexionDeg < 10;
+
+  return {
+    torsoRad,
+    HipCenter,
+    WaistPos,
+    ChestPos,
+    ShoulderCenter,
+    hipR,
+    hipL,
+    shoulderR,
+    shoulderL,
+    hoodR,
+    hoodL,
+    elbowIK_R,
+    elbowIK_L,
+    armOverreach,
+    elbowFlexionDeg,
+    armWarning,
+    pedalOffsetZ,
+  };
+}
+
+/**
+ * クランク角度に応じた脚・足首・シューズの運動学計算
+ */
+export function computePedalingFrame(setup, rider, landmarks, crankAngleDeg) {
+  const crankRad = deg2rad(crankAngleDeg);
+  const { hipR, hipL, pedalOffsetZ, ShoulderCenter, HipCenter } = landmarks;
+
+  const PedalR = {
+    x: Math.cos(crankRad) * setup.crankLength,
+    y: -Math.sin(crankRad) * setup.crankLength,
+    z: pedalOffsetZ,
+  };
+  const PedalL = {
+    x: Math.cos(crankRad + Math.PI) * setup.crankLength,
+    y: -Math.sin(crankRad + Math.PI) * setup.crankLength,
+    z: -pedalOffsetZ,
+  };
+
+  // 足長・クリート位置・クランク角に応じた動的足首角度から足首位置を算出
+  const footLen = rider.footLength || 270;
+  const heelToCleat = footLen * 0.45; // ASSUMPTION: クリートはつま先から約30%位置
+  const footPitchRad = deg2rad(12 + 8 * Math.sin(crankRad)); // ASSUMPTION: ペダリング中の自然な足首角度変化
+  const ankleR = vecAdd(PedalR, {
+    x: -Math.cos(footPitchRad) * heelToCleat,
+    y: Math.sin(footPitchRad) * heelToCleat + 65,
+    z: 0,
+  });
+  const footPitchRadL = deg2rad(12 + 8 * Math.sin(crankRad + Math.PI));
+  const ankleL = vecAdd(PedalL, {
+    x: -Math.cos(footPitchRadL) * heelToCleat,
+    y: Math.sin(footPitchRadL) * heelToCleat + 65,
+    z: 0,
+  });
+
+  const kneeBendDir = { x: 1, y: 0, z: 0 };
+  const kneeIK_R = solve2LinkIK3D(hipR, ankleR, rider.thighLength, rider.shinLength, kneeBendDir);
+  const kneeIK_L = solve2LinkIK3D(hipL, ankleL, rider.thighLength, rider.shinLength, kneeBendDir);
+
+  const legOverreach = kneeIK_R.overreach || kneeIK_L.overreach;
+  const kneeInteriorDeg = kneeIK_R.interiorAngleDeg;
+
+  // 股関節角度・足首角度の算出
+  const torsoVec = vecSub(ShoulderCenter, HipCenter);
+  const thighVecR = vecSub(kneeIK_R.C, hipR);
+  const hipAngleDeg = angleBetweenDeg(torsoVec, thighVecR);
+
+  const shinVecR = vecSub(kneeIK_R.C, ankleR);
+  const footVecR = vecSub(PedalR, ankleR);
+  const ankleAngleDeg = angleBetweenDeg(shinVecR, footVecR);
+
+  return {
+    PedalR,
+    PedalL,
+    ankleR,
+    ankleL,
+    kneeIK_R,
+    kneeIK_L,
+    legOverreach,
+    kneeInteriorDeg,
+    hipAngleDeg,
+    ankleAngleDeg,
+  };
+}
+
+/**
+ * クランク1周 (1°刻み・左右両方) の最大膝内角および最小膝屈曲角を算出
+ */
+export function computeMaxKneeAngle(setup, rider, landmarks) {
+  let maxKneeDeg = 0;
+  for (let deg = 0; deg < 360; deg += 1) {
+    const res = computePedalingFrame(setup, rider, landmarks, deg);
+    const maxLR = Math.max(res.kneeIK_R.interiorAngleDeg, res.kneeIK_L.interiorAngleDeg);
+    if (maxLR > maxKneeDeg) {
+      maxKneeDeg = maxLR;
+    }
+  }
+  return maxKneeDeg;
+}

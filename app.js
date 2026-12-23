@@ -5,18 +5,22 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 // 1. データ構造・初期値・プリセット
 // ==========================================
 const FRAME_PRESETS = {
+  // 出典: Specialized 公式ジオメトリ表 (2024 Tarmac SL8, サイズ54)
+  // https://www.specialized.com/jp/ja/s-works-tarmac-sl8-shimano-dura-ace-di2/p/216952
   tarmac: {
     name: 'Specialized Tarmac SL8 (54)',
     stack: 544,
-    reach: 387,
+    reach: 384,
     headTubeAngle: 73.0,
-    headTubeLength: 143,
-    seatTubeAngle: 73.5,
-    seatTubeLength: 495,
+    headTubeLength: 137,
+    seatTubeAngle: 74.0,
+    seatTubeLength: 473,
     bbDrop: 72,
     chainstayLength: 410,
     forkOffset: 44,
   },
+  // 出典: Pinarello 公式ジオメトリ表 (2024 Dogma F, サイズ530)
+  // https://pinarello.com/global/en/bikes/road/competition/dogma-f
   dogma: {
     name: 'Pinarello Dogma F (530)',
     stack: 538,
@@ -29,6 +33,8 @@ const FRAME_PRESETS = {
     chainstayLength: 408,
     forkOffset: 43,
   },
+  // 出典: Trek 公式ジオメトリ表 (2025 Madone Gen 8, サイズM/L)
+  // https://www.trekbikes.com/jp/ja_JP/bikes/road-bikes/performance-road-bikes/madone/
   madone: {
     name: 'Trek Madone Gen 8 (M/L)',
     stack: 562,
@@ -41,6 +47,8 @@ const FRAME_PRESETS = {
     chainstayLength: 410,
     forkOffset: 40,
   },
+  // 出典: Trek 公式ジオメトリ表 (2024 Domane AL 5 Gen 4, サイズ56)
+  // https://www.trekbikes.com/jp/ja_JP/bikes/road-bikes/performance-road-bikes/domane/domane-al/domane-al-5-gen-4/p/41395/
   domane_al5: {
     name: 'Trek Domane AL 5 Gen 4 (56)',
     stack: 591,
@@ -62,12 +70,12 @@ const HIP_SADDLE_OFFSET_Y = 60;
 const state = {
   frame: { ...FRAME_PRESETS.tarmac },
   setup: {
-    wheelOuterRadius: 342, // 700x28C
+    wheelOuterRadius: 339, // 700x28C (タイヤ幅28mm)
     rimOuterRadius: 311,   // 700C標準
     rimHeight: 50,
     crankLength: 170,
     saddleHeight: 717,
-    saddleSetback: 20,
+    saddleSetback: 99, // ASSUMPTION: BBからサドル先端までの水平距離 (mm)
     spacerHeight: 20,
     stemLength: 100,
     stemAngle: -6,
@@ -85,7 +93,7 @@ const state = {
     upperArmLength: 330,
     forearmLength: 330,
     torsoLength: 534,
-    torsoAngle: 42,
+    torsoAngle: 30,
     shoulderWidth: 400,
     crankAngle: 90,
     autoRotate: false,
@@ -283,10 +291,17 @@ function rebuildScene() {
   const RearHub = new THREE.Vector3(rearHubX, f.bbDrop, 0);
 
   // 4. フロントハブ
+  // フロントハブ
+  // ステアリング軸をBBドロップと同じ高さまで延長
   const tAxis = (HT_bottom.y - f.bbDrop) / Math.sin(htRad);
-  const P_axis = HT_bottom.clone().addScaledVector(dirHT, tAxis);
-  const perpHT = new THREE.Vector3(Math.sin(htRad), Math.cos(htRad), 0);
-  const FrontHub = P_axis.clone().addScaledVector(perpHT, f.forkOffset);
+
+  const steeringAxisAtHubHeight = HT_bottom.clone()
+    .addScaledVector(dirHT, tAxis);
+
+  // フォークオフセットは水平方向の距離として扱う
+  const FrontHub = steeringAxisAtHubHeight.clone().add(
+    new THREE.Vector3(f.forkOffset, 0, 0)
+  );
 
   // 5. サドル座面トップ
   const Saddle = BB.clone()
@@ -372,9 +387,10 @@ function rebuildScene() {
   bikeGroup.add(createTube(hoodL, dropBottomL, 12, darkMetalMat));
   bikeGroup.add(createTube(hoodR, dropBottomR, 12, darkMetalMat));
 
-  // --- ホイール描画 ---
-  const tireTubeRadius = (s.wheelOuterRadius - s.rimOuterRadius) / 2;
-  const tireCenterRadius = s.rimOuterRadius + tireTubeRadius;
+  // --- ホイール描画（28Cタイヤと28mm幅リムをツライチに接合） ---
+  const tireTubeRadius = 14; // タイヤ幅 28mm
+  const tireCenterRadius = s.wheelOuterRadius - tireTubeRadius;
+  const rimVisualOuterRadius = tireCenterRadius + 2;
   const rimInnerRadius = s.rimOuterRadius - s.rimHeight;
 
   [RearHub, FrontHub].forEach((hubPos) => {
@@ -388,17 +404,17 @@ function rebuildScene() {
 
     // リム（リムハイト可変）
     const rimShape = new THREE.Shape();
-    rimShape.absarc(0, 0, s.rimOuterRadius, 0, Math.PI * 2, false);
+    rimShape.absarc(0, 0, rimVisualOuterRadius, 0, Math.PI * 2, false);
     const holePath = new THREE.Path();
     holePath.absarc(0, 0, rimInnerRadius, 0, Math.PI * 2, true);
     rimShape.holes.push(holePath);
 
     const rimGeo = new THREE.ExtrudeGeometry(rimShape, {
-      depth: 22,
+      depth: 28,
       bevelEnabled: false,
       curveSegments: 48,
     });
-    rimGeo.translate(0, 0, -11);
+    rimGeo.translate(0, 0, -14);
     const rimMesh = new THREE.Mesh(rimGeo, rimMat);
     wheel.add(rimMesh);
 
@@ -514,7 +530,9 @@ function rebuildScene() {
     riderGroup.add(mesh);
   };
 
-  addTorsoSegment(HipCenter, WaistPos, 72, 82, 108, 106, pelvisMat);
+  const BeltPos = HipCenter.clone().lerp(WaistPos, 0.45);
+  addTorsoSegment(HipCenter, BeltPos, 72, 76, 108, 107, pelvisMat);
+  addTorsoSegment(BeltPos, WaistPos, 76, 82, 107, 106, torsoMat);
   addTorsoSegment(WaistPos, ChestPos, 82, 102, 106, 128, torsoMat);
   addTorsoSegment(ChestPos, ShoulderCenter, 102, 94, 128, 134, torsoMat);
 
@@ -860,5 +878,21 @@ function animate(now = performance.now()) {
   renderer.render(scene, camera);
 }
 
+// 起動時に state から全スライダーUIを同期
+function syncAllSlidersFromState() {
+  Object.entries(state.frame).forEach(([k, v]) => {
+    if (k === 'name') return;
+    syncSliderUI(k, v, k.includes('Angle') ? '°' : ' mm');
+  });
+  Object.entries(state.setup).forEach(([k, v]) => {
+    syncSliderUI(k, v, k.includes('Angle') ? '°' : ' mm');
+  });
+  Object.entries(state.rider).forEach(([k, v]) => {
+    if (k === 'autoRotate') return;
+    syncSliderUI(k, v, k.includes('Angle') ? '°' : ' mm');
+  });
+}
+
+syncAllSlidersFromState();
 rebuildScene();
 animate();
