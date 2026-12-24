@@ -573,6 +573,12 @@ function rebuildScene() {
   riderGroup.add(createLimb(shoulderL, elbowIK_L.C, 36, 27, armMat));
   riderGroup.add(createLimb(elbowIK_L.C, hoodL, 24, 17, armMat));
 
+  // 半袖：肩から上腕の途中までシャツ色で覆う
+  const sleeveEndR = shoulderR.clone().lerp(elbowIK_R.C, 0.62);
+  const sleeveEndL = shoulderL.clone().lerp(elbowIK_L.C, 0.62);
+  riderGroup.add(createLimb(shoulderR, sleeveEndR, 40, 31, torsoMat));
+  riderGroup.add(createLimb(shoulderL, sleeveEndL, 40, 31, torsoMat));
+
   [hoodR, hoodL].forEach((hoodPos) => {
     const handGeo = new THREE.BoxGeometry(50, 28, 30);
     const handMesh = new THREE.Mesh(handGeo, gloveMat);
