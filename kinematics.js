@@ -336,3 +336,83 @@ export function computeMaxKneeAngle(setup, rider, landmarks) {
   }
   return maxKneeDeg;
 }
+/**
+ * 関節角度のフィッティング判定
+ * status: 'green'  = 自然に維持できる
+ *         'yellow' = 乗れるが苦しい（長時間は走れない）
+ *         'red'    = 物理的に無理がある（届かない・伸び切り・可動域の限界）
+ */
+export function evaluateJointFit(setup, rider, landmarks) {
+  let kneeMaxDeg = 0;
+  let kneeMinDeg = 180;
+  let hipMinDeg = 180;
+  let legOverreach = false;
+  for (let deg = 0; deg < 360; deg += 1) {
+    const res = computePedalingFrame(setup, rider, landmarks, deg);
+    kneeMaxDeg = Math.max(kneeMaxDeg, res.kneeIK_R.interiorAngleDeg, res.kneeIK_L.interiorAngleDeg);
+    kneeMinDeg = Math.min(kneeMinDeg, res.kneeIK_R.interiorAngleDeg, res.kneeIK_L.interiorAngleDeg);
+    hipMinDeg = Math.min(hipMinDeg, res.hipAngleDeg);
+    legOverreach = legOverreach || res.legOverreach;
+  }
+
+  const elbowFlexDeg = landmarks.elbowFlexionDeg;
+  const armOverreach = landmarks.armOverreach;
+
+  const items = [
+    {
+      key: 'kneeMax',
+      label: '膝 最大伸展 (下死点)',
+      valueDeg: kneeMaxDeg,
+      status: legOverreach || kneeMaxDeg >= 168 ? 'red'
+        : kneeMaxDeg > 155 || kneeMaxDeg < 132 ? 'yellow'
+          : 'green',
+      reason: legOverreach ? 'ペダルに届かない'
+        : kneeMaxDeg >= 168 ? '膝が伸び切り、骨盤が左右に揺れる'
+          : kneeMaxDeg > 155 ? 'サドルが高い。膝裏・ハムストリングに負担'
+            : kneeMaxDeg < 132 ? 'サドルが低い。膝前面に負担、パワーが出ない'
+              : '',
+    },
+    {
+      key: 'kneeMin',
+      label: '膝 最大屈曲 (上死点)',
+      valueDeg: kneeMinDeg,
+      status: kneeMinDeg <= 55 ? 'red'
+        : kneeMinDeg < 70 ? 'yellow'
+          : 'green',
+      reason: kneeMinDeg <= 55 ? '膝の屈曲可動域の限界に近い'
+        : kneeMinDeg < 70 ? '上死点で膝が深く曲がる。クランクが長い可能性'
+          : '',
+    },
+    {
+      key: 'hipMin',
+      label: '股関節 最小角 (上死点)',
+      valueDeg: hipMinDeg,
+      status: hipMinDeg <= 35 ? 'red'
+        : hipMinDeg < 48 ? 'yellow'
+          : 'green',
+      reason: hipMinDeg <= 35 ? '股関節が詰まり、脚が上がらない'
+        : hipMinDeg < 48 ? '股関節が詰まり気味。呼吸・ペダリングに影響'
+          : '',
+    },
+    {
+      key: 'elbow',
+      label: '肘 屈曲角',
+      valueDeg: elbowFlexDeg,
+      status: armOverreach || elbowFlexDeg <= 3 || elbowFlexDeg > 60 ? 'red'
+        : elbowFlexDeg < 15 || elbowFlexDeg > 40 ? 'yellow'
+          : 'green',
+      reason: armOverreach ? 'ブラケットに届かない'
+        : elbowFlexDeg <= 3 ? '肘が伸び切り、衝撃が肩・首に抜ける'
+          : elbowFlexDeg > 60 ? '肘が曲がりすぎ。上体が寝すぎか、ハンドルが近い・高い'
+            : elbowFlexDeg < 15 ? '肘の余裕が少ない。ハンドルが遠い・低い'
+              : elbowFlexDeg > 40 ? '肘が曲がり気味。ハンドルが近い・高い'
+                : '',
+    },
+  ];
+
+  const worst = items.some((i) => i.status === 'red') ? 'red'
+    : items.some((i) => i.status === 'yellow') ? 'yellow'
+      : 'green';
+
+  return { items, worst, kneeMaxDeg, kneeMinDeg, hipMinDeg, elbowFlexDeg, legOverreach, armOverreach };
+}

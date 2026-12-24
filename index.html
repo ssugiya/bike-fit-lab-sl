@@ -45,6 +45,14 @@
           <span class="hud-value" id="hud-knee-max">--°</span>
         </div>
         <div class="hud-row">
+          <span class="hud-label">最小膝角度 (上死点)</span>
+          <span class="hud-value" id="hud-knee-min">--°</span>
+        </div>
+        <div class="hud-row">
+          <span class="hud-label">最小股関節角度</span>
+          <span class="hud-value" id="hud-hip-min">--°</span>
+        </div>
+        <div class="hud-row">
           <span class="hud-label">現在膝角度 (参考)</span>
           <span class="hud-value" id="hud-knee">--°</span>
         </div>
@@ -74,6 +82,20 @@
       <div class="tab-content-wrapper">
         <!-- タブ1: ライダー体型 -->
         <section id="tab-rider" class="tab-content active">
+          <div class="control-group checkbox-group">
+            <label>
+              <input type="checkbox" id="inp-autoRotate" />
+              ペダリング自動回転
+            </label>
+          </div>
+          <div class="control-group">
+            <label>上半身の前傾角 <span class="val" id="val-torsoAngle">45°</span></label>
+            <input type="range" id="inp-torsoAngle" min="20" max="65" step="1" value="45" />
+          </div>
+          <div class="control-group">
+            <label>クランク回転角 <span class="val" id="val-crankAngle">90°</span></label>
+            <input type="range" id="inp-crankAngle" min="0" max="360" step="1" value="90" />
+          </div>
           <div class="control-group">
             <label>身長 <span class="val" id="val-height">1780 mm</span></label>
             <input type="range" id="inp-height" min="1500" max="1950" step="5" value="1780" />
@@ -105,20 +127,6 @@
           <div class="control-group">
             <label>胴長 (股関節〜肩) <span class="val" id="val-torsoLength">530 mm</span></label>
             <input type="range" id="inp-torsoLength" min="420" max="650" step="1" value="530" />
-          </div>
-          <div class="control-group">
-            <label>上半身の前傾角 <span class="val" id="val-torsoAngle">30°</span></label>
-            <input type="range" id="inp-torsoAngle" min="20" max="65" step="1" value="30" />
-          </div>
-          <div class="control-group">
-            <label>クランク回転角 <span class="val" id="val-crankAngle">90°</span></label>
-            <input type="range" id="inp-crankAngle" min="0" max="360" step="1" value="90" />
-          </div>
-          <div class="control-group checkbox-group">
-            <label>
-              <input type="checkbox" id="inp-autoRotate" />
-              ペダリング自動回転
-            </label>
           </div>
         </section>
 
