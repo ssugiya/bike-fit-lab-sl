@@ -1,5 +1,14 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import {
+  deg2rad,
+  computeBikeGeometry,
+  computeRiderLandmarks,
+  computePedalingFrame,
+  computeMaxKneeAngle,
+} from './kinematics.js';
+
+const toVec3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
 // ==========================================
 // 1. データ構造・初期値・プリセット
@@ -145,10 +154,8 @@ const groundGroup = new THREE.Group();
 scene.add(groundGroup, bikeGroup, riderGroup, crankLegGroup);
 
 // ==========================================
-// 3. ユーティリティ & IKソルバー
+// 3. ユーティリティ
 // ==========================================
-const deg2rad = (deg) => (deg * Math.PI) / 180;
-const rad2deg = (rad) => (rad * 180) / Math.PI;
 
 /**
  * グループ内のジオメトリを解放してクリア（メモリリーク防止）
@@ -205,57 +212,6 @@ function createLimb(p1, p2, r1, r2, material) {
   return group;
 }
 
-/**
- * 3D 2リンク逆運動学（Z方向距離を正確に考慮した余弦定理ソルバー）
- * @param {THREE.Vector3} A 始点
- * @param {THREE.Vector3} B 終点
- * @param {number} L1 上側リンク長
- * @param {number} L2 下側リンク長
- * @param {THREE.Vector3} bendRefDir 関節が曲がる基準方向ベクトル
- */
-function solve2LinkIK(A, B, L1, L2, bendRefDir) {
-  const AB = new THREE.Vector3().subVectors(B, A);
-  const d = AB.length();
-
-  if (d >= L1 + L2 - 0.5) {
-    const dir = AB.clone().normalize();
-    const C = A.clone().addScaledVector(dir, L1);
-    return { C, overreach: true, interiorAngleDeg: 180 };
-  }
-
-  const clampedD = Math.max(Math.abs(L1 - L2) + 0.5, d);
-  const cosAlpha = THREE.MathUtils.clamp(
-    (L1 * L1 + clampedD * clampedD - L2 * L2) / (2 * L1 * clampedD),
-    -1,
-    1
-  );
-  const alpha = Math.acos(cosAlpha);
-
-  const cosGamma = THREE.MathUtils.clamp(
-    (L1 * L1 + L2 * L2 - clampedD * clampedD) / (2 * L1 * L2),
-    -1,
-    1
-  );
-  const interiorAngleDeg = rad2deg(Math.acos(cosGamma));
-
-  const u = AB.clone().normalize();
-  const v = bendRefDir.clone().addScaledVector(u, -bendRefDir.dot(u));
-  if (v.lengthSq() < 1e-6) {
-    v.set(0, 0, 1).cross(u);
-  }
-  v.normalize();
-
-  const C = A.clone()
-    .addScaledVector(u, L1 * Math.cos(alpha))
-    .addScaledVector(v, L1 * Math.sin(alpha));
-
-  return {
-    C,
-    overreach: false,
-    interiorAngleDeg,
-  };
-}
-
 // ペダリング更新用に共有する座標・マテリアル
 let pedalingContext = null;
 
@@ -272,48 +228,18 @@ function rebuildScene() {
   const r = state.rider;
 
   // --- 座標計算 (BB = 0, 0, 0) ---
-  const BB = new THREE.Vector3(0, 0, 0);
-
-  const htRad = deg2rad(f.headTubeAngle);
-  const stRad = deg2rad(f.seatTubeAngle);
-
-  // 1. ヘッドチューブ上端・下端
-  const HT_top = new THREE.Vector3(f.reach, f.stack, 0);
-  const dirHT = new THREE.Vector3(Math.cos(htRad), -Math.sin(htRad), 0);
-  const HT_bottom = HT_top.clone().addScaledVector(dirHT, f.headTubeLength);
-
-  // 2. シートチューブ上端
-  const dirST = new THREE.Vector3(-Math.cos(stRad), Math.sin(stRad), 0);
-  const ST_top = BB.clone().addScaledVector(dirST, f.seatTubeLength);
-
-  // 3. リアハブ
-  const rearHubX = -Math.sqrt(Math.max(0, f.chainstayLength ** 2 - f.bbDrop ** 2));
-  const RearHub = new THREE.Vector3(rearHubX, f.bbDrop, 0);
-
-  // 4. フロントハブ
-  // フロントハブ
-  // ステアリング軸をBBドロップと同じ高さまで延長
-  const tAxis = (HT_bottom.y - f.bbDrop) / Math.sin(htRad);
-
-  const steeringAxisAtHubHeight = HT_bottom.clone()
-    .addScaledVector(dirHT, tAxis);
-
-  // フォークオフセットは水平方向の距離として扱う
-  const FrontHub = steeringAxisAtHubHeight.clone().add(
-    new THREE.Vector3(f.forkOffset, 0, 0)
-  );
-
-  // 5. サドル座面トップ
-  const Saddle = BB.clone()
-    .addScaledVector(dirST, s.saddleHeight)
-    .add(new THREE.Vector3(-s.saddleSetback, 0, 0));
-
-  // 6. ステム・ハンドル・ブラケット
-  const StemBase = HT_top.clone().addScaledVector(dirHT, -s.spacerHeight);
-  const stemGroundAngleRad = deg2rad(90 - f.headTubeAngle + s.stemAngle);
-  const dirStem = new THREE.Vector3(Math.cos(stemGroundAngleRad), Math.sin(stemGroundAngleRad), 0);
-  const StemTip = StemBase.clone().addScaledVector(dirStem, s.stemLength);
-  const Hood = StemTip.clone().add(new THREE.Vector3(s.handleReach, 15, 0));
+  const bike = computeBikeGeometry(f, s);
+  const BB = toVec3(bike.BB);
+  const HT_top = toVec3(bike.HT_top);
+  const HT_bottom = toVec3(bike.HT_bottom);
+  const ST_top = toVec3(bike.ST_top);
+  const dirST = ST_top.clone().sub(BB).normalize();
+  const RearHub = toVec3(bike.RearHub);
+  const FrontHub = toVec3(bike.FrontHub);
+  const Saddle = toVec3(bike.Saddle);
+  const StemBase = toVec3(bike.StemBase);
+  const StemTip = toVec3(bike.StemTip);
+  const Hood = toVec3(bike.Hood);
 
   // --- 地面グリッド ---
   const groundY = f.bbDrop - s.wheelOuterRadius;
@@ -444,30 +370,19 @@ function rebuildScene() {
   // ==========================================
   // 5. ライダー簡易3Dモデル（上半身・腕IK）
   // ==========================================
-  const torsoRad = deg2rad(r.torsoAngle);
-  const HipCenter = Saddle.clone().add(new THREE.Vector3(0, HIP_SADDLE_OFFSET_Y, 0));
-  const ShoulderCenter = HipCenter.clone().add(
-    new THREE.Vector3(Math.cos(torsoRad) * r.torsoLength, Math.sin(torsoRad) * r.torsoLength, 0)
-  );
-
-  const pedalOffsetZ = s.qFactor / 2;
-  const hipR = HipCenter.clone().add(new THREE.Vector3(0, 0, pedalOffsetZ));
-  const hipL = HipCenter.clone().add(new THREE.Vector3(0, 0, -pedalOffsetZ));
-
-  // 腕IK（Z方向距離を含む3D IK、上腕・前腕を独立長で計算）
-  const armL1 = r.upperArmLength;
-  const armL2 = r.forearmLength;
-  const shoulderHalf = 180;
-  const shoulderR = ShoulderCenter.clone().add(new THREE.Vector3(0, 0, shoulderHalf));
-  const shoulderL = ShoulderCenter.clone().add(new THREE.Vector3(0, 0, -shoulderHalf));
-
-  const elbowBendDir = new THREE.Vector3(-0.85, -0.55, 0);
-  const elbowIK_R = solve2LinkIK(shoulderR, hoodR, armL1, armL2, elbowBendDir);
-  const elbowIK_L = solve2LinkIK(shoulderL, hoodL, armL1, armL2, elbowBendDir);
-
-  const armOverreach = elbowIK_R.overreach || elbowIK_L.overreach;
-  const armFlexionDeg = 180 - elbowIK_R.interiorAngleDeg;
-  const armWarning = armOverreach || armFlexionDeg < 10;
+  const landmarks = computeRiderLandmarks(bike, s, r, HIP_SADDLE_OFFSET_Y);
+  const HipCenter = toVec3(landmarks.HipCenter);
+  const ShoulderCenter = toVec3(landmarks.ShoulderCenter);
+  const pedalOffsetZ = landmarks.pedalOffsetZ;
+  const hipR = toVec3(landmarks.hipR);
+  const hipL = toVec3(landmarks.hipL);
+  const shoulderR = toVec3(landmarks.shoulderR);
+  const shoulderL = toVec3(landmarks.shoulderL);
+  const elbowIK_R = { ...landmarks.elbowIK_R, C: toVec3(landmarks.elbowIK_R.C) };
+  const elbowIK_L = { ...landmarks.elbowIK_L, C: toVec3(landmarks.elbowIK_L.C) };
+  const armOverreach = landmarks.armOverreach;
+  const armFlexionDeg = landmarks.armFlexionDeg;
+  const armWarning = landmarks.armWarning;
 
   // ローポリ・マネキン用マットマテリアル（落ち着いた配色・フラットシェーディング）
   const bodyLightMat = new THREE.MeshStandardMaterial({
@@ -505,6 +420,7 @@ function rebuildScene() {
     : bodyLightMat;
 
   // 骨盤（幾何学ブロック）
+  const torsoRad = deg2rad(r.torsoAngle);
   const pelvisGeo = new THREE.CylinderGeometry(72, 62, 90, 6);
   pelvisGeo.scale(0.95, 1, 1.45);
   const pelvisMesh = new THREE.Mesh(pelvisGeo, pelvisMat);
@@ -583,6 +499,7 @@ function rebuildScene() {
   );
 
   pedalingContext = {
+    landmarks,
     hipR,
     hipL,
     pedalOffsetZ,
@@ -606,33 +523,22 @@ function updatePedaling() {
 
   const s = state.setup;
   const r = state.rider;
-  const { hipR, hipL, pedalOffsetZ, darkMetalMat, bodyLightMat, pelvisMat, shoeMat, gloveMat, armWarning } = pedalingContext;
+  const { landmarks, hipR, hipL, pedalOffsetZ, darkMetalMat, bodyLightMat, pelvisMat, shoeMat, gloveMat, armWarning } = pedalingContext;
 
-  const crankRad = deg2rad(r.crankAngle);
-  const PedalR = new THREE.Vector3(
-    Math.cos(crankRad) * s.crankLength,
-    -Math.sin(crankRad) * s.crankLength,
-    pedalOffsetZ
-  );
-  const PedalL = new THREE.Vector3(
-    Math.cos(crankRad + Math.PI) * s.crankLength,
-    -Math.sin(crankRad + Math.PI) * s.crankLength,
-    -pedalOffsetZ
-  );
+  const pedaling = computePedalingFrame(s, r, landmarks, r.crankAngle);
+  const PedalR = toVec3(pedaling.PedalR);
+  const PedalL = toVec3(pedaling.PedalL);
 
   crankLegGroup.add(createTube(new THREE.Vector3(0, 0, pedalOffsetZ - 10), PedalR, 9, darkMetalMat));
   crankLegGroup.add(createTube(new THREE.Vector3(0, 0, -pedalOffsetZ + 10), PedalL, 9, darkMetalMat));
 
   // 足首位置（ペダル軸 + ANKLE_OFFSET）
-  const ankleR = PedalR.clone().add(new THREE.Vector3(ANKLE_OFFSET.x, ANKLE_OFFSET.y, ANKLE_OFFSET.z));
-  const ankleL = PedalL.clone().add(new THREE.Vector3(ANKLE_OFFSET.x, ANKLE_OFFSET.y, ANKLE_OFFSET.z));
+  const ankleR = toVec3(pedaling.ankleR);
+  const ankleL = toVec3(pedaling.ankleL);
 
-  const legL1 = r.thighLength;
-  const legL2 = r.shinLength;
-  const kneeBendDir = new THREE.Vector3(1, 0, 0);
-  const kneeIK_R = solve2LinkIK(hipR, ankleR, legL1, legL2, kneeBendDir);
-  const kneeIK_L = solve2LinkIK(hipL, ankleL, legL1, legL2, kneeBendDir);
-  const legOverreach = kneeIK_R.overreach || kneeIK_L.overreach;
+  const kneeIK_R = { ...pedaling.kneeIK_R, C: toVec3(pedaling.kneeIK_R.C) };
+  const kneeIK_L = { ...pedaling.kneeIK_L, C: toVec3(pedaling.kneeIK_L.C) };
+  const legOverreach = pedaling.legOverreach;
 
   const legMat = legOverreach
     ? new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, roughness: 0.7, flatShading: true })
@@ -673,21 +579,7 @@ function updatePedaling() {
   });
 
   // クランク1周の最大膝内角を計算してHUD判定
-  let maxKneeDeg = 0;
-  for (let deg = 0; deg < 360; deg += 10) {
-    const rad = deg2rad(deg);
-    const pTest = new THREE.Vector3(
-      Math.cos(rad) * s.crankLength,
-      -Math.sin(rad) * s.crankLength,
-      pedalOffsetZ
-    );
-    const aTest = pTest.clone().add(new THREE.Vector3(ANKLE_OFFSET.x, ANKLE_OFFSET.y, ANKLE_OFFSET.z));
-    const ikTest = solve2LinkIK(hipR, aTest, legL1, legL2, kneeBendDir);
-    if (ikTest.interiorAngleDeg > maxKneeDeg) {
-      maxKneeDeg = ikTest.interiorAngleDeg;
-    }
-  }
-  maxKneeDeg = Math.round(maxKneeDeg);
+  const maxKneeDeg = computeMaxKneeAngle(s, r, landmarks);
 
   const kneeMaxEl = document.getElementById('hud-knee-max');
   kneeMaxEl.textContent = `${maxKneeDeg}°`;
