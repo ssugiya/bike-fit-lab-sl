@@ -84,7 +84,7 @@ const state = {
     rimHeight: 50,
     crankLength: 170,
     saddleHeight: 717,
-    saddleSetback: 99, // ASSUMPTION: BBからサドル先端までの水平距離 (mm)
+    saddleSetback: 50, // シートチューブ延長線から後方へのオフセット (mm)
     spacerHeight: 20,
     stemLength: 100,
     stemAngle: -6,

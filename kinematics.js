@@ -91,12 +91,14 @@ export function computeBikeGeometry(frame, setup) {
   if (trail <= 0) warnings.push(`トレイルが0以下 (${trail.toFixed(1)}mm) です。ヘッド角またはフォークオフセットを確認してください。`);
 
   // 5. サドル位置 & シートポスト上端
-  // saddleSetback: BBからサドル先端までの水平距離 (mm)
-  // saddleHeight: BB中心からサドル上面基準点までの実距離 (mm)
-  const SADDLE_NOSE_FROM_SIT = 175; // ASSUMPTION: ショートノーズサドル座面基準点〜先端長
-  const saddleX = -setup.saddleSetback - SADDLE_NOSE_FROM_SIT;
-  const saddleY = Math.sqrt(Math.max(0, setup.saddleHeight ** 2 - saddleX ** 2));
-  const Saddle = { x: saddleX, y: saddleY, z: 0 };
+  // saddleSetback: シートチューブ延長線上の基準点から後方への水平オフセット (mm)
+  // saddleHeight: BB中心からシートチューブ延長線上のサドル基準点までの距離 (mm)
+  const saddleOnSeatTube = vecScale(dirST, setup.saddleHeight);
+  const Saddle = vecAdd(BB, {
+    x: saddleOnSeatTube.x - setup.saddleSetback,
+    y: saddleOnSeatTube.y,
+    z: saddleOnSeatTube.z,
+  });
   const seatpostTop = vecAdd(BB, vecScale(dirST, setup.saddleHeight - 18));
 
   // 6. ステム・ハンドル・ブラケット（スペーサー + ヘッドセット上蓋 + ステムクランプ半高）
@@ -132,7 +134,7 @@ export function computeBikeGeometry(frame, setup) {
       trail,
       bbHeight,
       saddleHeight: setup.saddleHeight,
-      saddleSetback: -Saddle.x,
+      saddleSetback: setup.saddleSetback,
       saddleDrop: Saddle.y - StemTip.y,
       saddleToHoodX: Hood.x - Saddle.x,
     },
