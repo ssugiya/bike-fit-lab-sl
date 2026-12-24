@@ -184,6 +184,98 @@ function createTube(p1, p2, radius, material) {
   return mesh;
 }
 
+
+/**
+ * ローポリ・サドルを生成
+ *
+ * 上面輪郭（後部が広く、ノーズへ向けて細くなる）と側面プロファイル
+ * （後部がわずかに高く、中央が沈み、ノーズがやや下がる）を
+ * 断面ロフトでつなぐ。上面中央には浅い溝を付け、座面らしく見せる。
+ * 原点は座面トップ中央付近、X+ が前方、単位は mm。
+ */
+function createSaddle(material) {
+  // [x, 半幅, 上面Y, 下面Y] 後端 → ノーズ先端
+  const sections = [
+    [-132, 46, -2, -16],
+    [-118, 68, 2, -21],
+    [-84, 70, 1, -23],
+    [-40, 52, -3, -23],
+    [10, 36, -5, -21],
+    [62, 26, -5, -19],
+    [104, 19, -3, -16],
+    [132, 13, -3, -13],
+    [142, 5, -5, -11],
+  ];
+
+  // 上面は左右の座骨部が高く中央が沈む八角形断面
+  const ring = (halfWidth, topY, bottomY) => [
+    [-halfWidth, topY - 9],
+    [-halfWidth * 0.58, topY],
+    [0, topY - 4],
+    [halfWidth * 0.58, topY],
+    [halfWidth, topY - 9],
+    [halfWidth * 0.66, bottomY],
+    [0, bottomY - 3],
+    [-halfWidth * 0.66, bottomY],
+  ];
+
+  const positions = [];
+  const indices = [];
+  const ringSize = 8;
+
+  sections.forEach(([x, halfWidth, topY, bottomY]) => {
+    ring(halfWidth, topY, bottomY).forEach(([z, y]) => {
+      positions.push(x, y, z);
+    });
+  });
+
+  for (let s = 0; s < sections.length - 1; s++) {
+    for (let i = 0; i < ringSize; i++) {
+      const a = s * ringSize + i;
+      const b = s * ringSize + ((i + 1) % ringSize);
+      const c = (s + 1) * ringSize + i;
+      const d = (s + 1) * ringSize + ((i + 1) % ringSize);
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  // 後端・ノーズ先端のキャップ（扇形）
+  const capCenter = (sectionIndex) => {
+    const [x, , topY, bottomY] = sections[sectionIndex];
+    positions.push(x, (topY + bottomY) / 2, 0);
+    return positions.length / 3 - 1;
+  };
+  const rearCenter = capCenter(0);
+  const noseCenter = capCenter(sections.length - 1);
+  const noseBase = (sections.length - 1) * ringSize;
+  for (let i = 0; i < ringSize; i++) {
+    const next = (i + 1) % ringSize;
+    indices.push(rearCenter, next, i);
+    indices.push(noseCenter, noseBase + i, noseBase + next);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals(); // flatShading 前提で面ごとに陰影が付く
+
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(geo, material));
+
+  // サドルレール（後部からノーズへ収束する2本の細いチューブ）
+  [-1, 1].forEach((side) => {
+    const rear = new THREE.Vector3(-96, -30, side * 30);
+    const mid = new THREE.Vector3(-8, -34, side * 24);
+    const front = new THREE.Vector3(96, -24, side * 9);
+    group.add(createTube(rear, mid, 3.2, material));
+    group.add(createTube(mid, front, 3.2, material));
+  });
+
+  return group;
+}
+
+
+
 /**
  * 2点間を結ぶローポリ角柱メッシュを生成（ミニマル・幾何学マネキン用）
  */
@@ -254,7 +346,8 @@ function rebuildScene() {
   const tireMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.85 });
   const rimMat = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.3, metalness: 0.5, side: THREE.DoubleSide });
   const spokeMat = new THREE.MeshStandardMaterial({ color: 0x71717a, roughness: 0.3, metalness: 0.8 });
-  const saddleMat = new THREE.MeshStandardMaterial({ color: 0x111115, roughness: 0.6 });
+  const saddleMat = new THREE.MeshStandardMaterial({ color: 0x111115, roughness: 0.6, flatShading: true });
+
 
   // --- フレーム描画 ---
   bikeGroup.add(createTube(BB, ST_top, 16, frameMat)); // シートチューブ
@@ -286,8 +379,8 @@ function rebuildScene() {
     .add(new THREE.Vector3(0, -18, 0));
   bikeGroup.add(createTube(ST_top, seatpostTop, 13, darkMetalMat));
   const saddleGeo = new THREE.BoxGeometry(270, 22, 135);
-  const saddleMesh = new THREE.Mesh(saddleGeo, saddleMat);
-  saddleMesh.position.copy(Saddle).add(new THREE.Vector3(-10, -11, 0));
+  const saddleMesh = createSaddle(saddleMat);
+  saddleMesh.position.copy(Saddle).add(new THREE.Vector3(15, -2, 0));
   bikeGroup.add(saddleMesh);
 
   // スペーサー & ステム & ハンドル
@@ -308,10 +401,14 @@ function rebuildScene() {
   bikeGroup.add(createTube(barR, hoodR, 12, darkMetalMat));
 
   // ドロップ部
-  const dropBottomL = hoodL.clone().add(new THREE.Vector3(-20, -s.handleDrop, 0));
-  const dropBottomR = hoodR.clone().add(new THREE.Vector3(-20, -s.handleDrop, 0));
-  bikeGroup.add(createTube(hoodL, dropBottomL, 12, darkMetalMat));
-  bikeGroup.add(createTube(hoodR, dropBottomR, 12, darkMetalMat));
+  [hoodL, hoodR].forEach((hood) => {
+    const dropFront = hood.clone().add(new THREE.Vector3(18, -s.handleDrop * 0.55, 0));
+    const dropBottom = hood.clone().add(new THREE.Vector3(2, -s.handleDrop, 0));
+    const dropEnd = dropBottom.clone().add(new THREE.Vector3(-78, 10, 0));
+    bikeGroup.add(createTube(hood, dropFront, 12, darkMetalMat));
+    bikeGroup.add(createTube(dropFront, dropBottom, 12, darkMetalMat));
+    bikeGroup.add(createTube(dropBottom, dropEnd, 12, darkMetalMat));
+  });
 
   // --- ホイール描画（28Cタイヤと28mm幅リムをツライチに接合） ---
   const tireTubeRadius = 14; // タイヤ幅 28mm
