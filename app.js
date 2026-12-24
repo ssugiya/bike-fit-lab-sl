@@ -5,7 +5,7 @@ import {
   computeBikeGeometry,
   computeRiderLandmarks,
   computePedalingFrame,
-  computeMaxKneeAngle,
+  evaluateJointFit,
 } from './kinematics.js';
 
 const toVec3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
@@ -102,7 +102,7 @@ const state = {
     upperArmLength: 330,
     forearmLength: 330,
     torsoLength: 534,
-    torsoAngle: 30,
+    torsoAngle: 45,
     shoulderWidth: 400,
     crankAngle: 90,
     autoRotate: false,
@@ -378,7 +378,6 @@ function rebuildScene() {
     .addScaledVector(dirST, s.saddleHeight)
     .add(new THREE.Vector3(0, -18, 0));
   bikeGroup.add(createTube(ST_top, seatpostTop, 13, darkMetalMat));
-  const saddleGeo = new THREE.BoxGeometry(270, 22, 135);
   const saddleMesh = createSaddle(saddleMat);
   saddleMesh.position.copy(Saddle).add(new THREE.Vector3(15, -2, 0));
   bikeGroup.add(saddleMesh);
@@ -479,7 +478,8 @@ function rebuildScene() {
   const elbowIK_L = { ...landmarks.elbowIK_L, C: toVec3(landmarks.elbowIK_L.C) };
   const armOverreach = landmarks.armOverreach;
   const armFlexionDeg = landmarks.armFlexionDeg;
-  const armWarning = landmarks.armWarning;
+  const fit = evaluateJointFit(s, r, landmarks);
+  const armWarning = fit.items.find((i) => i.key === 'elbow').status === 'red';
 
   // ローポリ・マネキン用マットマテリアル（落ち着いた配色・フラットシェーディング）
   const bodyLightMat = new THREE.MeshStandardMaterial({
@@ -588,12 +588,36 @@ function rebuildScene() {
   document.getElementById('hud-drop').textContent = `${dropMm} mm`;
   document.getElementById('hud-reach').textContent = `${reachMm} mm`;
 
+  // const elbowEl = document.getElementById('hud-elbow');
+  // elbowEl.textContent = armOverreach ? '到達不能' : `${elbowFlexDeg}°`;
+  // elbowEl.className = 'hud-value ' + (
+  //   armWarning ? 'status-red' :
+  //   elbowFlexDeg >= 15 && elbowFlexDeg <= 35 ? 'status-green' : 'status-yellow'
+  // );
+
+  const setHud = (id, item) => {
+    const el = document.getElementById(id);
+    el.textContent = `${Math.round(item.valueDeg)}°`;
+    el.className = `hud-value status-${item.status}`;
+  };
+  setHud('hud-knee-max', fit.items.find((i) => i.key === 'kneeMax'));
+  setHud('hud-knee-min', fit.items.find((i) => i.key === 'kneeMin'));
+  setHud('hud-hip-min', fit.items.find((i) => i.key === 'hipMin'));
   const elbowEl = document.getElementById('hud-elbow');
   elbowEl.textContent = armOverreach ? '到達不能' : `${elbowFlexDeg}°`;
-  elbowEl.className = 'hud-value ' + (
-    armWarning ? 'status-red' :
-    elbowFlexDeg >= 15 && elbowFlexDeg <= 35 ? 'status-green' : 'status-yellow'
-  );
+  elbowEl.className = `hud-value status-${fit.items.find((i) => i.key === 'elbow').status}`;
+
+  const warnEl = document.getElementById('hud-warning');
+  const problems = fit.items.filter((i) => i.status !== 'green');
+  if (problems.length > 0) {
+    warnEl.innerHTML = problems
+      .map((i) => `${i.status === 'red' ? '🔴' : '🟡'} ${i.label}: ${i.reason}`)
+      .join('<br>');
+    warnEl.classList.remove('hidden');
+  } else {
+    warnEl.classList.add('hidden');
+  }
+
 
   pedalingContext = {
     landmarks,
@@ -606,6 +630,7 @@ function rebuildScene() {
     shoeMat,
     gloveMat,
     armWarning,
+    fit,
   };
 
   updatePedaling();
@@ -620,7 +645,7 @@ function updatePedaling() {
 
   const s = state.setup;
   const r = state.rider;
-  const { landmarks, hipR, hipL, pedalOffsetZ, darkMetalMat, bodyLightMat, pelvisMat, shoeMat, gloveMat, armWarning } = pedalingContext;
+  const { landmarks, hipR, hipL, pedalOffsetZ, darkMetalMat, bodyLightMat, pelvisMat, shoeMat, gloveMat, fit } = pedalingContext;
 
   const pedaling = computePedalingFrame(s, r, landmarks, r.crankAngle);
   const PedalR = toVec3(pedaling.PedalR);
@@ -637,9 +662,13 @@ function updatePedaling() {
   const kneeIK_L = { ...pedaling.kneeIK_L, C: toVec3(pedaling.kneeIK_L.C) };
   const legOverreach = pedaling.legOverreach;
 
-  const legMat = legOverreach
+  const legWarning = legOverreach || fit.items.some(
+    (i) => (i.key === 'kneeMax' || i.key === 'kneeMin' || i.key === 'hipMin') && i.status === 'red'
+  );
+  const legMat = legWarning
     ? new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, roughness: 0.7, flatShading: true })
     : pelvisMat;
+
 
   // 大腿・下腿（ローポリ6角柱テーパー、太ももを太めに）
   crankLegGroup.add(createLimb(hipR, kneeIK_R.C, 68, 46, legMat));
@@ -675,27 +704,27 @@ function updatePedaling() {
     crankLegGroup.add(shoeGroup);
   });
 
-  // クランク1周の最大膝内角を計算してHUD判定
-  const maxKneeDeg = computeMaxKneeAngle(s, r, landmarks);
+  // // クランク1周の最大膝内角を計算してHUD判定
+  // const maxKneeDeg = computeMaxKneeAngle(s, r, landmarks);
 
-  const kneeMaxEl = document.getElementById('hud-knee-max');
-  kneeMaxEl.textContent = `${maxKneeDeg}°`;
-  kneeMaxEl.className = 'hud-value ' + (
-    maxKneeDeg >= 140 && maxKneeDeg <= 150 ? 'status-green' :
-    maxKneeDeg >= 130 && maxKneeDeg <= 158 ? 'status-yellow' : 'status-red'
-  );
+  // const kneeMaxEl = document.getElementById('hud-knee-max');
+  // kneeMaxEl.textContent = `${maxKneeDeg}°`;
+  // kneeMaxEl.className = 'hud-value ' + (
+  //   maxKneeDeg >= 140 && maxKneeDeg <= 150 ? 'status-green' :
+  //   maxKneeDeg >= 130 && maxKneeDeg <= 158 ? 'status-yellow' : 'status-red'
+  // );
 
-  const kneeDeg = Math.round(kneeIK_R.interiorAngleDeg);
-  const kneeEl = document.getElementById('hud-knee');
-  kneeEl.textContent = `${kneeDeg}°`;
-  kneeEl.className = 'hud-value';
+  // const kneeDeg = Math.round(kneeIK_R.interiorAngleDeg);
+  // const kneeEl = document.getElementById('hud-knee');
+  // kneeEl.textContent = `${kneeDeg}°`;
+  // kneeEl.className = 'hud-value';
 
-  const warnEl = document.getElementById('hud-warning');
-  if (armWarning || legOverreach) {
-    warnEl.classList.remove('hidden');
-  } else {
-    warnEl.classList.add('hidden');
-  }
+  // const warnEl = document.getElementById('hud-warning');
+  // if (armWarning || legOverreach) {
+  //   warnEl.classList.remove('hidden');
+  // } else {
+  //   warnEl.classList.add('hidden');
+  // }
 }
 
 // ==========================================
