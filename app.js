@@ -16,63 +16,18 @@ const toVec3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 // ==========================================
 // 1. データ構造・初期値・プリセット
 // ==========================================
-const FRAME_PRESETS = {
-  // 出典: Specialized 公式ジオメトリ表 (2024 Tarmac SL8, サイズ54)
-  // https://www.specialized.com/jp/ja/s-works-tarmac-sl8-shimano-dura-ace-di2/p/216952
-  tarmac: {
-    name: 'Specialized Tarmac SL8 (54)',
-    stack: 544,
-    reach: 384,
-    headTubeAngle: 73.0,
-    headTubeLength: 137,
-    seatTubeAngle: 74.0,
-    seatTubeLength: 473,
-    bbDrop: 72,
-    chainstayLength: 410,
-    forkOffset: 44,
-  },
-  // 出典: Pinarello 公式ジオメトリ表 (2024 Dogma F, サイズ530)
-  // https://pinarello.com/global/en/bikes/road/competition/dogma-f
-  dogma: {
-    name: 'Pinarello Dogma F (530)',
-    stack: 538,
-    reach: 386,
-    headTubeAngle: 72.7,
-    headTubeLength: 135,
-    seatTubeAngle: 73.7,
-    seatTubeLength: 530,
-    bbDrop: 72,
-    chainstayLength: 408,
-    forkOffset: 43,
-  },
-  // 出典: Trek 公式ジオメトリ表 (2025 Madone Gen 8, サイズM/L)
-  // https://www.trekbikes.com/jp/ja_JP/bikes/road-bikes/performance-road-bikes/madone/
-  madone: {
-    name: 'Trek Madone Gen 8 (M/L)',
-    stack: 562,
-    reach: 389,
-    headTubeAngle: 73.5,
-    headTubeLength: 150,
-    seatTubeAngle: 73.3,
-    seatTubeLength: 500,
-    bbDrop: 70,
-    chainstayLength: 410,
-    forkOffset: 40,
-  },
-  // 出典: Trek 公式ジオメトリ表 (2024 Domane AL 5 Gen 4, サイズ56)
-  // https://www.trekbikes.com/jp/ja_JP/bikes/road-bikes/performance-road-bikes/domane/domane-al/domane-al-5-gen-4/p/41395/
-  domane_al5: {
-    name: 'Trek Domane AL 5 Gen 4 (56)',
-    stack: 591,
-    reach: 377,
-    headTubeAngle: 71.9,
-    headTubeLength: 175,
-    seatTubeAngle: 73.3,
-    seatTubeLength: 525,
-    bbDrop: 78,
-    chainstayLength: 420,
-    forkOffset: 48,
-  },
+let frameModels = [];
+const DEFAULT_FRAME = {
+  name: 'Specialized Tarmac SL8 (54)',
+  stack: 544,
+  reach: 384,
+  headTubeAngle: 73.0,
+  headTubeLength: 137,
+  seatTubeAngle: 74.0,
+  seatTubeLength: 473,
+  bbDrop: 72,
+  chainstayLength: 410,
+  forkOffset: 44,
 };
 
 // 解剖学的オフセット定数（調整可能）
@@ -82,7 +37,7 @@ const HIP_SADDLE_OFFSET_Y = 60;
 const state = {
   frameColor: '#3b82f6',
   logoColor: '#ffffff',
-  frame: { ...FRAME_PRESETS.tarmac },
+  frame: { ...DEFAULT_FRAME },
   setup: {
     wheelOuterRadius: 339, // 700x28C (タイヤ幅28mm)
     rimOuterRadius: 311,   // 700C標準
@@ -829,11 +784,14 @@ window.addEventListener('keydown', (e) => {
   if (chk) chk.checked = state.rider.autoRotate;
 });
 
-// フレーム
-document.getElementById('inp-framePreset').addEventListener('change', (e) => {
-  const preset = FRAME_PRESETS[e.target.value];
-  if (!preset) return;
-  Object.assign(state.frame, preset);
+// フレーム（frames.json からモデル・サイズを読み込み）
+const frameModelSelect = document.getElementById('inp-frameModel');
+const frameSizeSelect = document.getElementById('inp-frameSize');
+
+function applyFrameGeometry(model, sizeKey) {
+  const geom = model?.sizes?.[sizeKey];
+  if (!geom) return;
+  Object.assign(state.frame, geom, { name: `${model.brand} ${model.name} (${sizeKey})` });
   ['stack', 'reach', 'headTubeAngle', 'headTubeLength', 'seatTubeAngle', 'bbDrop', 'chainstayLength', 'forkOffset'].forEach((k) => {
     const inp = document.getElementById(`inp-${k}`);
     const val = document.getElementById(`val-${k}`);
@@ -844,7 +802,64 @@ document.getElementById('inp-framePreset').addEventListener('change', (e) => {
     }
   });
   rebuildScene();
+}
+
+function populateFrameSizes(modelId, preferredSize = null) {
+  const model = frameModels.find((m) => m.id === modelId);
+  frameSizeSelect.innerHTML = '';
+  if (!model) return;
+  const sizeKeys = Object.keys(model.sizes || {});
+  sizeKeys.forEach((sizeKey) => {
+    const opt = document.createElement('option');
+    opt.value = sizeKey;
+    opt.textContent = sizeKey;
+    frameSizeSelect.appendChild(opt);
+  });
+  const customOpt = document.createElement('option');
+  customOpt.value = 'custom';
+  customOpt.textContent = 'カスタム';
+  frameSizeSelect.appendChild(customOpt);
+
+  const selectedSize = preferredSize && sizeKeys.includes(preferredSize) ? preferredSize : sizeKeys[0];
+  if (selectedSize) {
+    frameSizeSelect.value = selectedSize;
+    applyFrameGeometry(model, selectedSize);
+  }
+}
+
+async function loadFrames() {
+  try {
+    const res = await fetch('./frames.json');
+    const data = await res.json();
+    frameModels = Array.isArray(data.models) ? data.models : [];
+    frameModelSelect.innerHTML = '';
+    frameModels.forEach((model) => {
+      const opt = document.createElement('option');
+      opt.value = model.id;
+      opt.textContent = `${model.brand} ${model.name}`;
+      frameModelSelect.appendChild(opt);
+    });
+    if (frameModels.length > 0) {
+      frameModelSelect.value = frameModels[0].id;
+      populateFrameSizes(frameModels[0].id);
+    }
+  } catch (err) {
+    console.warn('frames.json の読み込みに失敗しました:', err);
+  }
+}
+
+frameModelSelect.addEventListener('change', (e) => {
+  populateFrameSizes(e.target.value);
 });
+
+frameSizeSelect.addEventListener('change', (e) => {
+  const sizeKey = e.target.value;
+  if (sizeKey === 'custom') return;
+  const model = frameModels.find((m) => m.id === frameModelSelect.value);
+  if (model) applyFrameGeometry(model, sizeKey);
+});
+
+loadFrames();
 
 document.getElementById('inp-frameColor').addEventListener('input', (e) => {
   state.frameColor = e.target.value;
@@ -858,7 +873,7 @@ document.getElementById('inp-logoColor').addEventListener('input', (e) => {
 });
 
 const markCustom = () => {
-  document.getElementById('inp-framePreset').value = 'custom';
+  frameSizeSelect.value = 'custom';
 };
 bindSlider('stack', state.frame, 'stack', ' mm', markCustom);
 bindSlider('reach', state.frame, 'reach', ' mm', markCustom);

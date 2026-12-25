@@ -1,0 +1,84 @@
+{
+  "models": [
+    {
+      "id": "tarmac",
+      "brand": "Specialized",
+      "name": "Tarmac SL8",
+      "year": 2024,
+      "source": "https://www.specialized.com/jp/ja/s-works-tarmac-sl8-shimano-dura-ace-di2/p/216952",
+      "sizes": {
+        "54": {
+          "stack": 544,
+          "reach": 384,
+          "headTubeAngle": 73.0,
+          "headTubeLength": 137,
+          "seatTubeAngle": 74.0,
+          "seatTubeLength": 473,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 44
+        }
+      }
+    },
+    {
+      "id": "dogma",
+      "brand": "Pinarello",
+      "name": "Dogma F",
+      "year": 2024,
+      "source": "https://pinarello.com/global/en/bikes/road/competition/dogma-f",
+      "sizes": {
+        "530": {
+          "stack": 538,
+          "reach": 386,
+          "headTubeAngle": 72.7,
+          "headTubeLength": 135,
+          "seatTubeAngle": 73.7,
+          "seatTubeLength": 530,
+          "bbDrop": 72,
+          "chainstayLength": 408,
+          "forkOffset": 43
+        }
+      }
+    },
+    {
+      "id": "madone",
+      "brand": "Trek",
+      "name": "Madone Gen 8",
+      "year": 2025,
+      "source": "https://www.trekbikes.com/jp/ja_JP/bikes/road-bikes/performance-road-bikes/madone/",
+      "sizes": {
+        "M/L": {
+          "stack": 562,
+          "reach": 389,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 150,
+          "seatTubeAngle": 73.3,
+          "seatTubeLength": 500,
+          "bbDrop": 70,
+          "chainstayLength": 410,
+          "forkOffset": 40
+        }
+      }
+    },
+    {
+      "id": "domane_al5",
+      "brand": "Trek",
+      "name": "Domane AL 5 Gen 4",
+      "year": 2024,
+      "source": "https://www.trekbikes.com/jp/ja_JP/bikes/road-bikes/performance-road-bikes/domane/domane-al/domane-al-5-gen-4/p/41395/",
+      "sizes": {
+        "56": {
+          "stack": 591,
+          "reach": 377,
+          "headTubeAngle": 71.9,
+          "headTubeLength": 175,
+          "seatTubeAngle": 73.3,
+          "seatTubeLength": 525,
+          "bbDrop": 78,
+          "chainstayLength": 420,
+          "forkOffset": 48
+        }
+      }
+    }
+  ]
+}
