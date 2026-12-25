@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="ja">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -15,6 +16,7 @@
     }
   </script>
 </head>
+
 <body>
   <div class="app-container">
     <!-- 左側: 3Dビューポート (約70%) -->
@@ -82,20 +84,7 @@
       <div class="tab-content-wrapper">
         <!-- タブ1: ライダー体型 -->
         <section id="tab-rider" class="tab-content active">
-          <div class="control-group checkbox-group">
-            <label>
-              <input type="checkbox" id="inp-autoRotate" />
-              ペダリング自動回転
-            </label>
-          </div>
-          <div class="control-group">
-            <label>上半身の前傾角 <span class="val" id="val-torsoAngle">42°</span></label>
-            <input type="range" id="inp-torsoAngle" min="20" max="65" step="1" value="42" />
-          </div>
-          <div class="control-group">
-            <label>クランク回転角 <span class="val" id="val-crankAngle">90°</span></label>
-            <input type="range" id="inp-crankAngle" min="0" max="360" step="1" value="90" />
-          </div>
+
           <div class="control-group">
             <label>身長 <span class="val" id="val-height">1780 mm</span></label>
             <input type="range" id="inp-height" min="1500" max="1950" step="5" value="1780" />
@@ -184,7 +173,20 @@
 
         <!-- タブ3: ポジション・パーツ -->
         <section id="tab-parts" class="tab-content">
+          <div class="control-group checkbox-group">
+            <label>
+              <input type="checkbox" id="inp-autoRotate" />
+              ペダリング自動回転
+            </label>
+          </div>
           <div class="control-group">
+            <label>上半身の前傾角 <span class="val" id="val-torsoAngle">42°</span></label>
+            <input type="range" id="inp-torsoAngle" min="20" max="65" step="1" value="42" />
+          </div>
+          <div class="control-group">
+            <label>クランク回転角 <span class="val" id="val-crankAngle">90°</span></label>
+            <input type="range" id="inp-crankAngle" min="0" max="360" step="1" value="90" />
+          </div>          <div class="control-group">
             <label>サドル高 (BB〜座面) <span class="val" id="val-saddleHeight">735 mm</span></label>
             <input type="range" id="inp-saddleHeight" min="580" max="850" step="1" value="735" />
           </div>
@@ -219,4 +221,5 @@
 
   <script type="module" src="app.js"></script>
 </body>
+
 </html>

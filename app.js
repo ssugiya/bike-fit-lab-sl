@@ -10,6 +10,7 @@ import {
 import { createCockpit } from './cockpit.js';
 import { createHand } from './hands.js';
 import { createShoe } from './shoe.js';
+import { createFork } from './fork.js';
 
 const toVec3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
@@ -62,7 +63,6 @@ const state = {
     upperArmLength: 331,
     forearmLength: 260,
     torsoLength: 534,
-    torsoAngle: 40,
     torsoAngle: 42,
     shoulderWidth: 400,
     crankAngle: 90,
@@ -351,10 +351,8 @@ function rebuildScene() {
   bikeGroup.add(createTube(stJoin, rearStayEndL, 7, frameMat));
   bikeGroup.add(createTube(stJoin, rearStayEndR, 7, frameMat));
 
-  // フロントフォーク（左右）
-  const forkHalfWidth = 50;
-  bikeGroup.add(createTube(HT_bottom, FrontHub.clone().add(new THREE.Vector3(0, 0, -forkHalfWidth)), 13, forkMat));
-  bikeGroup.add(createTube(HT_bottom, FrontHub.clone().add(new THREE.Vector3(0, 0, forkHalfWidth)), 13, forkMat));
+  // フロントフォーク
+  bikeGroup.add(createFork(HT_bottom, HT_top, FrontHub, forkMat));
 
   // シートポスト & サドル（シートポストはシートチューブ延長線上に固定し、サドルのみ前後オフセット）
   const seatpostTop = BB.clone()
@@ -450,7 +448,7 @@ function rebuildScene() {
   const armOverreach = landmarks.armOverreach;
   const wristR = toVec3(landmarks.wristR);
   const wristL = toVec3(landmarks.wristL);
-  const armFlexionDeg = landmarks.armFlexionDeg;
+  const armFlexionDeg = landmarks.elbowFlexionDeg;
   const fit = evaluateJointFit(s, r, landmarks);
   const armWarning = fit.items.find((i) => i.key === 'elbow').status === 'red';
 
