@@ -7,6 +7,9 @@ import {
   computePedalingFrame,
   evaluateJointFit,
 } from './kinematics.js';
+import { createCockpit } from './cockpit.js';
+import { createHand } from './hands.js';
+import { createShoe } from './shoe.js';
 
 const toVec3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
@@ -98,11 +101,12 @@ const state = {
     inseam: 810,
     thighLength: 437,
     shinLength: 437,
-    armLength: 660,
-    upperArmLength: 330,
-    forearmLength: 330,
+    armLength: 591,
+    upperArmLength: 331,
+    forearmLength: 260,
     torsoLength: 534,
-    torsoAngle: 45,
+    torsoAngle: 40,
+    torsoAngle: 42,
     shoulderWidth: 400,
     crankAngle: 90,
     autoRotate: false,
@@ -121,7 +125,7 @@ const camera = new THREE.PerspectiveCamera(
   10,
   20000
 );
-camera.position.set(150, 500, 2600);
+camera.position.set(150, 550, 3200);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setSize(container.clientWidth, container.clientHeight);
@@ -388,26 +392,11 @@ function rebuildScene() {
   }
   bikeGroup.add(createTube(StemBase, StemTip, 15, darkMetalMat));
 
-  // ドロップハンドル
+  // ドロップハンドル + STI
   const halfW = s.handleWidth / 2;
-  const barL = StemTip.clone().add(new THREE.Vector3(0, 0, -halfW));
-  const barR = StemTip.clone().add(new THREE.Vector3(0, 0, halfW));
-  bikeGroup.add(createTube(barL, barR, 14, darkMetalMat));
-
   const hoodL = Hood.clone().add(new THREE.Vector3(0, 0, -halfW));
   const hoodR = Hood.clone().add(new THREE.Vector3(0, 0, halfW));
-  bikeGroup.add(createTube(barL, hoodL, 12, darkMetalMat));
-  bikeGroup.add(createTube(barR, hoodR, 12, darkMetalMat));
-
-  // ドロップ部
-  [hoodL, hoodR].forEach((hood) => {
-    const dropFront = hood.clone().add(new THREE.Vector3(18, -s.handleDrop * 0.55, 0));
-    const dropBottom = hood.clone().add(new THREE.Vector3(2, -s.handleDrop, 0));
-    const dropEnd = dropBottom.clone().add(new THREE.Vector3(-78, 10, 0));
-    bikeGroup.add(createTube(hood, dropFront, 12, darkMetalMat));
-    bikeGroup.add(createTube(dropFront, dropBottom, 12, darkMetalMat));
-    bikeGroup.add(createTube(dropBottom, dropEnd, 12, darkMetalMat));
-  });
+  bikeGroup.add(createCockpit(StemTip, Hood, s));
 
   // --- ホイール描画（28Cタイヤと28mm幅リムをツライチに接合） ---
   const tireTubeRadius = 14; // タイヤ幅 28mm
@@ -477,6 +466,8 @@ function rebuildScene() {
   const elbowIK_R = { ...landmarks.elbowIK_R, C: toVec3(landmarks.elbowIK_R.C) };
   const elbowIK_L = { ...landmarks.elbowIK_L, C: toVec3(landmarks.elbowIK_L.C) };
   const armOverreach = landmarks.armOverreach;
+  const wristR = toVec3(landmarks.wristR);
+  const wristL = toVec3(landmarks.wristL);
   const armFlexionDeg = landmarks.armFlexionDeg;
   const fit = evaluateJointFit(s, r, landmarks);
   const armWarning = fit.items.find((i) => i.key === 'elbow').status === 'red';
@@ -569,22 +560,19 @@ function rebuildScene() {
 
   // 腕メッシュ（6角柱テーパー + 手、二の腕を太めに）
   riderGroup.add(createLimb(shoulderR, elbowIK_R.C, 36, 27, armMat));
-  riderGroup.add(createLimb(elbowIK_R.C, hoodR, 24, 17, armMat));
   riderGroup.add(createLimb(shoulderL, elbowIK_L.C, 36, 27, armMat));
-  riderGroup.add(createLimb(elbowIK_L.C, hoodL, 24, 17, armMat));
-
+  riderGroup.add(createLimb(elbowIK_R.C, wristR, 30, 20, armMat));
+  riderGroup.add(createLimb(elbowIK_L.C, wristL, 30, 20, armMat));
+  
   // 半袖：肩から上腕の途中までシャツ色で覆う
   const sleeveEndR = shoulderR.clone().lerp(elbowIK_R.C, 0.62);
   const sleeveEndL = shoulderL.clone().lerp(elbowIK_L.C, 0.62);
   riderGroup.add(createLimb(shoulderR, sleeveEndR, 40, 31, torsoMat));
   riderGroup.add(createLimb(shoulderL, sleeveEndL, 40, 31, torsoMat));
 
-  [hoodR, hoodL].forEach((hoodPos) => {
-    const handGeo = new THREE.BoxGeometry(50, 28, 30);
-    const handMesh = new THREE.Mesh(handGeo, gloveMat);
-    handMesh.position.copy(hoodPos).add(new THREE.Vector3(10, 4, 0));
-    riderGroup.add(handMesh);
-  });
+  // 手（ミトン型）
+  riderGroup.add(createHand(hoodR, 1, gloveMat, bodyLightMat));
+  riderGroup.add(createHand(hoodL, -1, gloveMat, bodyLightMat));
 
   // HUD静的値更新
   const dropMm = Math.round(Saddle.y - StemTip.y);
@@ -677,60 +665,23 @@ function updatePedaling() {
 
 
   // 大腿・下腿（ローポリ6角柱テーパー、太ももを太めに）
-  crankLegGroup.add(createLimb(hipR, kneeIK_R.C, 68, 46, legMat));
-  crankLegGroup.add(createLimb(kneeIK_R.C, ankleR, 35, 22, bodyLightMat));
-  crankLegGroup.add(createLimb(hipL, kneeIK_L.C, 68, 46, legMat));
-  crankLegGroup.add(createLimb(kneeIK_L.C, ankleL, 35, 22, bodyLightMat));
+  crankLegGroup.add(createLimb(hipR, kneeIK_R.C, 70, 55, legMat));
+  crankLegGroup.add(createLimb(kneeIK_R.C, ankleR, 48, 28, bodyLightMat));
+  crankLegGroup.add(createLimb(hipL, kneeIK_L.C, 70, 55, legMat));
+  crankLegGroup.add(createLimb(kneeIK_L.C, ankleL, 48, 28, bodyLightMat));
 
-  // サイクリングシューズ形状（かかとは足首の後ろ下、つま先はペダル軸より約70mm前、靴底はペダル軸の上）
+
+  // サイクリングシューズ
   [
     { ankle: ankleR, pedal: PedalR },
     { ankle: ankleL, pedal: PedalL },
   ].forEach(({ ankle, pedal }) => {
-    const shoeGroup = new THREE.Group();
-    const heelX = ankle.x - 25;
-    const toeX = pedal.x + 70;
-    const soleY = pedal.y + 8;
-    const shoeLen = toeX - heelX;
-
-    // 靴底（ソール）
-    const soleGeo = new THREE.BoxGeometry(shoeLen, 12, 52);
-    const soleMesh = new THREE.Mesh(soleGeo, gloveMat);
-    soleMesh.position.set(heelX + shoeLen / 2, soleY, pedal.z);
-    shoeGroup.add(soleMesh);
-
-    // アッパー（甲・かかと側を高く、つま先側を低く）
-    const upperGeo = new THREE.BoxGeometry(shoeLen * 0.92, 34, 48);
-    const upperMesh = new THREE.Mesh(upperGeo, shoeMat);
-    upperMesh.position.set(heelX + shoeLen * 0.48, soleY + 20, pedal.z);
-    shoeGroup.add(upperMesh);
-
-    // 足首〜シューズの接続
-    shoeGroup.add(createLimb(ankle, new THREE.Vector3(ankle.x, soleY + 22, pedal.z), 24, 22, shoeMat));
-    crankLegGroup.add(shoeGroup);
+    crankLegGroup.add(createShoe(ankle, pedal, shoeMat, gloveMat));
+    // 足首〜履き口の接続
+    const collar = new THREE.Vector3(ankle.x, ankle.y - 25, ankle.z);
+    crankLegGroup.add(createLimb(ankle, collar, 28, 30, shoeMat));
   });
 
-  // // クランク1周の最大膝内角を計算してHUD判定
-  // const maxKneeDeg = computeMaxKneeAngle(s, r, landmarks);
-
-  // const kneeMaxEl = document.getElementById('hud-knee-max');
-  // kneeMaxEl.textContent = `${maxKneeDeg}°`;
-  // kneeMaxEl.className = 'hud-value ' + (
-  //   maxKneeDeg >= 140 && maxKneeDeg <= 150 ? 'status-green' :
-  //   maxKneeDeg >= 130 && maxKneeDeg <= 158 ? 'status-yellow' : 'status-red'
-  // );
-
-  // const kneeDeg = Math.round(kneeIK_R.interiorAngleDeg);
-  // const kneeEl = document.getElementById('hud-knee');
-  // kneeEl.textContent = `${kneeDeg}°`;
-  // kneeEl.className = 'hud-value';
-
-  // const warnEl = document.getElementById('hud-warning');
-  // if (armWarning || legOverreach) {
-  //   warnEl.classList.remove('hidden');
-  // } else {
-  //   warnEl.classList.add('hidden');
-  // }
 }
 
 // ==========================================
@@ -748,10 +699,10 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
 
 // カメラプリセット
 const CAMERA_PRESETS = {
-  side: { pos: [150, 450, 2500], target: [150, 350, 0] },
-  angle: { pos: [1400, 900, 1800], target: [150, 350, 0] },
-  front: { pos: [2400, 500, 0], target: [150, 350, 0] },
-  top: { pos: [150, 2600, 10], target: [150, 350, 0] },
+  side: { pos: [100, 500, 3100], target: [150, 350, 0] },
+  angle: { pos: [1750, 1100, 2250], target: [150, 350, 0] },
+  front: { pos: [3000, 550, 0], target: [150, 350, 0] },
+  top: { pos: [150, 3200, 10], target: [150, 350, 0] },
 };
 
 document.querySelectorAll('.cam-btn').forEach((btn) => {
@@ -791,8 +742,8 @@ bindSlider('height', state.rider, 'height', ' mm', (h) => {
   state.rider.inseam = Math.round(h * 0.455);
   state.rider.thighLength = Math.round(state.rider.inseam * 0.54);
   state.rider.shinLength = Math.round(state.rider.inseam * 0.54);
-  state.rider.armLength = Math.round(h * 0.37);
-  state.rider.upperArmLength = Math.round(state.rider.armLength * 0.50);
+  state.rider.armLength = Math.round(h * 0.332);
+  state.rider.upperArmLength = Math.round(state.rider.armLength * 0.56);
   state.rider.forearmLength = state.rider.armLength - state.rider.upperArmLength;
   state.rider.torsoLength = Math.round(h * 0.30);
   state.setup.saddleHeight = Math.round(state.rider.inseam * 0.885);
@@ -815,7 +766,7 @@ bindSlider('inseam', state.rider, 'inseam', ' mm', (v) => {
 bindSlider('thighLength', state.rider, 'thighLength', ' mm');
 bindSlider('shinLength', state.rider, 'shinLength', ' mm');
 bindSlider('armLength', state.rider, 'armLength', ' mm', (v) => {
-  state.rider.upperArmLength = Math.round(v * 0.50);
+  state.rider.upperArmLength = Math.round(v * 0.56);
   state.rider.forearmLength = v - state.rider.upperArmLength;
   syncSliderUI('upperArmLength', state.rider.upperArmLength, ' mm');
   syncSliderUI('forearmLength', state.rider.forearmLength, ' mm');

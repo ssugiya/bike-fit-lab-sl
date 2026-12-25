@@ -1,0 +1,87 @@
+import * as THREE from 'three';
+
+/**
+ * ドロップハンドル + STIレバー（ローポリ）
+ * stemTip: クランプ中心 / hood: ブラケット上の手を置く点 (z=0)
+ * 座標は X+ 前方, Y+ 上, 単位 mm
+ */
+export function createCockpit(stemTip, hood, { handleWidth, handleDrop }) {
+  const group = new THREE.Group();
+  const halfW = handleWidth / 2;
+
+  const mat = (color, roughness, metalness) =>
+    new THREE.MeshStandardMaterial({ color, roughness, metalness, flatShading: true });
+  const barMat = mat(0x222630, 0.4, 0.7);
+  const bodyMat = mat(0x0b0b0e, 0.85, 0.05);
+  const leverMat = mat(0x52525b, 0.35, 0.7);
+
+  // ハンドルバー: 左エンド → クランプ → 右エンドを1本の曲線にする
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const fromHood = (dx, dy, z) => V(hood.x + dx, hood.y + dy, z);
+  const rampX = (t) => THREE.MathUtils.lerp(stemTip.x, hood.x, t);
+  const rampY = (t) => THREE.MathUtils.lerp(stemTip.y, hood.y - 20, t);
+
+  const half = (side) => {
+    const z = side * halfW;
+    return [
+      V(stemTip.x, stemTip.y, side * halfW * 0.4),          // 上ハン
+      V(stemTip.x + 4, stemTip.y, side * (halfW - 38)),     // 肩の曲げ始め
+      V(rampX(0.4), rampY(0.4), side * (halfW - 6)),        // 肩
+      fromHood(-12, -20, z),                                // ブラケット取付部
+      fromHood(12, -46, z),
+      fromHood(14, -handleDrop * 0.62, z),
+      fromHood(-8, -handleDrop * 0.92, z),
+      fromHood(-42, -handleDrop, z),                        // 下ハン
+      fromHood(-100, -handleDrop + 4, z),                   // エンド
+    ];
+  };
+
+  const points = [
+    ...half(-1).reverse(),
+    V(stemTip.x, stemTip.y, 0),
+    ...half(1),
+  ];
+  const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
+  group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 96, 12, 7, false), barMat));
+
+  // 側面の輪郭を押し出して、角を1段だけ面取り
+  const extrude = (outline, width, bevel, material) => {
+    const shape = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y)));
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: width - bevel * 2,
+      bevelThickness: bevel,
+      bevelSize: bevel,
+      bevelOffset: -bevel,
+      bevelSegments: 1,
+    });
+    geo.translate(0, 0, -(width - bevel * 2) / 2);
+    return new THREE.Mesh(geo, material);
+  };
+
+  // ブラケット本体 (原点 = hood。後ろが低く、先端にツノ)
+  const bracket = [
+    [-32, -16], [-14, -2], [20, -1], [38, 14], [52, 20],
+    [63, 10], [62, -14], [48, -30], [18, -36], [-20, -30],
+  ];
+  // ブレーキレバー (前に膨らんでから下で少し後ろへ戻る)
+  const blade = [
+    [46, -24], [60, -28], [68, -62], [64, -96], [52, -122],
+    [43, -118], [53, -92], [56, -64],
+  ];
+
+  [-1, 1].forEach((side) => {
+    const sti = new THREE.Group();
+    sti.position.set(hood.x, hood.y, side * halfW);
+    sti.add(extrude(bracket, 36, 8, bodyMat));
+    sti.add(extrude(blade, 12, 3, leverMat));
+
+    // 変速レバー (ブレーキレバーの後ろの小パドル)
+    const paddle = extrude([[44, -34], [54, -36], [54, -78], [44, -82]], 8, 2, barMat);
+    paddle.position.z = -side * 8;
+    sti.add(paddle);
+
+    group.add(sti);
+  });
+
+  return group;
+}

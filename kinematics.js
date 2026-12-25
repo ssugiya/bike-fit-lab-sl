@@ -185,6 +185,9 @@ export function solve2LinkIK3D(A, B, L1, L2, bendRefDir) {
   };
 }
 
+// ブラケット接点(Hood)から見た手首の位置 (mm)。ASSUMPTION: 実測して調整
+export const WRIST_OFFSET = { x: -50, y: 20 };
+
 /**
  * ライダー上半身・骨格ランドマーク・腕IKの算出
  */
@@ -229,9 +232,12 @@ export function computeRiderLandmarks(bike, setup, rider, hipSaddleOffsetY = 60)
   const hoodR = vecAdd(bike.Hood, { x: 0, y: 0, z: halfW });
   const hoodL = vecAdd(bike.Hood, { x: 0, y: 0, z: -halfW });
 
+  const wristR = vecAdd(hoodR, { ...WRIST_OFFSET, z: 0 });
+  const wristL = vecAdd(hoodL, { ...WRIST_OFFSET, z: 0 });
+
   const elbowBendDir = { x: -0.85, y: -0.55, z: 0 };
-  const elbowIK_R = solve2LinkIK3D(shoulderR, hoodR, rider.upperArmLength, rider.forearmLength, elbowBendDir);
-  const elbowIK_L = solve2LinkIK3D(shoulderL, hoodL, rider.upperArmLength, rider.forearmLength, elbowBendDir);
+  const elbowIK_R = solve2LinkIK3D(shoulderR, wristR, rider.upperArmLength, rider.forearmLength, elbowBendDir);
+  const elbowIK_L = solve2LinkIK3D(shoulderL, wristL, rider.upperArmLength, rider.forearmLength, elbowBendDir);
 
   const armOverreach = elbowIK_R.overreach || elbowIK_L.overreach;
   const elbowFlexionDeg = 180 - elbowIK_R.interiorAngleDeg;
@@ -249,6 +255,8 @@ export function computeRiderLandmarks(bike, setup, rider, hipSaddleOffsetY = 60)
     shoulderL,
     hoodR,
     hoodL,
+    wristR,
+    wristL,
     elbowIK_R,
     elbowIK_L,
     armOverreach,
@@ -401,7 +409,7 @@ export function evaluateJointFit(setup, rider, landmarks) {
       status: armOverreach || elbowFlexDeg <= 3 || elbowFlexDeg > 60 ? 'red'
         : elbowFlexDeg < 15 || elbowFlexDeg > 40 ? 'yellow'
           : 'green',
-      reason: armOverreach ? 'ブラケットに届かない'
+      reason: armOverreach ? '手がブラケットに届かない'
         : elbowFlexDeg <= 3 ? '肘が伸び切り、衝撃が肩・首に抜ける'
           : elbowFlexDeg > 60 ? '肘が曲がりすぎ。上体が寝すぎか、ハンドルが近い・高い'
             : elbowFlexDeg < 15 ? '肘の余裕が少ない。ハンドルが遠い・低い'
