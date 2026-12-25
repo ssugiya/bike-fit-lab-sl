@@ -312,6 +312,8 @@ function createLimb(p1, p2, r1, r2, material) {
 
 // ペダリング更新用に共有する座標・マテリアル
 let pedalingContext = null;
+let wheelGroups = [];
+let wheelAngle = 0;
 
 // ==========================================
 // 4. ジオメトリ計算 & 3Dモデル再構築
@@ -426,9 +428,11 @@ function rebuildScene() {
   const rimVisualOuterRadius = tireCenterRadius + 2;
   const rimInnerRadius = s.rimOuterRadius - s.rimHeight;
 
+  wheelGroups = [];
   [RearHub, FrontHub].forEach((hubPos) => {
     const wheel = new THREE.Group();
     wheel.position.copy(hubPos);
+    wheel.rotation.z = wheelAngle;
 
     // タイヤ
     const tireGeo = new THREE.TorusGeometry(tireCenterRadius, tireTubeRadius, 16, 64);
@@ -465,6 +469,7 @@ function rebuildScene() {
     }
 
     bikeGroup.add(wheel);
+    wheelGroups.push(wheel);
   });
 
   // チェーンリング
@@ -895,6 +900,14 @@ function animate(now = performance.now()) {
     document.getElementById('inp-crankAngle').value = state.rider.crankAngle;
     document.getElementById('val-crankAngle').textContent = `${Math.round(state.rider.crankAngle)}°`;
     updatePedaling();
+
+    // 時速30km想定でホイールを回転（進行方向+Xのためrotation.zはマイナス）
+    const speedMmPerSec = (33 * 1000 * 1000) / 3600;
+    const wheelOmega = speedMmPerSec / state.setup.wheelOuterRadius;
+    wheelAngle = (wheelAngle - wheelOmega * dt) % (Math.PI * 2);
+    wheelGroups.forEach((w) => {
+      w.rotation.z = wheelAngle;
+    });
   }
 
   controls.update();
