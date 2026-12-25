@@ -80,6 +80,8 @@ const ANKLE_OFFSET = { x: -120, y: 90, z: 0 };
 const HIP_SADDLE_OFFSET_Y = 60;
 
 const state = {
+  frameColor: '#3b82f6',
+  logoColor: '#ffffff',
   frame: { ...FRAME_PRESETS.tarmac },
   setup: {
     wheelOuterRadius: 339, // 700x28C (タイヤ幅28mm)
@@ -344,18 +346,38 @@ function rebuildScene() {
   groundGroup.add(grid);
 
   // --- マテリアル ---
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.35, metalness: 0.6 });
-  const forkMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.35, metalness: 0.6 });
+  const baseFrameColor = new THREE.Color(state.frameColor);
+  const frameMat = new THREE.MeshStandardMaterial({ color: baseFrameColor, roughness: 0.35, metalness: 0.6 });
+  const forkMat = new THREE.MeshStandardMaterial({ color: baseFrameColor.clone().multiplyScalar(0.85), roughness: 0.35, metalness: 0.6 });
   const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x222630, roughness: 0.4, metalness: 0.7 });
   const tireMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.85 });
   const rimMat = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.3, metalness: 0.5, side: THREE.DoubleSide });
   const spokeMat = new THREE.MeshStandardMaterial({ color: 0x71717a, roughness: 0.3, metalness: 0.8 });
   const saddleMat = new THREE.MeshStandardMaterial({ color: 0x111115, roughness: 0.6, flatShading: true });
+  const logoMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(state.logoColor), roughness: 0.3, metalness: 0.2 });
 
 
   // --- フレーム描画 ---
   bikeGroup.add(createTube(BB, ST_top, 16, frameMat)); // シートチューブ
   bikeGroup.add(createTube(BB, HT_bottom, 22, frameMat)); // ダウンチューブ
+
+  // ダウンチューブのロゴ（四角を6個・左右両面に配置）
+  const dtDir = HT_bottom.clone().sub(BB);
+  const dtAngle = Math.atan2(dtDir.y, dtDir.x);
+  const logoCount = 6;
+  const logoStart = 0.42;
+  const logoEnd = 0.76;
+  const logoGeo = new THREE.BoxGeometry(26, 22, 2);
+  for (let i = 0; i < logoCount; i++) {
+    const t = logoStart + ((logoEnd - logoStart) * i) / (logoCount - 1);
+    const pos = BB.clone().lerp(HT_bottom, t);
+    [-22.5, 22.5].forEach((zOff) => {
+      const m = new THREE.Mesh(logoGeo, logoMat);
+      m.position.set(pos.x, pos.y, zOff);
+      m.rotation.z = dtAngle;
+      bikeGroup.add(m);
+    });
+  }
   bikeGroup.add(createTube(ST_top, HT_top, 16, frameMat)); // トップチューブ
   bikeGroup.add(createTube(HT_bottom, HT_top, 20, frameMat)); // ヘッドチューブ
 
@@ -645,8 +667,13 @@ function updatePedaling() {
   const PedalR = toVec3(pedaling.PedalR);
   const PedalL = toVec3(pedaling.PedalL);
 
-  crankLegGroup.add(createTube(new THREE.Vector3(0, 0, pedalOffsetZ - 10), PedalR, 9, darkMetalMat));
-  crankLegGroup.add(createTube(new THREE.Vector3(0, 0, -pedalOffsetZ + 10), PedalL, 9, darkMetalMat));
+  const crankInward = 55;
+  const crankEndR = new THREE.Vector3(PedalR.x, PedalR.y, pedalOffsetZ - crankInward);
+  const crankEndL = new THREE.Vector3(PedalL.x, PedalL.y, -pedalOffsetZ + crankInward);
+  crankLegGroup.add(createTube(new THREE.Vector3(0, 0, pedalOffsetZ - crankInward - 10), crankEndR, 9, darkMetalMat));
+  crankLegGroup.add(createTube(new THREE.Vector3(0, 0, -pedalOffsetZ + crankInward + 10), crankEndL, 9, darkMetalMat));
+  crankLegGroup.add(createTube(crankEndR, PedalR, 5, darkMetalMat));
+  crankLegGroup.add(createTube(crankEndL, PedalL, 5, darkMetalMat));
 
   // 足首位置（ペダル軸 + ANKLE_OFFSET）
   const ankleR = toVec3(pedaling.ankleR);
@@ -787,6 +814,16 @@ document.getElementById('inp-autoRotate').addEventListener('change', (e) => {
   state.rider.autoRotate = e.target.checked;
 });
 
+window.addEventListener('keydown', (e) => {
+  if (e.code !== 'Space') return;
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  e.preventDefault();
+  state.rider.autoRotate = !state.rider.autoRotate;
+  const chk = document.getElementById('inp-autoRotate');
+  if (chk) chk.checked = state.rider.autoRotate;
+});
+
 // フレーム
 document.getElementById('inp-framePreset').addEventListener('change', (e) => {
   const preset = FRAME_PRESETS[e.target.value];
@@ -801,6 +838,17 @@ document.getElementById('inp-framePreset').addEventListener('change', (e) => {
       val.textContent = `${state.frame[k]}${unit}`;
     }
   });
+  rebuildScene();
+});
+
+document.getElementById('inp-frameColor').addEventListener('input', (e) => {
+  state.frameColor = e.target.value;
+  document.getElementById('val-frameColor').textContent = state.frameColor;
+  rebuildScene();
+});
+document.getElementById('inp-logoColor').addEventListener('input', (e) => {
+  state.logoColor = e.target.value;
+  document.getElementById('val-logoColor').textContent = state.logoColor;
   rebuildScene();
 });
 
