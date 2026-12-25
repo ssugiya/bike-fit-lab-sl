@@ -33,20 +33,20 @@ export function createHand(hood, side, gloveMat, skinMat) {
   const wrist = [[WRIST_OFFSET.x, WRIST_OFFSET.y, 0], [0, 0, 21], [6, 16, 0]];
   const palm = [[-12, 13, 1], [0, 0, 31], [2, 15, 0]];
   const knuckle = [[28, 19, 5], [0, 0, 31], [-3, 13, 0]];
-  chain([wrist, palm, knuckle], gloveMat);
+  chain([wrist, palm, knuckle], skinMat);
 
   // 4本指ひとかたまり: ブラケット外側を巻き込む
   const proximal = [[50, 16, 20], [14, 6, 14], [-6, 10, -4]];
   const middle = [[53, -3, 27], [18, 0, 0], [0, 2, 9]];
   const tip = [[47, -30, 20], [13, 0, 0], [0, 3, 7]];
-  chain([knuckle, proximal], gloveMat);
+  chain([knuckle, proximal], skinMat);
   chain([proximal, middle, tip], skinMat);
 
   // 親指: 内側に回してブラケットを挟む
   const root = [[-26, 14, -20], [0, 0, 12], [4, 12, 0]];
   const joint = [[8, 7, -29], [0, 3, 11], [4, 11, -2]];
   const end = [[36, -8, -25], [0, 4, 8], [6, 7, 0]];
-  chain([root, joint], gloveMat);
+  chain([root, joint], skinMat);
   chain([joint, end], skinMat);
 
   return group;
