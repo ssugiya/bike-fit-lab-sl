@@ -14,6 +14,9 @@ import { createHand } from './hands.js';
 import { createShoe } from './shoe.js';
 import { initLanguageSwitcher, formatFitWarning, getUnreachableText } from './i18n.js';
 import { createFork } from './fork.js';
+import { createWheel } from './wheel.js';
+import { frameTubes, frameDrums, logoQuads, stemRings, octagonRing, sectionAxes } from './shapes.js';
+import { loftGeometry, mergeParts, limbGeometry, placeLimb, annulusGeometry } from './meshes.js';
 import {
   DEFAULT_FRAME,
   DEFAULT_SETUP,
@@ -66,17 +69,74 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.update();
 
-// ライティング
-const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
-scene.add(ambientLight);
+// ライティング（空と地面の色で、下向きの面も黒くつぶさない）
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa3ad, 1.7));
 
-const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+const dirLight = new THREE.DirectionalLight(0xffffff, 2.0);
 dirLight.position.set(1000, 2000, 1500);
 scene.add(dirLight);
 
-const backLight = new THREE.DirectionalLight(0x88aaff, 0.5);
+const backLight = new THREE.DirectionalLight(0xe6eeff, 0.9);
 backLight.position.set(-1000, 1000, -1500);
 scene.add(backLight);
+
+// 画面に変化があったときだけ描画する
+let needsRender = true;
+function invalidate() {
+  needsRender = true;
+}
+controls.addEventListener('change', invalidate);
+renderer.domElement.addEventListener('webglcontextrestored', invalidate);
+
+// 部品の材質。色は実物に合わせる。映り込む環境がないので、金属度は低くして色を出す
+const standardMat = (color, roughness, metalness = 0.05, flatShading = true) =>
+  new THREE.MeshStandardMaterial({ color, roughness, metalness, flatShading });
+const MATS = {
+  carbon: standardMat(0x2b2d30, 0.45, 0.15),      // シートポスト、ステム、クランク
+  chainring: standardMat(0x55595f, 0.4, 0.25),
+  saddle: standardMat(0x232426, 0.75),
+  rail: standardMat(0x9a9ea4, 0.4, 0.3, false),
+  skin: standardMat(0xcdb5a2, 0.88),
+  jersey: standardMat(0x4d7c7a, 0.85),
+  shorts: standardMat(0x2f3947, 0.88),
+  sock: standardMat(0xeef0f2, 0.85),
+  shoe: standardMat(0x3a424e, 0.8),
+  warning: new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, roughness: 0.7, flatShading: true }),
+  logo: standardMat(0x111111, 0.4, 0.05, false),
+};
+
+// フレームとフォークの塗装。色と塗り分けは uniform で変え、材質は使い回す
+const twoTone = {
+  uColor2: { value: new THREE.Color() },
+  uSplit: { value: 0 },
+  uIsVertical: { value: 0 },
+};
+const SOLID_COLOR_SPLIT = -1e6; // どの位置も境界より上になり、1色になる
+function createPaintMat() {
+  const mat = standardMat(0xffffff, 0.45, 0.1);
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, twoTone);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTwoToneWorldPos;')
+      .replace(
+        '#include <worldpos_vertex>',
+        '#include <worldpos_vertex>\nvTwoToneWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform vec3 uColor2;\nuniform float uSplit;\nuniform float uIsVertical;\nvarying vec3 vTwoToneWorldPos;'
+      )
+      .replace(
+        '#include <color_fragment>',
+        '#include <color_fragment>\nfloat coord = mix(vTwoToneWorldPos.x, vTwoToneWorldPos.y, uIsVertical);\nif (coord < uSplit) { diffuseColor.rgb = uColor2; }'
+      );
+  };
+  mat.customProgramCacheKey = () => 'two-tone';
+  return mat;
+}
+const frameMat = createPaintMat();
+const forkMat = createPaintMat();
 
 // 動的グループ
 const bikeGroup = new THREE.Group();
@@ -94,7 +154,7 @@ scene.add(groundGroup, bikeGroup, riderGroup, crankLegGroup);
  */
 function disposeGroup(group) {
   group.traverse((obj) => {
-    if (obj.geometry) {
+    if (obj.geometry && !obj.geometry.userData.shared) {
       obj.geometry.dispose();
     }
   });
@@ -109,7 +169,7 @@ function createTube(p1, p2, radius, material) {
   const len = dir.length();
   if (len < 0.001) return new THREE.Object3D();
 
-  const geo = new THREE.CylinderGeometry(radius, radius, len, 16);
+  const geo = new THREE.CylinderGeometry(radius, radius, len, 8);
   const mesh = new THREE.Mesh(geo, material);
   mesh.position.copy(p1).addScaledVector(dir, 0.5);
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
@@ -125,7 +185,7 @@ function createTube(p1, p2, radius, material) {
  * 断面ロフトでつなぐ。上面中央には浅い溝を付け、座面らしく見せる。
  * 原点は座面トップ中央付近、X+ が前方、単位は mm。
  */
-function createSaddle(material, length) {
+function createSaddle(material, railMaterial, length) {
   // [x, 半幅, 上面Y, 下面Y] 後端 → ノーズ先端
   const sections = [
     [-132, 46, -2, -16],
@@ -199,8 +259,8 @@ function createSaddle(material, length) {
     const rear = new THREE.Vector3(-96, -30, side * 30);
     const mid = new THREE.Vector3(-8, -34, side * 24);
     const front = new THREE.Vector3(96, -24, side * 9);
-    group.add(createTube(rear, mid, 3.2, material));
-    group.add(createTube(mid, front, 3.2, material));
+    group.add(createTube(rear, mid, 3.2, railMaterial));
+    group.add(createTube(mid, front, 3.2, railMaterial));
   });
 
   // 前後の中央で座面の上縁を測る。中央のくぼみは測定に含めない。
@@ -217,49 +277,59 @@ function createSaddle(material, length) {
 
 
 
-/**
- * 2点間を結ぶローポリ角柱メッシュを生成（ミニマル・幾何学マネキン用）
- */
-function createLimb(p1, p2, r1, r2, material) {
-  if (typeof r2 === 'object') {
-    material = r2;
-    r2 = r1;
-  }
-  const dir = new THREE.Vector3().subVectors(p2, p1);
-  const len = dir.length();
-  if (len < 0.001) return new THREE.Object3D();
+/** 向かい合う2点を結ぶ、八角断面の部品 */
+function createBeam(p1, p2, sizes, material) {
+  const axes = sectionAxes(p2.clone().sub(p1).normalize());
+  const rings = sizes.map(([depth, width], i) =>
+    octagonRing({ point: p1.clone().lerp(p2, i / (sizes.length - 1)), ...axes, depth, width }));
+  return new THREE.Mesh(loftGeometry([rings]), material);
+}
 
-  const group = new THREE.Group();
-  const geo = new THREE.CylinderGeometry(r2, r1, len, 6);
-  const mesh = new THREE.Mesh(geo, material);
-  mesh.position.copy(p1).addScaledVector(dir, 0.5);
-  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
-  group.add(mesh);
+// 手足の断面 [位置 0〜1, 前後の半径, 左右の半径, 後ろ側へのずらし量]
+const LIMBS = {
+  shorts: limbGeometry([[-0.08, 58, 56], [0.08, 80, 74], [0.36, 76, 70], [0.74, 59, 56]]),
+  lowerThigh: limbGeometry([[0.68, 55, 52], [0.9, 49, 47], [1, 45, 45]]),
+  shin: limbGeometry([[0, 45, 44], [0.26, 50, 46, 9], [0.6, 36, 34, 5], [1, 27, 25]]),
+  sleeve: limbGeometry([[-0.14, 24, 22], [0, 46, 42], [0.3, 44, 41], [0.62, 37, 35]]),
+  upperArm: limbGeometry([[0.56, 33, 31], [1, 28, 27]]),
+  forearm: limbGeometry([[0, 29, 28], [0.28, 32, 30], [1, 20, 19]]),
+  neck: limbGeometry([[0, 50, 52], [0.5, 44, 44], [1, 42, 42]]),
+  sock: limbGeometry([[0.72, 36, 34, 4], [1, 30, 29]]),
+  collar: limbGeometry([[0, 30, 29], [1, 32, 32]]),
+  knee: new THREE.IcosahedronGeometry(47, 1),
+  elbow: new THREE.IcosahedronGeometry(29, 1),
+};
+// 形を使い回すジオメトリは disposeGroup で解放しない
+Object.values(LIMBS).forEach((geo) => { geo.userData.shared = true; });
 
-  // 小さな関節マーカー（強調しない控えめな多面体）
-  const jointGeo = new THREE.IcosahedronGeometry(Math.min(r1, r2) * 0.65, 0);
-  const jointMesh = new THREE.Mesh(jointGeo, material);
-  jointMesh.position.copy(p2);
-  group.add(jointMesh);
+function createLimb(geometry, p1, p2, material) {
+  const mesh = new THREE.Mesh(geometry, material);
+  placeLimb(mesh, p1, p2);
+  return mesh;
+}
 
-  return group;
+function createJoint(geometry, position, material) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.copy(position);
+  return mesh;
 }
 
 /**
  * 股関節〜肩を結ぶ背骨の断面列。直線から背中側へふくらませ、前傾が深いほど丸める。
  */
-function createSpineSections(hip, shoulder, torsoAngle) {
+function createSpineSections(hip, shoulder, torsoAngle, shoulderHalf) {
   // [股関節からの割合, 前後の半径, 左右の半径]
   const profile = [
     [0, 72, 108], [0.16, 76, 107], [0.35, 82, 106], [0.48, 89, 114],
-    [0.6, 96, 121], [0.72, 102, 128], [0.86, 100, 132], [1, 94, 134],
+    [0.6, 96, shoulderHalf * 0.67], [0.72, 100, shoulderHalf * 0.76],
+    [0.86, 94, shoulderHalf * 0.88], [0.98, 74, shoulderHalf * 0.94], [1.08, 46, shoulderHalf * 0.4],
   ];
   const lean = 1 - THREE.MathUtils.smoothstep(torsoAngle, 20, 65);
   const bulge = THREE.MathUtils.lerp(15, 50, lean); // 背中のふくらみ (mm)。見た目で決めた値
   const axis = shoulder.clone().sub(hip).normalize();
   const back = new THREE.Vector3(-axis.y, axis.x, 0);
   const points = profile.map(([t]) =>
-    hip.clone().lerp(shoulder, t).addScaledVector(back, bulge * Math.sin(Math.PI * t ** 1.2)));
+    hip.clone().lerp(shoulder, t).addScaledVector(back, bulge * Math.sin(Math.PI * Math.min(1, t) ** 1.2)));
 
   return profile.map(([, rx, rz], i) => {
     const prev = points[Math.max(0, i - 1)];
@@ -268,52 +338,28 @@ function createSpineSections(hip, shoulder, torsoAngle) {
   });
 }
 
-/**
- * 断面を六角形でつなぐ胴体メッシュ。断面を共有するので、曲げても継ぎ目が開かない。
- */
+/** 断面を六角形でつなぐ胴体メッシュ。断面を共有するので、曲げても継ぎ目が開かない */
 function createTorsoLoft(sections, material) {
-  const SIDES = 6;
-  const positions = [];
-  const indices = [];
-  sections.forEach(({ point, dir, rx, rz }) => {
-    for (let i = 0; i < SIDES; i++) {
-      const a = (i / SIDES) * Math.PI * 2;
-      const f = Math.sin(a) * rx; // 腹側が正
-      positions.push(point.x + dir.y * f, point.y - dir.x * f, point.z + Math.cos(a) * rz);
-    }
-  });
-  for (let s = 0; s < sections.length - 1; s++) {
-    for (let i = 0; i < SIDES; i++) {
-      const next = (i + 1) % SIDES;
-      const a = s * SIDES + i;
-      const b = s * SIDES + next;
-      indices.push(a, b, a + SIDES, b, b + SIDES, a + SIDES);
-    }
-  }
-  // 両端のふた
-  const top = (sections.length - 1) * SIDES;
-  for (let i = 1; i < SIDES - 1; i++) {
-    indices.push(0, i + 1, i, top, top + i, top + i + 1);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return new THREE.Mesh(geo, material);
+  const rings = sections.map(({ point, dir, rx, rz }) => Array.from({ length: 6 }, (_, i) => {
+    const a = (i / 6) * Math.PI * 2;
+    const f = Math.sin(a) * rx; // 腹側が正
+    return { x: point.x + dir.y * f, y: point.y - dir.x * f, z: point.z + Math.cos(a) * rz };
+  }));
+  return new THREE.Mesh(loftGeometry([rings]), material);
 }
 
 // ペダリング更新用に共有する座標・マテリアル
 let pedalingContext = null;
 let wheelGroups = [];
 let wheelAngle = 0;
-let roadDashes = [];
+const roadDashes = [];
 let roadDistance = 0;
 const GRID_HALF_SIZE = 1500;
 const ROAD_DASH_LEN = 5000;
 const ROAD_DASH_SPACING = 10000;
 const ROAD_DASH_COUNT = 2;
 
-function updateRoadDashes(groundY = null) {
+function updateRoadDashes() {
   roadDashes.forEach((dash, i) => {
     // 最初はグリッド前端 (+GRID_HALF_SIZE) のすぐ外で待機し、走り出すと進入してくる
     const startFront = GRID_HALF_SIZE + i * ROAD_DASH_SPACING - roadDistance;
@@ -329,8 +375,22 @@ function updateRoadDashes(groundY = null) {
     dash.visible = true;
     dash.scale.x = visLen / ROAD_DASH_LEN;
     dash.position.x = (visMin + visMax) / 2;
-    if (groundY !== null) dash.position.y = groundY + 1;
   });
+}
+
+// 地面は一度だけ作り、高さだけ動かす
+groundGroup.add(new THREE.GridHelper(GRID_HALF_SIZE * 2, 30, 0x5f7fb0, 0x98a2ae));
+{
+  // 走行演出用の白いセンターライン（破線: グリッド上のみ表示、初期は前端外で待機）
+  const dashGeo = new THREE.BoxGeometry(ROAD_DASH_LEN, 2, 150);
+  const dashMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+  for (let i = 0; i < ROAD_DASH_COUNT; i++) {
+    const dash = new THREE.Mesh(dashGeo, dashMat);
+    dash.position.y = 1;
+    groundGroup.add(dash);
+    roadDashes.push(dash);
+  }
+  updateRoadDashes();
 }
 
 // ==========================================
@@ -340,7 +400,6 @@ function rebuildScene() {
   updateCrankNote();
   disposeGroup(bikeGroup);
   disposeGroup(riderGroup);
-  disposeGroup(groundGroup);
 
   const f = state.frame;
   const s = state.setup;
@@ -350,210 +409,64 @@ function rebuildScene() {
   const bike = computeBikeGeometry(f, s);
   syncSliderUI('noseSetback', Math.round(bike.metrics.noseSetback), ' mm');
   const BB = toVec3(bike.BB);
-  const HT_top = toVec3(bike.HT_top);
-  const HT_bottom = toVec3(bike.HT_bottom);
   const ST_top = toVec3(bike.ST_top);
   const dirST = ST_top.clone().sub(BB).normalize();
   const RearHub = toVec3(bike.RearHub);
   const FrontHub = toVec3(bike.FrontHub);
   const Saddle = toVec3(bike.Saddle);
-  const StemBase = toVec3(bike.StemBase);
   const StemTip = toVec3(bike.StemTip);
   const Hood = toVec3(bike.Hood);
 
-  // --- 地面グリッド ---
-  const groundY = f.bbDrop - s.wheelOuterRadius;
-  const grid = new THREE.GridHelper(3000, 30, 0x3b82f6, 0x2a2f3d);
-  grid.position.y = groundY;
-  groundGroup.add(grid);
+  groundGroup.position.y = f.bbDrop - s.wheelOuterRadius;
 
-  // 走行演出用の白いセンターライン（破線: グリッド上のみ表示、初期は前端外で待機）
-  roadDashes = [];
-  const dashGeo = new THREE.BoxGeometry(ROAD_DASH_LEN, 2, 150);
-  const dashMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.75 });
-  for (let i = 0; i < ROAD_DASH_COUNT; i++) {
-    const dash = new THREE.Mesh(dashGeo, dashMat);
-    dash.position.set(0, groundY + 1, 0);
-    dash.visible = false;
-    groundGroup.add(dash);
-    roadDashes.push(dash);
-  }
-  updateRoadDashes(groundY);
+  // --- 塗装 ---
+  const isVertical = state.frameColorMode === 'vertical';
+  const isTwoTone = isVertical || state.frameColorMode === 'horizontal';
+  frameMat.color.set(state.frameColor);
+  forkMat.color.set(state.frameColor).multiplyScalar(0.85);
+  twoTone.uColor2.value.set(state.frameColor2);
+  twoTone.uIsVertical.value = isVertical ? 1 : 0;
+  twoTone.uSplit.value = !isTwoTone ? SOLID_COLOR_SPLIT : isVertical ? f.stack * 0.52 : f.reach * 0.35;
+  MATS.logo.color.set(state.logoColor);
 
-  // --- マテリアル ---
-  const baseFrameColor = new THREE.Color(state.frameColor);
-  const secondFrameColor = new THREE.Color(state.frameColor2);
-  const makeTwoToneMat = (primaryColor, mode) => {
-    const mat = new THREE.MeshStandardMaterial({ color: primaryColor, roughness: 0.35, metalness: 0.6 });
-    if (mode === 'vertical' || mode === 'horizontal') {
-      const isVertical = mode === 'vertical';
-      const splitVal = isVertical ? f.stack * 0.52 : f.reach * 0.35;
-      const c2 = mode === 'vertical'
-        ? (mat === null ? secondFrameColor : secondFrameColor.clone())
-        : secondFrameColor.clone();
-      mat.onBeforeCompile = (shader) => {
-        shader.uniforms.uColor2 = { value: c2 };
-        shader.uniforms.uSplit = { value: splitVal };
-        shader.uniforms.uIsVertical = { value: isVertical ? 1.0 : 0.0 };
-        shader.vertexShader = shader.vertexShader
-          .replace(
-            '#include <common>',
-            '#include <common>\nvarying vec3 vTwoToneWorldPos;'
-          )
-          .replace(
-            '#include <worldpos_vertex>',
-            '#include <worldpos_vertex>\nvTwoToneWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
-          );
-        shader.fragmentShader = shader.fragmentShader
-          .replace(
-            '#include <common>',
-            '#include <common>\nuniform vec3 uColor2;\nuniform float uSplit;\nuniform float uIsVertical;\nvarying vec3 vTwoToneWorldPos;'
-          )
-          .replace(
-            '#include <color_fragment>',
-            '#include <color_fragment>\nfloat coord = mix(vTwoToneWorldPos.x, vTwoToneWorldPos.y, uIsVertical);\nif (coord < uSplit) { diffuseColor.rgb = uColor2; }'
-          );
-      };
-      mat.customProgramCacheKey = () => `two-tone-${mode}-${splitVal.toFixed(1)}`;
-    }
-    return mat;
-  };
-  const frameMat = makeTwoToneMat(baseFrameColor, state.frameColorMode);
-  const forkMat = makeTwoToneMat(baseFrameColor.clone().multiplyScalar(0.85), state.frameColorMode);
-  const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x222630, roughness: 0.4, metalness: 0.7 });
-  const tireMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.85 });
-  const rimMat = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.3, metalness: 0.5, side: THREE.DoubleSide });
-  const spokeMat = new THREE.MeshStandardMaterial({ color: 0x71717a, roughness: 0.3, metalness: 0.8 });
-  const saddleMat = new THREE.MeshStandardMaterial({ color: 0x111115, roughness: 0.6, flatShading: true });
-  const logoMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(state.logoColor), roughness: 0.3, metalness: 0.2 });
+  // --- フレーム描画（全チューブを1つのメッシュにまとめる） ---
+  const tubes = frameTubes(bike, { ...f, seatstayJoinPct: s.seatstayJoinPct ?? 85 });
+  bikeGroup.add(new THREE.Mesh(
+    loftGeometry([...tubes.map((tube) => tube.sections.map(octagonRing)), ...frameDrums(bike)]),
+    frameMat
+  ));
+  bikeGroup.add(createFork(bike, forkMat));
 
-
-  // --- フレーム描画 ---
-  bikeGroup.add(createTube(BB, ST_top, 16, frameMat)); // シートチューブ
-  bikeGroup.add(createTube(BB, HT_bottom, 22, frameMat)); // ダウンチューブ
-
-  // ダウンチューブのロゴ（四角を6個・左右両面に配置）
-  const dtDir = HT_bottom.clone().sub(BB);
-  const dtAngle = Math.atan2(dtDir.y, dtDir.x);
-  const logoCount = 6;
-  const logoStart = 0.42;
-  const logoEnd = 0.76;
-  const logoGeo = new THREE.BoxGeometry(26, 22, 2);
-  for (let i = 0; i < logoCount; i++) {
-    const t = logoStart + ((logoEnd - logoStart) * i) / (logoCount - 1);
-    const pos = BB.clone().lerp(HT_bottom, t);
-    [-22.5, 22.5].forEach((zOff) => {
-      const m = new THREE.Mesh(logoGeo, logoMat);
-      m.position.set(pos.x, pos.y, zOff);
-      m.rotation.z = dtAngle;
-      bikeGroup.add(m);
-    });
-  }
-  bikeGroup.add(createTube(ST_top, HT_top, 16, frameMat)); // トップチューブ
-  bikeGroup.add(createTube(HT_bottom, HT_top, 20, frameMat)); // ヘッドチューブ
-
-  // リア三角（左右）
-  const rearHalfWidth = 65;
-  const rearStayEndL = RearHub.clone().add(new THREE.Vector3(0, 0, -rearHalfWidth));
-  const rearStayEndR = RearHub.clone().add(new THREE.Vector3(0, 0, rearHalfWidth));
-  const bbL = BB.clone().add(new THREE.Vector3(0, 0, -25));
-  const bbR = BB.clone().add(new THREE.Vector3(0, 0, 25));
-  const stJoin = BB.clone().addScaledVector(dirST, f.seatTubeLength * ((s.seatstayJoinPct ?? 85) / 100));
-
-  bikeGroup.add(createTube(bbL, rearStayEndL, 10, frameMat));
-  bikeGroup.add(createTube(bbR, rearStayEndR, 10, frameMat));
-  bikeGroup.add(createTube(stJoin, rearStayEndL, 7, frameMat));
-  bikeGroup.add(createTube(stJoin, rearStayEndR, 7, frameMat));
-
-  // フロントフォーク
-  bikeGroup.add(createFork(HT_bottom, HT_top, FrontHub, forkMat));
+  // ダウンチューブのロゴ（側面に沿う四角を左右6個ずつ）
+  const logoGeo = new THREE.BufferGeometry();
+  const logoPoints = logoQuads(tubes.find((tube) => tube.name === 'down'))
+    .flatMap(([a, b, c, d]) => [a, b, c, a, c, d])
+    .flatMap((p) => [p.x, p.y, p.z]);
+  logoGeo.setAttribute('position', new THREE.Float32BufferAttribute(logoPoints, 3));
+  logoGeo.computeVertexNormals();
+  bikeGroup.add(new THREE.Mesh(logoGeo, MATS.logo));
 
   // シートポスト & サドル（シートポストはシートチューブ延長線上に固定し、サドルのみ前後オフセット）
   const seatpostTop = toVec3(bike.seatpostTop);
-  bikeGroup.add(createTube(ST_top, seatpostTop, 13, darkMetalMat));
-  const saddleMesh = createSaddle(saddleMat, s.saddleLength);
+  bikeGroup.add(createBeam(ST_top.clone().addScaledVector(dirST, -5), seatpostTop, [[31, 26], [31, 24]], MATS.carbon));
+  const saddleMesh = createSaddle(MATS.saddle, MATS.rail, s.saddleLength);
   saddleMesh.position.add(Saddle);
   bikeGroup.add(saddleMesh);
 
-  // スペーサー & ステム & ハンドル
-  if (s.spacerHeight > 0) {
-    bikeGroup.add(createTube(HT_top, StemBase, 15, darkMetalMat));
-  }
-  bikeGroup.add(createTube(StemBase, StemTip, 15, darkMetalMat));
+  // スペーサー & ステム（ヘッド上端からハンドルまで1本でつなぐ）
+  bikeGroup.add(new THREE.Mesh(loftGeometry([stemRings(bike)]), MATS.carbon));
 
   // ドロップハンドル + STI
-  const halfW = s.handleWidth / 2;
-  const hoodL = Hood.clone().add(new THREE.Vector3(0, 0, -halfW));
-  const hoodR = Hood.clone().add(new THREE.Vector3(0, 0, halfW));
   bikeGroup.add(createCockpit(StemTip, Hood, s, state.barTapeColor));
 
-  // --- ホイール描画（28Cタイヤと28mm幅リムをツライチに接合） ---
-  const tireTubeRadius = 14; // タイヤ幅 28mm
-  const tireCenterRadius = s.wheelOuterRadius - tireTubeRadius;
-  const rimVisualOuterRadius = tireCenterRadius + 2;
-  const rimInnerRadius = s.rimOuterRadius - s.rimHeight;
-
-  wheelGroups = [];
-  [RearHub, FrontHub].forEach((hubPos) => {
-    const wheel = new THREE.Group();
-    wheel.position.copy(hubPos);
+  // --- ホイール描画 ---
+  wheelGroups = [RearHub, FrontHub].map((hub) => {
+    const wheel = createWheel(s, hub === RearHub);
+    wheel.position.copy(hub);
     wheel.rotation.z = wheelAngle;
-
-    // タイヤ
-    const tireGeo = new THREE.TorusGeometry(tireCenterRadius, tireTubeRadius, 16, 64);
-    const tireMesh = new THREE.Mesh(tireGeo, tireMat);
-    wheel.add(tireMesh);
-
-    // リム（リムハイト可変）
-    const rimShape = new THREE.Shape();
-    rimShape.absarc(0, 0, rimVisualOuterRadius, 0, Math.PI * 2, false);
-    const holePath = new THREE.Path();
-    holePath.absarc(0, 0, rimInnerRadius, 0, Math.PI * 2, true);
-    rimShape.holes.push(holePath);
-
-    const rimGeo = new THREE.ExtrudeGeometry(rimShape, {
-      depth: 28,
-      bevelEnabled: false,
-      curveSegments: 48,
-    });
-    rimGeo.translate(0, 0, -14);
-    const rimMesh = new THREE.Mesh(rimGeo, rimMat);
-    wheel.add(rimMesh);
-
-    // ハブ
-    const hubGeo = new THREE.CylinderGeometry(16, 16, 100, 16);
-    hubGeo.rotateX(Math.PI / 2);
-    wheel.add(new THREE.Mesh(hubGeo, darkMetalMat));
-
-    // スポーク (16本)
-    for (let i = 0; i < 16; i++) {
-      const ang = (i / 16) * Math.PI * 2;
-      const pRim = new THREE.Vector3(Math.cos(ang) * rimInnerRadius, Math.sin(ang) * rimInnerRadius, 0);
-      const pHub = new THREE.Vector3(0, 0, i % 2 === 0 ? 25 : -25);
-      wheel.add(createTube(pHub, pRim, 1.2, spokeMat));
-    }
-
-    // スプロケット（後輪の駆動側のみ）
-    if (hubPos === RearHub) {
-      [66, 52, 40, 28].forEach((radius, i) => {
-        const geo = new THREE.CylinderGeometry(radius, radius, 4, 16);
-        geo.rotateX(Math.PI / 2);
-        const cog = new THREE.Mesh(geo, spokeMat);
-        cog.position.z = 26 + i * 8; // +z がドライブ側
-        wheel.add(cog);
-      });
-    }
-
     bikeGroup.add(wheel);
-    wheelGroups.push(wheel);
+    return wheel;
   });
-
-  // チェーンリング
-  const ringGeo = new THREE.CylinderGeometry(105, 105, 4, 32);
-  ringGeo.rotateX(Math.PI / 2);
-  const ringMesh = new THREE.Mesh(ringGeo, darkMetalMat);
-  ringMesh.position.set(0, 0, 42);
-  bikeGroup.add(ringMesh);
 
   // ==========================================
   // 5. ライダー簡易3Dモデル（上半身・腕IK）
@@ -567,9 +480,6 @@ function rebuildScene() {
   const landmarks = computeRiderLandmarks(bike, s, r);
   const HipCenter = toVec3(landmarks.HipCenter);
   const ShoulderCenter = toVec3(landmarks.ShoulderCenter);
-  const pedalOffsetZ = landmarks.pedalOffsetZ;
-  const hipR = toVec3(landmarks.hipR);
-  const hipL = toVec3(landmarks.hipL);
   const shoulderR = toVec3(landmarks.shoulderR);
   const shoulderL = toVec3(landmarks.shoulderL);
   const elbowIK_R = { ...landmarks.elbowIK_R, C: toVec3(landmarks.elbowIK_R.C) };
@@ -581,62 +491,29 @@ function rebuildScene() {
   const fit = evaluateJointFit(s, r, landmarks);
   const armWarning = fit.items.find((i) => i.key === 'elbow').status === 'red';
 
-  // ローポリ・マネキン用マットマテリアル（落ち着いた配色・フラットシェーディング）
-  const bodyLightMat = new THREE.MeshStandardMaterial({
-    color: 0xcbd5e1,
-    roughness: 0.88,
-    metalness: 0.04,
-    flatShading: true,
-  });
-  const torsoMat = new THREE.MeshStandardMaterial({
-    color: 0x0f766e,
-    roughness: 0.85,
-    metalness: 0.05,
-    flatShading: true,
-  });
-  const pelvisMat = new THREE.MeshStandardMaterial({
-    color: 0x334155,
-    roughness: 0.88,
-    metalness: 0.05,
-    flatShading: true,
-  });
-  const shoeMat = new THREE.MeshStandardMaterial({
-    color: 0xe2e8f0,
-    roughness: 0.85,
-    metalness: 0.05,
-    flatShading: true,
-  });
-  const gloveMat = new THREE.MeshStandardMaterial({
-    color: 0x1e293b,
-    roughness: 0.9,
-    metalness: 0.05,
-    flatShading: true,
-  });
-  const armMat = armWarning
-    ? new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, roughness: 0.7, flatShading: true })
-    : bodyLightMat;
+  const armMat = armWarning ? MATS.warning : MATS.skin;
 
   // 骨盤（幾何学ブロック）
   const pelvisGeo = new THREE.CylinderGeometry(72, 62, 90, 6);
   pelvisGeo.scale(0.95, 1, 1.45);
-  const pelvisMesh = new THREE.Mesh(pelvisGeo, pelvisMat);
+  const pelvisMesh = new THREE.Mesh(pelvisGeo, MATS.shorts);
   pelvisMesh.position.copy(HipCenter);
   riderGroup.add(pelvisMesh);
 
   // 胴体（前傾が深いほど背中が丸まる。見た目だけで、股関節・肩の位置は変えない）
-  const spine = createSpineSections(HipCenter, ShoulderCenter, r.torsoAngle);
+  const spine = createSpineSections(HipCenter, ShoulderCenter, r.torsoAngle, r.shoulderWidth / 2);
   pelvisMesh.rotation.z = Math.atan2(spine[0].dir.y, spine[0].dir.x) - Math.PI / 2;
-  riderGroup.add(createTorsoLoft(spine.slice(0, 2), pelvisMat));
-  riderGroup.add(createTorsoLoft(spine.slice(1), torsoMat));
+  riderGroup.add(createTorsoLoft(spine.slice(0, 2), MATS.shorts));
+  riderGroup.add(createTorsoLoft(spine.slice(1), MATS.jersey));
 
-  // 首（非表示・頭の位置計算のみ維持）
+  // 首の付け根と上端
   const neckBase = ShoulderCenter.clone().add(new THREE.Vector3(12, 14, 0));
   const neckAngleRad = deg2rad(Math.min(82, r.torsoAngle + 26));
   const neckTop = neckBase.clone().add(
     new THREE.Vector3(Math.cos(neckAngleRad) * 80, Math.sin(neckAngleRad) * 80, 0)
   );
 
-  // 頭部（顔のない単純な多面体）& ローポリヘルメット
+  // 頭部（顔のない単純な多面体）
   const headPitch = -deg2rad(Math.max(5, 28 - r.torsoAngle * 0.35));
   const headGroup = new THREE.Group();
   headGroup.position.copy(neckTop).add(new THREE.Vector3(18, 65, 0));
@@ -644,24 +521,23 @@ function rebuildScene() {
 
   const headGeo = new THREE.IcosahedronGeometry(82, 0);
   headGeo.scale(1.08, 1.05, 0.88);
-  headGroup.add(new THREE.Mesh(headGeo, bodyLightMat));
+  headGroup.add(new THREE.Mesh(headGeo, MATS.skin));
   riderGroup.add(headGroup);
+  riderGroup.add(createLimb(LIMBS.neck, ShoulderCenter, headGroup.position, MATS.skin));
 
-  // 腕メッシュ（6角柱テーパー + 手、二の腕を太めに）
-  riderGroup.add(createLimb(shoulderR, elbowIK_R.C, 36, 27, armMat));
-  riderGroup.add(createLimb(shoulderL, elbowIK_L.C, 36, 27, armMat));
-  riderGroup.add(createLimb(elbowIK_R.C, wristR, 30, 20, armMat));
-  riderGroup.add(createLimb(elbowIK_L.C, wristL, 30, 20, armMat));
-
-  // 半袖：肩から上腕の途中までシャツ色で覆う
-  const sleeveEndR = shoulderR.clone().lerp(elbowIK_R.C, 0.62);
-  const sleeveEndL = shoulderL.clone().lerp(elbowIK_L.C, 0.62);
-  riderGroup.add(createLimb(shoulderR, sleeveEndR, 40, 31, torsoMat));
-  riderGroup.add(createLimb(shoulderL, sleeveEndL, 40, 31, torsoMat));
-
-  // 手（ミトン型）
-  riderGroup.add(createHand(toVec3(landmarks.gripR), 1, gloveMat, bodyLightMat));
-  riderGroup.add(createHand(toVec3(landmarks.gripL), -1, gloveMat, bodyLightMat));
+  // 腕（肩から上腕の途中までは半袖）
+  [
+    [shoulderR, elbowIK_R.C, wristR, landmarks.gripR, 1],
+    [shoulderL, elbowIK_L.C, wristL, landmarks.gripL, -1],
+  ].forEach(([shoulder, elbow, wrist, grip, side]) => {
+    riderGroup.add(
+      createLimb(LIMBS.sleeve, shoulder, elbow, MATS.jersey),
+      createLimb(LIMBS.upperArm, shoulder, elbow, armMat),
+      createJoint(LIMBS.elbow, elbow, armMat),
+      createLimb(LIMBS.forearm, elbow, wrist, armMat),
+      createHand(toVec3(grip), side, MATS.skin)
+    );
+  });
 
   // HUD静的値更新
   const dropMm = Math.round(Saddle.y - StemTip.y);
@@ -702,101 +578,105 @@ function rebuildScene() {
   }
 
 
-  pedalingContext = {
-    landmarks,
-    hipR,
-    hipL,
-    pedalOffsetZ,
-    darkMetalMat,
-    bodyLightMat,
-    pelvisMat,
-    shoeMat,
-    gloveMat,
-    armWarning,
-    fit,
-  };
-
+  buildCrankAndLegs(landmarks, fit);
   updatePedaling();
 }
 
-const crankMat = new THREE.MeshStandardMaterial({ color: 0x222630, roughness: 0.4, metalness: 0.7 });
-
-// BBから (end.x, end.y) へ伸びる、先細りのクランクアーム
-function createCrankArm(end, z) {
-  const len = Math.hypot(end.x, end.y);
+/** BBから +X へ伸びる、先細りのクランクアーム */
+function crankArmGeometry(len, z) {
   const shape = new THREE.Shape(
     [[-24, -12], [-12, -24], [12, -24], [len, -16], [len + 14, -8],
     [len + 14, 8], [len, 16], [12, 24], [-12, 24], [-24, 12]]
       .map(([x, y]) => new THREE.Vector2(x, y))
   );
   const geo = new THREE.ExtrudeGeometry(shape, { depth: 18, bevelEnabled: false });
-  geo.translate(0, 0, -9);
-  const mesh = new THREE.Mesh(geo, crankMat);
-  mesh.position.z = z;
-  mesh.rotation.z = Math.atan2(end.y, end.x);
-  return mesh;
+  return geo.translate(0, 0, z - 9);
 }
 
-/**
- * クランク・ペダル・脚IKのみを高速更新（毎フレーム呼び出し用）
- */
-function updatePedaling() {
-  if (!pedalingContext) return;
+/** 寸法が変わったときだけ、クランクと脚のメッシュを作り直す */
+function buildCrankAndLegs(landmarks, fit) {
   disposeGroup(crankLegGroup);
 
   const s = state.setup;
-  const r = state.rider;
-  const { landmarks, hipR, hipL, pedalOffsetZ, darkMetalMat, bodyLightMat, pelvisMat, shoeMat, gloveMat, fit } = pedalingContext;
-
-  const pedaling = computePedalingFrame(s, r, landmarks, r.crankAngle);
-  const PedalR = toVec3(pedaling.PedalR);
-  const PedalL = toVec3(pedaling.PedalL);
-
+  const { pedalOffsetZ } = landmarks;
   const crankInward = 55;
-  const crankEndR = new THREE.Vector3(PedalR.x, PedalR.y, pedalOffsetZ - crankInward);
-  const crankEndL = new THREE.Vector3(PedalL.x, PedalL.y, -pedalOffsetZ + crankInward);
   const armZ = pedalOffsetZ - crankInward;
-  crankLegGroup.add(createCrankArm(PedalR, armZ));
-  crankLegGroup.add(createCrankArm(PedalL, -armZ));
-  // BBシャフトとペダル軸
-  crankLegGroup.add(createTube(new THREE.Vector3(0, 0, -armZ), new THREE.Vector3(0, 0, armZ), 14, crankMat));
-  crankLegGroup.add(createTube(crankEndR, PedalR, 8, crankMat));
-  crankLegGroup.add(createTube(crankEndL, PedalL, 8, crankMat));
+  const rod = (radius, x, z0, z1) => {
+    const geo = new THREE.CylinderGeometry(radius, radius, z1 - z0, 8);
+    geo.rotateX(Math.PI / 2);
+    return geo.translate(x, 0, (z0 + z1) / 2);
+  };
 
-  // 脚が届かないときは足首と靴がペダルから離れる。
-  const ankleR = toVec3(pedaling.ankleR);
-  const ankleL = toVec3(pedaling.ankleL);
+  // 右クランクが +X を向いた状態で作り、全体を回す
+  const crankset = new THREE.Group();
+  crankset.add(new THREE.Mesh(mergeParts([
+    crankArmGeometry(s.crankLength, armZ),
+    crankArmGeometry(s.crankLength, -armZ).rotateZ(Math.PI),
+    rod(14, 0, -armZ, armZ), // BBシャフト
+    rod(8, s.crankLength, armZ, pedalOffsetZ), // ペダル軸
+    rod(8, -s.crankLength, -pedalOffsetZ, -armZ),
+    new THREE.BoxGeometry(170, 20, 4).rotateZ(Math.PI / 4).translate(0, 0, 45), // チェーンリングを支える腕
+    new THREE.BoxGeometry(170, 20, 4).rotateZ(-Math.PI / 4).translate(0, 0, 45),
+  ]), MATS.carbon));
+  const chainring = new THREE.Mesh(annulusGeometry(80, 105, 4, 4, 32), MATS.chainring);
+  chainring.position.z = 45;
+  crankset.add(chainring);
+  crankLegGroup.add(crankset);
 
-  const kneeIK_R = { ...pedaling.kneeIK_R, C: toVec3(pedaling.kneeIK_R.C) };
-  const kneeIK_L = { ...pedaling.kneeIK_L, C: toVec3(pedaling.kneeIK_L.C) };
-  const legOverreach = pedaling.legOverreach;
-
-  const legWarning = legOverreach || fit.items.some(
-    (i) => (i.key === 'kneeMax' || i.key === 'kneeMin' || i.key === 'hipMin') && i.status === 'red'
-  );
-  const legMat = legWarning
-    ? new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, roughness: 0.7, flatShading: true })
-    : pelvisMat;
-
-
-  // 大腿・下腿（ローポリ6角柱テーパー、太ももを太めに）
-  crankLegGroup.add(createLimb(hipR, kneeIK_R.C, 70, 55, legMat));
-  crankLegGroup.add(createLimb(kneeIK_R.C, ankleR, 48, 28, bodyLightMat));
-  crankLegGroup.add(createLimb(hipL, kneeIK_L.C, 70, 55, legMat));
-  crankLegGroup.add(createLimb(kneeIK_L.C, ankleL, 48, 28, bodyLightMat));
-
-
-  // サイクリングシューズ
-  [
-    { ankle: ankleR, shoeOrigin: toVec3(pedaling.shoeOriginR), footPitch: pedaling.footPitchR },
-    { ankle: ankleL, shoeOrigin: toVec3(pedaling.shoeOriginL), footPitch: pedaling.footPitchL },
-  ].forEach(({ ankle, shoeOrigin, footPitch }) => {
-    crankLegGroup.add(createShoe(shoeOrigin, footPitch, shoeMat, gloveMat, pedaling.footLength));
-    // 足首〜履き口の接続
-    const collar = new THREE.Vector3(ankle.x, ankle.y - 25, ankle.z);
-    crankLegGroup.add(createLimb(ankle, collar, 28, 30, shoeMat));
+  const footLength = computePedalingFrame(s, state.rider, landmarks, state.rider.crankAngle).footLength;
+  const legs = [landmarks.hipR, landmarks.hipL].map((hip) => {
+    const meshes = {
+      shorts: new THREE.Mesh(LIMBS.shorts, MATS.shorts),
+      lowerThigh: new THREE.Mesh(LIMBS.lowerThigh, MATS.skin),
+      knee: new THREE.Mesh(LIMBS.knee, MATS.skin),
+      shin: new THREE.Mesh(LIMBS.shin, MATS.skin),
+      sock: new THREE.Mesh(LIMBS.sock, MATS.sock),
+      collar: new THREE.Mesh(LIMBS.collar, MATS.sock),
+      shoe: createShoe(new THREE.Vector3(), 0, MATS.shoe, footLength),
+    };
+    crankLegGroup.add(...Object.values(meshes));
+    return { hip: toVec3(hip), ...meshes };
   });
 
+  pedalingContext = { landmarks, fit, crankset, legs };
+}
+
+/**
+ * クランク・ペダル・脚の位置と向きだけを更新（毎フレーム呼び出し用）
+ */
+function updatePedaling() {
+  if (!pedalingContext) return;
+  invalidate();
+
+  const { landmarks, fit, crankset, legs } = pedalingContext;
+  const pedaling = computePedalingFrame(state.setup, state.rider, landmarks, state.rider.crankAngle);
+  crankset.rotation.z = Math.atan2(pedaling.PedalR.y, pedaling.PedalR.x);
+
+  const legWarning = pedaling.legOverreach || fit.items.some(
+    (i) => (i.key === 'kneeMax' || i.key === 'kneeMin' || i.key === 'hipMin') && i.status === 'red'
+  );
+
+  // 脚が届かないときは足首と靴がペダルから離れる。
+  [
+    [pedaling.kneeIK_R.C, pedaling.ankleR, pedaling.shoeOriginR, pedaling.footPitchR],
+    [pedaling.kneeIK_L.C, pedaling.ankleL, pedaling.shoeOriginL, pedaling.footPitchL],
+  ].forEach(([kneePoint, anklePoint, shoeOrigin, footPitch], i) => {
+    const leg = legs[i];
+    const knee = toVec3(kneePoint);
+    const ankle = toVec3(anklePoint);
+    placeLimb(leg.shorts, leg.hip, knee);
+    placeLimb(leg.lowerThigh, leg.hip, knee);
+    leg.knee.position.copy(knee);
+    placeLimb(leg.shin, knee, ankle);
+    placeLimb(leg.sock, knee, ankle);
+    placeLimb(leg.collar, ankle, new THREE.Vector3(ankle.x, ankle.y - 25, ankle.z)); // 足首〜履き口
+    leg.shoe.position.copy(shoeOrigin);
+    leg.shoe.rotation.z = -footPitch;
+
+    leg.shorts.material = legWarning ? MATS.warning : MATS.shorts;
+    leg.lowerThigh.material = legWarning ? MATS.warning : MATS.skin;
+    leg.knee.material = legWarning ? MATS.warning : MATS.skin;
+  });
 }
 
 // ==========================================
@@ -848,7 +728,7 @@ function updateGizmo() {
   // 背景の円
   ctx.beginPath();
   ctx.arc(cx, cy, 52, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(24, 27, 36, 0.55)';
+  ctx.fillStyle = 'rgba(24, 27, 36, 0.8)';
   ctx.fill();
   ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
   ctx.lineWidth = 1;
@@ -888,7 +768,7 @@ function updateGizmo() {
       ctx.stroke();
     }
 
-    const isHover = gizmoHover === it;
+    const isHover = gizmoHover?.label === it.label;
     const r = it.sign > 0 ? (isHover ? 12 : 10.5) : (isHover ? 8 : 6.5);
     ctx.beginPath();
     ctx.arc(it.x, it.y, r, 0, Math.PI * 2);
@@ -944,13 +824,14 @@ function gizmoHitTest(e) {
 gizmoCanvas.addEventListener('pointermove', (e) => {
   const hit = gizmoHitTest(e);
   gizmoHover = hit ? hit.item : null;
+  invalidate();
   gizmoCanvas.style.cursor = hit ? 'pointer' : 'default';
 });
 gizmoCanvas.addEventListener('click', (e) => {
   const hit = gizmoHitTest(e);
   if (hit) snapCameraToAxis(hit.dir);
 });
-gizmoCanvas.addEventListener('pointerleave', () => { gizmoHover = null; });
+gizmoCanvas.addEventListener('pointerleave', () => { gizmoHover = null; invalidate(); });
 
 // スライダーバインドヘルパー
 function bindSlider(id, obj, key, unit, onChange) {
@@ -1207,6 +1088,7 @@ window.addEventListener('resize', () => {
   camera.aspect = container.clientWidth / container.clientHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(container.clientWidth, container.clientHeight);
+  invalidate();
 });
 
 // ==========================================
@@ -1239,6 +1121,8 @@ function animate(now = performance.now()) {
   }
 
   controls.update();
+  if (!needsRender) return;
+  needsRender = false;
   updateGizmo();
   renderer.render(scene, camera);
 }

@@ -4,7 +4,7 @@ import * as THREE from 'three';
  * サイクリングシューズ（ローポリ）
  * shoeOrigin: 靴の基準点 (THREE.Vector3、通常はペダル軸) / footPitch: 足の傾き (rad、かかと上げが正)
  */
-export function createShoe(shoeOrigin, footPitch, upperMat, soleMat, footLength = 270) {
+export function createShoe(shoeOrigin, footPitch, material, footLength = 270) {
   const shoe = new THREE.Group();
   shoe.position.copy(shoeOrigin);
   // 元の靴モデルは足長270mm用。クリート位置を固定して前後方向だけ伸縮する。
@@ -32,7 +32,7 @@ export function createShoe(shoeOrigin, footPitch, upperMat, soleMat, footLength 
   extrude([
     [-168, 19], [-170, 96], [-120, 82], [-85, 98],
     [-10, 68], [72, 52], [86, 30], [55, 19],
-  ], 94, 14, soleMat);
+  ], 94, 14, material);
 
 
   return shoe;

@@ -3,10 +3,10 @@ import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { WRIST_OFFSET } from './kinematics.js';
 
 /**
- * ブラケットを握るミトン型の手（ローポリ、指先が出るグローブ）
+ * ブラケットを握るミトン型の手（ローポリ）
  * hood: ブラケット上の接点, side: 右 = 1 / 左 = -1
  */
-export function createHand(hood, side, gloveMat, skinMat) {
+export function createHand(hood, side, skinMat) {
   const group = new THREE.Group();
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
 

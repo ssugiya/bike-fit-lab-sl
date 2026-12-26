@@ -1,5 +1,12 @@
 import * as THREE from 'three';
 
+const mat = (color, roughness, metalness) =>
+  new THREE.MeshStandardMaterial({ color, roughness, metalness, flatShading: true });
+const barMat = mat(0x2b2d30, 0.45, 0.15); // カーボン
+const tapeMat = mat(0x222630, 0.85, 0.04);
+const bodyMat = mat(0x1f2022, 0.9, 0.02); // ゴムのブラケット
+const leverMat = mat(0x44474c, 0.4, 0.2);
+
 /**
  * ドロップハンドル + STIレバー（ローポリ）
  * stemTip: クランプ中心 / hood: ブラケット上の手を置く点 (z=0)
@@ -10,12 +17,7 @@ export function createCockpit(stemTip, hood, { handleWidth, handleDrop, handleRe
   const halfW = handleWidth / 2;
   const baseHood = { x: stemTip.x + handleReach, y: stemTip.y + 15, z: 0 };
 
-  const mat = (color, roughness, metalness) =>
-    new THREE.MeshStandardMaterial({ color, roughness, metalness, flatShading: true });
-  const barMat = mat(0x222630, 0.4, 0.7);
-  const tapeMat = mat(new THREE.Color(barTapeColor), 0.85, 0.04);
-  const bodyMat = mat(0x0b0b0e, 0.85, 0.05);
-  const leverMat = mat(0x52525b, 0.35, 0.7);
+  tapeMat.color.set(barTapeColor);
 
   // ハンドルバー: 左エンド → クランプ → 右エンドを1本の曲線にする
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -46,13 +48,13 @@ export function createCockpit(stemTip, hood, { handleWidth, handleDrop, handleRe
     ...half(1),
   ];
   const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
-  group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 96, 12, 7, false), barMat));
+  group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 12, 7, false), barMat));
 
   // バーテープ（肩〜ブラケット〜下ハン〜エンドを少し太めに巻いて表現）
   [-1, 1].forEach((side) => {
     const tapePoints = half(side).slice(2);
     const tapeCurve = new THREE.CatmullRomCurve3(tapePoints, false, 'centripetal');
-    group.add(new THREE.Mesh(new THREE.TubeGeometry(tapeCurve, 48, 13.5, 7, false), tapeMat));
+    group.add(new THREE.Mesh(new THREE.TubeGeometry(tapeCurve, 24, 13.5, 7, false), tapeMat));
   });
 
   // 側面の輪郭を押し出して、角を1段だけ面取り
