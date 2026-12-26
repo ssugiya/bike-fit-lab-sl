@@ -7719,6 +7719,2692 @@
           "crankLength": 175
         }
       }
+    },
+    {
+      "id": "bridgestone_anchor_rp9",
+      "brand": "BRIDGESTONE",
+      "name": "ANCHOR RP9",
+      "year": null,
+      "source": "https://www.bscycle.co.jp/anchor/bikes/rp9/",
+      "sizes": {
+        "440": {
+          "stack": 487,
+          "reach": 380,
+          "headTubeAngle": 72,
+          "headTubeLength": 89,
+          "seatTubeAngle": 74.1,
+          "seatTubeLength": 436,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 48,
+          "crankLength": 165
+        },
+        "490": {
+          "stack": 506,
+          "reach": 387,
+          "headTubeAngle": 72.3,
+          "headTubeLength": 108,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 486,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 48,
+          "crankLength": 170
+        },
+        "510": {
+          "stack": 528,
+          "reach": 394,
+          "headTubeAngle": 72.8,
+          "headTubeLength": 128,
+          "seatTubeAngle": 73.7,
+          "seatTubeLength": 513,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 45,
+          "crankLength": 170
+        },
+        "530": {
+          "stack": 548,
+          "reach": 398,
+          "headTubeAngle": 72.8,
+          "headTubeLength": 148,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 534,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 45,
+          "crankLength": 172.5
+        }
+      }
+    },
+    {
+      "id": "bridgestone_anchor_rp8",
+      "brand": "BRIDGESTONE",
+      "name": "ANCHOR RP8",
+      "year": null,
+      "source": "https://www.bscycle.co.jp/anchor/bikes/rp8/",
+      "sizes": {
+        "440": {
+          "stack": 487,
+          "reach": 380,
+          "headTubeAngle": 72,
+          "headTubeLength": 89,
+          "seatTubeAngle": 74.1,
+          "seatTubeLength": 436,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 48,
+          "crankLength": 165
+        },
+        "490": {
+          "stack": 506,
+          "reach": 387,
+          "headTubeAngle": 72.3,
+          "headTubeLength": 108,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 486,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 48,
+          "crankLength": 170
+        },
+        "510": {
+          "stack": 528,
+          "reach": 394,
+          "headTubeAngle": 72.8,
+          "headTubeLength": 128,
+          "seatTubeAngle": 73.7,
+          "seatTubeLength": 513,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 45,
+          "crankLength": 170
+        },
+        "530": {
+          "stack": 548,
+          "reach": 398,
+          "headTubeAngle": 72.8,
+          "headTubeLength": 148,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 534,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 45,
+          "crankLength": 172.5
+        }
+      }
+    },
+    {
+      "id": "bridgestone_anchor_re8",
+      "brand": "BRIDGESTONE",
+      "name": "ANCHOR RE8",
+      "year": null,
+      "source": "https://www.bscycle.co.jp/anchor/bikes/re8/",
+      "sizes": {
+        "390": {
+          "stack": 508,
+          "reach": 365,
+          "headTubeAngle": 70.5,
+          "headTubeLength": 95,
+          "seatTubeAngle": 75.75,
+          "seatTubeLength": 385,
+          "bbDrop": 80,
+          "chainstayLength": 420,
+          "forkOffset": 53,
+          "crankLength": 160
+        },
+        "420": {
+          "stack": 523,
+          "reach": 368,
+          "headTubeAngle": 70.5,
+          "headTubeLength": 110,
+          "seatTubeAngle": 75.75,
+          "seatTubeLength": 425,
+          "bbDrop": 80,
+          "chainstayLength": 420,
+          "forkOffset": 53,
+          "crankLength": 165
+        },
+        "450": {
+          "stack": 547,
+          "reach": 373,
+          "headTubeAngle": 71.5,
+          "headTubeLength": 130,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 453,
+          "bbDrop": 80,
+          "chainstayLength": 420,
+          "forkOffset": 48,
+          "crankLength": 170
+        },
+        "480": {
+          "stack": 568,
+          "reach": 380,
+          "headTubeAngle": 71.5,
+          "headTubeLength": 155,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 480,
+          "bbDrop": 78,
+          "chainstayLength": 420,
+          "forkOffset": 48,
+          "crankLength": 172.5
+        }
+      }
+    },
+    {
+      "id": "bridgestone_anchor_re6",
+      "brand": "BRIDGESTONE",
+      "name": "ANCHOR RE6",
+      "year": null,
+      "source": "https://www.bscycle.co.jp/anchor/bikes/re6/",
+      "sizes": {
+        "390": {
+          "stack": 518,
+          "reach": 365,
+          "headTubeAngle": 70.5,
+          "headTubeLength": 105,
+          "seatTubeAngle": 75.75,
+          "seatTubeLength": 390,
+          "bbDrop": 80,
+          "chainstayLength": 430,
+          "forkOffset": 53,
+          "crankLength": 165
+        },
+        "430": {
+          "stack": 532,
+          "reach": 368,
+          "headTubeAngle": 70.5,
+          "headTubeLength": 120,
+          "seatTubeAngle": 74.75,
+          "seatTubeLength": 435,
+          "bbDrop": 80,
+          "chainstayLength": 430,
+          "forkOffset": 53,
+          "crankLength": 165
+        },
+        "470": {
+          "stack": 556,
+          "reach": 373,
+          "headTubeAngle": 71.5,
+          "headTubeLength": 140,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 475,
+          "bbDrop": 80,
+          "chainstayLength": 430,
+          "forkOffset": 48,
+          "crankLength": 170
+        },
+        "510": {
+          "stack": 568,
+          "reach": 380,
+          "headTubeAngle": 71.5,
+          "headTubeLength": 155,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 510,
+          "bbDrop": 78,
+          "chainstayLength": 430,
+          "forkOffset": 48,
+          "crankLength": 170
+        }
+      }
+    },
+    {
+      "id": "focus_izalco_max_9_8",
+      "brand": "FOCUS",
+      "name": "IZALCO MAX 9.8",
+      "year": null,
+      "source": "https://www.focus-bikes.com/int/izalco-max-9-8",
+      "sizes": {
+        "XXS": {
+          "stack": 500,
+          "reach": 370,
+          "headTubeAngle": 70,
+          "headTubeLength": 90,
+          "seatTubeAngle": 75,
+          "seatTubeLength": 455,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 46,
+          "crankLength": 165
+        },
+        "XS": {
+          "stack": 513,
+          "reach": 375,
+          "headTubeAngle": 71,
+          "headTubeLength": 100,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 475,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 46,
+          "crankLength": 165
+        },
+        "S": {
+          "stack": 531,
+          "reach": 378,
+          "headTubeAngle": 72,
+          "headTubeLength": 115,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 495,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 46,
+          "crankLength": 170
+        },
+        "M": {
+          "stack": 552,
+          "reach": 380,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 135,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 515,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 46,
+          "crankLength": 170
+        },
+        "L": {
+          "stack": 571,
+          "reach": 399,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 155,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 535,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 46,
+          "crankLength": 170
+        },
+        "XL": {
+          "stack": 592,
+          "reach": 401,
+          "headTubeAngle": 73,
+          "headTubeLength": 175,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 555,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 46,
+          "crankLength": 172.5
+        },
+        "XXL": {
+          "stack": 611,
+          "reach": 420,
+          "headTubeAngle": 73,
+          "headTubeLength": 195,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 585,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 46,
+          "crankLength": 175
+        }
+      }
+    },
+    {
+      "id": "focus_paralane_8_7",
+      "brand": "FOCUS",
+      "name": "PARALANE 8.7",
+      "year": null,
+      "source": "https://www.focus-bikes.com/int/paralane-8-7",
+      "sizes": {
+        "XS": {
+          "stack": 535,
+          "reach": 368,
+          "headTubeAngle": 70.5,
+          "headTubeLength": 124,
+          "seatTubeAngle": 75,
+          "seatTubeLength": 455,
+          "bbDrop": 75,
+          "chainstayLength": 415,
+          "forkOffset": 50,
+          "crankLength": 170
+        },
+        "S": {
+          "stack": 556,
+          "reach": 376,
+          "headTubeAngle": 71,
+          "headTubeLength": 144,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 485,
+          "bbDrop": 75,
+          "chainstayLength": 415,
+          "forkOffset": 50,
+          "crankLength": 170
+        },
+        "M": {
+          "stack": 579,
+          "reach": 383,
+          "headTubeAngle": 72,
+          "headTubeLength": 164,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 505,
+          "bbDrop": 75,
+          "chainstayLength": 415,
+          "forkOffset": 50,
+          "crankLength": 172.5
+        },
+        "L": {
+          "stack": 603,
+          "reach": 389,
+          "headTubeAngle": 72,
+          "headTubeLength": 189,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 535,
+          "bbDrop": 75,
+          "chainstayLength": 415,
+          "forkOffset": 50,
+          "crankLength": 172.5
+        },
+        "XL": {
+          "stack": 633,
+          "reach": 403,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 219,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 575,
+          "bbDrop": 75,
+          "chainstayLength": 415,
+          "forkOffset": 50,
+          "crankLength": 175
+        }
+      }
+    },
+    {
+      "id": "focus_atlas_8_9",
+      "brand": "FOCUS",
+      "name": "ATLAS 8.9",
+      "year": null,
+      "source": "https://www.focus-bikes.com/int/atlas-8-9",
+      "sizes": {
+        "XS": {
+          "stack": 546,
+          "reach": 375,
+          "headTubeAngle": 70.5,
+          "headTubeLength": 100,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 425,
+          "bbDrop": 75,
+          "chainstayLength": 425,
+          "forkOffset": 53,
+          "crankLength": 165
+        },
+        "S": {
+          "stack": 557,
+          "reach": 390,
+          "headTubeAngle": 71,
+          "headTubeLength": 110,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 455,
+          "bbDrop": 75,
+          "chainstayLength": 425,
+          "forkOffset": 53,
+          "crankLength": 170
+        },
+        "M": {
+          "stack": 576,
+          "reach": 395,
+          "headTubeAngle": 71,
+          "headTubeLength": 130,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 485,
+          "bbDrop": 75,
+          "chainstayLength": 425,
+          "forkOffset": 53,
+          "crankLength": 172.5
+        },
+        "L": {
+          "stack": 595,
+          "reach": 405,
+          "headTubeAngle": 71,
+          "headTubeLength": 150,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 515,
+          "bbDrop": 75,
+          "chainstayLength": 425,
+          "forkOffset": 53,
+          "crankLength": 172.5
+        },
+        "XL": {
+          "stack": 623,
+          "reach": 420,
+          "headTubeAngle": 71,
+          "headTubeLength": 180,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 545,
+          "bbDrop": 75,
+          "chainstayLength": 425,
+          "forkOffset": 53,
+          "crankLength": 175
+        }
+      }
+    },
+    {
+      "id": "pardus_robin_evo",
+      "brand": "PARDUS",
+      "name": "Robin Evo",
+      "year": null,
+      "source": "https://pardusbicycle.com/bikes/robin-evo/",
+      "sizes": {
+        "XS": {
+          "stack": 495,
+          "reach": 372,
+          "headTubeAngle": 71,
+          "headTubeLength": 91,
+          "seatTubeAngle": 75,
+          "seatTubeLength": 453,
+          "bbDrop": 74,
+          "chainstayLength": 410,
+          "forkOffset": 50
+        },
+        "S": {
+          "stack": 517,
+          "reach": 381,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 110,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 464,
+          "bbDrop": 73,
+          "chainstayLength": 410,
+          "forkOffset": 50
+        },
+        "M": {
+          "stack": 538,
+          "reach": 387,
+          "headTubeAngle": 73,
+          "headTubeLength": 130,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 487,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        },
+        "L": {
+          "stack": 554,
+          "reach": 391,
+          "headTubeAngle": 73,
+          "headTubeLength": 147,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 502,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        },
+        "XL": {
+          "stack": 574,
+          "reach": 400,
+          "headTubeAngle": 73,
+          "headTubeLength": 167,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 521,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        }
+      }
+    },
+    {
+      "id": "pardus_spark_evo",
+      "brand": "PARDUS",
+      "name": "Spark Evo",
+      "year": null,
+      "source": "https://pardusbicycle.com/bikes/spark-evo/",
+      "sizes": {
+        "XXS": {
+          "stack": 470,
+          "reach": 366,
+          "headTubeAngle": 71,
+          "headTubeLength": 67,
+          "seatTubeAngle": 75.5,
+          "seatTubeLength": 439,
+          "bbDrop": 75,
+          "chainstayLength": 405,
+          "forkOffset": 58
+        },
+        "XS": {
+          "stack": 487,
+          "reach": 376,
+          "headTubeAngle": 71.5,
+          "headTubeLength": 82,
+          "seatTubeAngle": 75,
+          "seatTubeLength": 455,
+          "bbDrop": 75,
+          "chainstayLength": 405,
+          "forkOffset": 55
+        },
+        "S": {
+          "stack": 500,
+          "reach": 384,
+          "headTubeAngle": 72,
+          "headTubeLength": 95,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 468,
+          "bbDrop": 73,
+          "chainstayLength": 405,
+          "forkOffset": 52
+        },
+        "M": {
+          "stack": 516,
+          "reach": 391,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 109,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 482,
+          "bbDrop": 73,
+          "chainstayLength": 405,
+          "forkOffset": 49
+        },
+        "L": {
+          "stack": 530,
+          "reach": 401,
+          "headTubeAngle": 73,
+          "headTubeLength": 124,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 496,
+          "bbDrop": 70,
+          "chainstayLength": 405,
+          "forkOffset": 46
+        },
+        "XL": {
+          "stack": 550,
+          "reach": 410,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 142,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 516,
+          "bbDrop": 70,
+          "chainstayLength": 405,
+          "forkOffset": 43
+        },
+        "XXL": {
+          "stack": 571,
+          "reach": 420,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 164,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 557,
+          "bbDrop": 70,
+          "chainstayLength": 405,
+          "forkOffset": 43
+        }
+      }
+    },
+    {
+      "id": "pardus_uragano_sport",
+      "brand": "PARDUS",
+      "name": "Uragano Sport",
+      "year": null,
+      "source": "https://pardusbicycle.com/bikes/uragano-sport/",
+      "sizes": {
+        "XS": {
+          "stack": 535,
+          "reach": 356,
+          "headTubeAngle": 70,
+          "headTubeLength": 115,
+          "seatTubeAngle": 75,
+          "seatTubeLength": 480,
+          "bbDrop": 72,
+          "chainstayLength": 430,
+          "forkOffset": 50
+        },
+        "S": {
+          "stack": 554,
+          "reach": 366,
+          "headTubeAngle": 70,
+          "headTubeLength": 135,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 500,
+          "bbDrop": 72,
+          "chainstayLength": 430,
+          "forkOffset": 50
+        },
+        "M": {
+          "stack": 567,
+          "reach": 372,
+          "headTubeAngle": 70.5,
+          "headTubeLength": 147,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 520,
+          "bbDrop": 72,
+          "chainstayLength": 430,
+          "forkOffset": 50
+        },
+        "L": {
+          "stack": 582,
+          "reach": 378,
+          "headTubeAngle": 71,
+          "headTubeLength": 159,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 540,
+          "bbDrop": 72,
+          "chainstayLength": 430,
+          "forkOffset": 45
+        },
+        "XL": {
+          "stack": 600,
+          "reach": 386,
+          "headTubeAngle": 71,
+          "headTubeLength": 178,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 560,
+          "bbDrop": 72,
+          "chainstayLength": 430,
+          "forkOffset": 45
+        },
+        "XXL": {
+          "stack": 624,
+          "reach": 400,
+          "headTubeAngle": 71,
+          "headTubeLength": 203,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 580,
+          "bbDrop": 72,
+          "chainstayLength": 430,
+          "forkOffset": 45
+        }
+      }
+    },
+    {
+      "id": "winspace_t1550",
+      "brand": "Winspace",
+      "name": "T1550",
+      "year": null,
+      "source": "https://www.winspace.cc/collections/aero-performance/products/t1550",
+      "sizes": {
+        "XS": {
+          "stack": 502,
+          "reach": 370,
+          "headTubeAngle": 71,
+          "headTubeLength": 105,
+          "seatTubeAngle": 75.5,
+          "seatTubeLength": 410,
+          "bbDrop": 68,
+          "chainstayLength": 403,
+          "forkOffset": 45
+        },
+        "S": {
+          "stack": 507,
+          "reach": 374,
+          "headTubeAngle": 71,
+          "headTubeLength": 110,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 440,
+          "bbDrop": 68,
+          "chainstayLength": 403,
+          "forkOffset": 45
+        },
+        "M": {
+          "stack": 517,
+          "reach": 382,
+          "headTubeAngle": 72,
+          "headTubeLength": 120,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 470,
+          "bbDrop": 68,
+          "chainstayLength": 403,
+          "forkOffset": 45
+        },
+        "L": {
+          "stack": 547,
+          "reach": 393,
+          "headTubeAngle": 73,
+          "headTubeLength": 145,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 510,
+          "bbDrop": 68,
+          "chainstayLength": 408,
+          "forkOffset": 45
+        },
+        "XL": {
+          "stack": 571,
+          "reach": 411,
+          "headTubeAngle": 73,
+          "headTubeLength": 170,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 550,
+          "bbDrop": 68,
+          "chainstayLength": 408,
+          "forkOffset": 45
+        }
+      }
+    },
+    {
+      "id": "winspace_t1550_gen_2",
+      "brand": "Winspace",
+      "name": "T1550 Gen 2",
+      "year": null,
+      "source": "https://www.winspace.cc/collections/aero-performance/products/t15502ndgen",
+      "sizes": {
+        "XS": {
+          "stack": 504.72,
+          "reach": 363,
+          "headTubeAngle": 70.7,
+          "headTubeLength": 105,
+          "seatTubeAngle": 75.1,
+          "seatTubeLength": 440,
+          "bbDrop": 72,
+          "chainstayLength": 408,
+          "forkOffset": 50
+        },
+        "S": {
+          "stack": 521.76,
+          "reach": 372,
+          "headTubeAngle": 71.5,
+          "headTubeLength": 120,
+          "seatTubeAngle": 74.3,
+          "seatTubeLength": 470,
+          "bbDrop": 72,
+          "chainstayLength": 408,
+          "forkOffset": 50
+        },
+        "M": {
+          "stack": 534.88,
+          "reach": 381,
+          "headTubeAngle": 72,
+          "headTubeLength": 130,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 490,
+          "bbDrop": 72,
+          "chainstayLength": 408,
+          "forkOffset": 44
+        },
+        "L": {
+          "stack": 560.42,
+          "reach": 388,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 155,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 520,
+          "bbDrop": 72,
+          "chainstayLength": 408,
+          "forkOffset": 44
+        },
+        "XL": {
+          "stack": 585.7,
+          "reach": 397,
+          "headTubeAngle": 72.9,
+          "headTubeLength": 180,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 550,
+          "bbDrop": 72,
+          "chainstayLength": 408,
+          "forkOffset": 44
+        }
+      }
+    },
+    {
+      "id": "winspace_slc_3_0",
+      "brand": "Winspace",
+      "name": "SLC 3.0",
+      "year": null,
+      "source": "https://www.winspace.cc/collections/slc/products/slc3-frameset",
+      "sizes": {
+        "XS": {
+          "stack": 509,
+          "reach": 366,
+          "headTubeAngle": 70.7,
+          "headTubeLength": 108,
+          "seatTubeAngle": 74.9,
+          "seatTubeLength": 460,
+          "bbDrop": 72,
+          "chainstayLength": 407,
+          "forkOffset": 49
+        },
+        "S": {
+          "stack": 520,
+          "reach": 372,
+          "headTubeAngle": 71.3,
+          "headTubeLength": 118,
+          "seatTubeAngle": 74.4,
+          "seatTubeLength": 480,
+          "bbDrop": 72,
+          "chainstayLength": 407,
+          "forkOffset": 49
+        },
+        "M": {
+          "stack": 536,
+          "reach": 382,
+          "headTubeAngle": 72,
+          "headTubeLength": 130,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 500,
+          "bbDrop": 72,
+          "chainstayLength": 407,
+          "forkOffset": 45
+        },
+        "L": {
+          "stack": 556,
+          "reach": 389,
+          "headTubeAngle": 72.3,
+          "headTubeLength": 150,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 530,
+          "bbDrop": 72,
+          "chainstayLength": 407,
+          "forkOffset": 45
+        },
+        "XL": {
+          "stack": 581,
+          "reach": 399,
+          "headTubeAngle": 72.6,
+          "headTubeLength": 175,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 550,
+          "bbDrop": 72,
+          "chainstayLength": 407,
+          "forkOffset": 45
+        }
+      }
+    },
+    {
+      "id": "time_alpe_d_huez_disc",
+      "brand": "TIME",
+      "name": "Alpe d’Huez Disc",
+      "year": null,
+      "source": "https://global.timebicycles.com/products/alpe-dhuez-disc-frameset",
+      "sizes": {
+        "XS": {
+          "stack": 514,
+          "reach": 372,
+          "headTubeAngle": 71,
+          "headTubeLength": 122,
+          "seatTubeAngle": 74.7,
+          "seatTubeLength": 450,
+          "bbDrop": 65,
+          "chainstayLength": 410,
+          "forkOffset": 43
+        },
+        "S": {
+          "stack": 538,
+          "reach": 377,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 142,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 470,
+          "bbDrop": 65,
+          "chainstayLength": 410,
+          "forkOffset": 43
+        },
+        "M": {
+          "stack": 562,
+          "reach": 383,
+          "headTubeAngle": 73,
+          "headTubeLength": 166,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 510,
+          "bbDrop": 65,
+          "chainstayLength": 410,
+          "forkOffset": 43
+        },
+        "L": {
+          "stack": 582,
+          "reach": 392,
+          "headTubeAngle": 73,
+          "headTubeLength": 186,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 540,
+          "bbDrop": 65,
+          "chainstayLength": 410,
+          "forkOffset": 43
+        },
+        "XL": {
+          "stack": 601,
+          "reach": 397,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 204,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 565,
+          "bbDrop": 65,
+          "chainstayLength": 410,
+          "forkOffset": 43
+        }
+      }
+    },
+    {
+      "id": "time_adhx",
+      "brand": "TIME",
+      "name": "ADHX",
+      "year": null,
+      "source": "https://global.timebicycles.com/products/alpe-dhuez-x-frameset",
+      "sizes": {
+        "XS": {
+          "stack": 530,
+          "reach": 366,
+          "headTubeAngle": 70.5,
+          "headTubeLength": 123,
+          "seatTubeAngle": 73.7,
+          "seatTubeLength": 455,
+          "bbDrop": 75,
+          "chainstayLength": 420,
+          "forkOffset": 50
+        },
+        "S": {
+          "stack": 543,
+          "reach": 373,
+          "headTubeAngle": 71.5,
+          "headTubeLength": 131,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 480,
+          "bbDrop": 75,
+          "chainstayLength": 420,
+          "forkOffset": 50
+        },
+        "M": {
+          "stack": 562,
+          "reach": 383,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 149,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 500,
+          "bbDrop": 75,
+          "chainstayLength": 420,
+          "forkOffset": 50
+        },
+        "L": {
+          "stack": 581,
+          "reach": 392,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 169,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 530,
+          "bbDrop": 75,
+          "chainstayLength": 420,
+          "forkOffset": 50
+        },
+        "XL": {
+          "stack": 601,
+          "reach": 397,
+          "headTubeAngle": 73,
+          "headTubeLength": 188,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 550,
+          "bbDrop": 75,
+          "chainstayLength": 420,
+          "forkOffset": 50
+        }
+      }
+    },
+    {
+      "id": "ican_a9",
+      "brand": "ICAN",
+      "name": "A9",
+      "year": null,
+      "source": "https://www.icanbikes.com/Products-list/uci-carbon-road-disc-frame-a9/",
+      "sizes": {
+        "46": {
+          "stack": 502.6,
+          "reach": 371.2,
+          "headTubeAngle": 70.8,
+          "headTubeLength": 110,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 460,
+          "bbDrop": 66,
+          "chainstayLength": 410,
+          "forkOffset": 50
+        },
+        "49": {
+          "stack": 509,
+          "reach": 378.9,
+          "headTubeAngle": 71,
+          "headTubeLength": 115,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 490,
+          "bbDrop": 66,
+          "chainstayLength": 410,
+          "forkOffset": 50
+        },
+        "52": {
+          "stack": 526.7,
+          "reach": 384,
+          "headTubeAngle": 72,
+          "headTubeLength": 130,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 520,
+          "bbDrop": 66,
+          "chainstayLength": 410,
+          "forkOffset": 50
+        },
+        "54": {
+          "stack": 547.6,
+          "reach": 388.8,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 150,
+          "seatTubeAngle": 73.6,
+          "seatTubeLength": 540,
+          "bbDrop": 66,
+          "chainstayLength": 410,
+          "forkOffset": 50
+        },
+        "56": {
+          "stack": 568.5,
+          "reach": 394.5,
+          "headTubeAngle": 73,
+          "headTubeLength": 170,
+          "seatTubeAngle": 73.3,
+          "seatTubeLength": 560,
+          "bbDrop": 66,
+          "chainstayLength": 410,
+          "forkOffset": 50
+        },
+        "58": {
+          "stack": 588.7,
+          "reach": 400,
+          "headTubeAngle": 73.3,
+          "headTubeLength": 190,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 580,
+          "bbDrop": 66,
+          "chainstayLength": 410,
+          "forkOffset": 50
+        }
+      }
+    },
+    {
+      "id": "specialized_s_works_tarmac_sl4_2012",
+      "brand": "Specialized",
+      "name": "S-Works Tarmac SL4 (2012)",
+      "year": 2012,
+      "source": "https://www.specialized.com/us/en/s-works-tarmac-sl4/p/35189",
+      "sizes": {
+        "49": {
+          "stack": 504,
+          "reach": 386,
+          "headTubeAngle": 72.25,
+          "headTubeLength": 100,
+          "seatTubeAngle": 75.5,
+          "seatTubeLength": 460,
+          "bbDrop": 71.5,
+          "chainstayLength": 405,
+          "forkOffset": 45,
+          "crankLength": 170
+        },
+        "52": {
+          "stack": 526,
+          "reach": 386,
+          "headTubeAngle": 73,
+          "headTubeLength": 120,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 490,
+          "bbDrop": 71.5,
+          "chainstayLength": 405,
+          "forkOffset": 45,
+          "crankLength": 170
+        },
+        "54": {
+          "stack": 543,
+          "reach": 387,
+          "headTubeAngle": 73,
+          "headTubeLength": 140,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 510,
+          "bbDrop": 69,
+          "chainstayLength": 405,
+          "forkOffset": 45,
+          "crankLength": 172.5
+        },
+        "56": {
+          "stack": 564,
+          "reach": 395,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 160,
+          "seatTubeAngle": 73.25,
+          "seatTubeLength": 530,
+          "bbDrop": 69,
+          "chainstayLength": 405,
+          "forkOffset": 43,
+          "crankLength": 172.5
+        },
+        "58": {
+          "stack": 591,
+          "reach": 402,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 190,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 550,
+          "bbDrop": 67.5,
+          "chainstayLength": 407,
+          "forkOffset": 43,
+          "crankLength": 175
+        },
+        "61": {
+          "stack": 612,
+          "reach": 408,
+          "headTubeAngle": 74,
+          "headTubeLength": 210,
+          "seatTubeAngle": 72.5,
+          "seatTubeLength": 580,
+          "bbDrop": 67.5,
+          "chainstayLength": 410,
+          "forkOffset": 43,
+          "crankLength": 175
+        }
+      }
+    },
+    {
+      "id": "specialized_s_works_venge_2012",
+      "brand": "Specialized",
+      "name": "S-Works Venge (2012)",
+      "year": 2012,
+      "source": "https://www.specialized.com/gb/en/s-works-venge-frameset/p/34870",
+      "sizes": {
+        "49": {
+          "stack": 506,
+          "reach": 385,
+          "headTubeAngle": 72.25,
+          "headTubeLength": 100,
+          "seatTubeAngle": 75.5,
+          "seatTubeLength": 467,
+          "bbDrop": 71.5,
+          "chainstayLength": 405,
+          "forkOffset": 45
+        },
+        "52": {
+          "stack": 528,
+          "reach": 385,
+          "headTubeAngle": 73,
+          "headTubeLength": 120,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 487,
+          "bbDrop": 71.5,
+          "chainstayLength": 405,
+          "forkOffset": 45
+        },
+        "54": {
+          "stack": 544,
+          "reach": 386,
+          "headTubeAngle": 73,
+          "headTubeLength": 140,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 507,
+          "bbDrop": 69,
+          "chainstayLength": 405,
+          "forkOffset": 45
+        },
+        "56": {
+          "stack": 566,
+          "reach": 395,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 160,
+          "seatTubeAngle": 73.25,
+          "seatTubeLength": 527,
+          "bbDrop": 69,
+          "chainstayLength": 405,
+          "forkOffset": 43
+        },
+        "58": {
+          "stack": 593,
+          "reach": 401,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 190,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 547,
+          "bbDrop": 67.5,
+          "chainstayLength": 407,
+          "forkOffset": 43
+        },
+        "61": {
+          "stack": 614,
+          "reach": 407,
+          "headTubeAngle": 74,
+          "headTubeLength": 210,
+          "seatTubeAngle": 72.5,
+          "seatTubeLength": 577,
+          "bbDrop": 67.5,
+          "chainstayLength": 410,
+          "forkOffset": 43
+        }
+      }
+    },
+    {
+      "id": "look_795_blade_rs_2",
+      "brand": "LOOK",
+      "name": "795 Blade RS 2",
+      "year": null,
+      "source": "https://www.lookcycle.com/uk-en/products/outlet/bikes/795-blade-rs-ciel-du-nord-frameset",
+      "sizes": {
+        "XXS": {
+          "stack": 486.2,
+          "reach": 361.3,
+          "headTubeAngle": 70.7,
+          "headTubeLength": 77.9,
+          "seatTubeAngle": 75,
+          "seatTubeLength": 463,
+          "bbDrop": 75.5,
+          "chainstayLength": 410,
+          "forkOffset": 56.3
+        },
+        "XS": {
+          "stack": 501.2,
+          "reach": 371.3,
+          "headTubeAngle": 71.8,
+          "headTubeLength": 90.4,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 479.6,
+          "bbDrop": 73,
+          "chainstayLength": 410,
+          "forkOffset": 50
+        },
+        "S": {
+          "stack": 525.2,
+          "reach": 381.3,
+          "headTubeAngle": 71.8,
+          "headTubeLength": 115.6,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 504.4,
+          "bbDrop": 73,
+          "chainstayLength": 410,
+          "forkOffset": 50
+        },
+        "M": {
+          "stack": 549.2,
+          "reach": 391.2,
+          "headTubeAngle": 73,
+          "headTubeLength": 136.7,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 529.9,
+          "bbDrop": 70.5,
+          "chainstayLength": 410,
+          "forkOffset": 43
+        },
+        "L": {
+          "stack": 573.2,
+          "reach": 401.2,
+          "headTubeAngle": 73,
+          "headTubeLength": 161.8,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 554.8,
+          "bbDrop": 70.5,
+          "chainstayLength": 410,
+          "forkOffset": 43
+        },
+        "XL": {
+          "stack": 597.2,
+          "reach": 411.2,
+          "headTubeAngle": 73,
+          "headTubeLength": 189.5,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 579.7,
+          "bbDrop": 68,
+          "chainstayLength": 410,
+          "forkOffset": 43
+        }
+      }
+    },
+    {
+      "id": "look_785_huez",
+      "brand": "LOOK",
+      "name": "785 Huez",
+      "year": null,
+      "source": "https://www.lookcycle.com/qa-en/products/bikes/road-bikes/altitude/785-huez-proteam-white",
+      "sizes": {
+        "XS": {
+          "stack": 519.2,
+          "reach": 365.3,
+          "headTubeAngle": 71.5,
+          "headTubeLength": 94.4,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 480,
+          "bbDrop": 73,
+          "chainstayLength": 410,
+          "forkOffset": 50
+        },
+        "S": {
+          "stack": 543.3,
+          "reach": 375.3,
+          "headTubeAngle": 71.5,
+          "headTubeLength": 119.6,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 504,
+          "bbDrop": 73,
+          "chainstayLength": 410,
+          "forkOffset": 50
+        },
+        "M": {
+          "stack": 567.3,
+          "reach": 385.6,
+          "headTubeAngle": 73,
+          "headTubeLength": 140.7,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 530,
+          "bbDrop": 70.5,
+          "chainstayLength": 410,
+          "forkOffset": 43
+        },
+        "L": {
+          "stack": 591.3,
+          "reach": 395.5,
+          "headTubeAngle": 73,
+          "headTubeLength": 165.8,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 554,
+          "bbDrop": 70.5,
+          "chainstayLength": 410,
+          "forkOffset": 43
+        },
+        "XL": {
+          "stack": 615.3,
+          "reach": 405.6,
+          "headTubeAngle": 73,
+          "headTubeLength": 193.5,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 579,
+          "bbDrop": 68,
+          "chainstayLength": 410,
+          "forkOffset": 43
+        }
+      }
+    },
+    {
+      "id": "look_765_optimum",
+      "brand": "LOOK",
+      "name": "765 Optimum",
+      "year": null,
+      "source": "https://www.lookcycle.com/us-en/products/bikes/road-bikes/endurance/765-optimum-105-di2-r50d",
+      "sizes": {
+        "XS": {
+          "stack": 534,
+          "reach": 358,
+          "headTubeAngle": 70.8,
+          "headTubeLength": 117,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 470,
+          "bbDrop": 76,
+          "chainstayLength": 415,
+          "forkOffset": 50
+        },
+        "S": {
+          "stack": 558,
+          "reach": 368,
+          "headTubeAngle": 70.8,
+          "headTubeLength": 142,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 490,
+          "bbDrop": 76,
+          "chainstayLength": 415,
+          "forkOffset": 50
+        },
+        "M": {
+          "stack": 582,
+          "reach": 379,
+          "headTubeAngle": 70.8,
+          "headTubeLength": 170,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 510,
+          "bbDrop": 73.5,
+          "chainstayLength": 415,
+          "forkOffset": 50
+        },
+        "L": {
+          "stack": 606,
+          "reach": 389,
+          "headTubeAngle": 70.8,
+          "headTubeLength": 195.3,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 535,
+          "bbDrop": 73.5,
+          "chainstayLength": 415,
+          "forkOffset": 50
+        },
+        "XL": {
+          "stack": 630,
+          "reach": 399,
+          "headTubeAngle": 70.8,
+          "headTubeLength": 223.4,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 560,
+          "bbDrop": 71,
+          "chainstayLength": 415,
+          "forkOffset": 50
+        }
+      }
+    },
+    {
+      "id": "look_765_gravel",
+      "brand": "LOOK",
+      "name": "765 Gravel",
+      "year": null,
+      "source": "https://www.lookcycle.com/gr-en/products/outlet/bikes/765-gravel-green-mat",
+      "sizes": {
+        "XS": {
+          "stack": 530,
+          "reach": 355,
+          "headTubeAngle": 70.3,
+          "headTubeLength": 111.5,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 470,
+          "bbDrop": 70,
+          "chainstayLength": 420,
+          "forkOffset": 50
+        },
+        "S": {
+          "stack": 554,
+          "reach": 365,
+          "headTubeAngle": 70.3,
+          "headTubeLength": 137,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 490,
+          "bbDrop": 70,
+          "chainstayLength": 420,
+          "forkOffset": 50
+        },
+        "M": {
+          "stack": 578,
+          "reach": 375,
+          "headTubeAngle": 70.3,
+          "headTubeLength": 162.5,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 510,
+          "bbDrop": 70,
+          "chainstayLength": 420,
+          "forkOffset": 50
+        },
+        "L": {
+          "stack": 602,
+          "reach": 385,
+          "headTubeAngle": 70.3,
+          "headTubeLength": 188,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 535,
+          "bbDrop": 70,
+          "chainstayLength": 420,
+          "forkOffset": 50
+        },
+        "XL": {
+          "stack": 626,
+          "reach": 395,
+          "headTubeAngle": 70.3,
+          "headTubeLength": 213.5,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 560,
+          "bbDrop": 70,
+          "chainstayLength": 420,
+          "forkOffset": 50
+        }
+      }
+    },
+    {
+      "id": "merida_scultura_6000_2024",
+      "brand": "MERIDA",
+      "name": "SCULTURA 6000 (2024)",
+      "year": 2024,
+      "source": "https://en.merida.nl/road%2Bbike/scultura-6000-white/2024",
+      "derived": {
+        "forkOffset": "wheelbase",
+        "wheelbase": {
+          "3XS": 979,
+          "XXS": 985,
+          "XS": 982,
+          "S": 989,
+          "M": 990,
+          "L": 1000,
+          "XL": 1010
+        }
+      },
+      "sizes": {
+        "3XS": {
+          "stack": 512,
+          "reach": 373,
+          "headTubeAngle": 70.5,
+          "headTubeLength": 100,
+          "seatTubeAngle": 75.5,
+          "seatTubeLength": 400,
+          "bbDrop": 70,
+          "chainstayLength": 408,
+          "forkOffset": 44.8
+        },
+        "XXS": {
+          "stack": 517,
+          "reach": 377,
+          "headTubeAngle": 70.5,
+          "headTubeLength": 105,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 435,
+          "bbDrop": 70,
+          "chainstayLength": 408,
+          "forkOffset": 45
+        },
+        "XS": {
+          "stack": 529,
+          "reach": 384,
+          "headTubeAngle": 72,
+          "headTubeLength": 112,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 458,
+          "bbDrop": 70,
+          "chainstayLength": 408,
+          "forkOffset": 44.6
+        },
+        "S": {
+          "stack": 542,
+          "reach": 390,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 128,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 481,
+          "bbDrop": 66,
+          "chainstayLength": 408,
+          "forkOffset": 44.1
+        },
+        "M": {
+          "stack": 557,
+          "reach": 395,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 140,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 501,
+          "bbDrop": 66,
+          "chainstayLength": 408,
+          "forkOffset": 45
+        },
+        "L": {
+          "stack": 571,
+          "reach": 400,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 155,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 521,
+          "bbDrop": 66,
+          "chainstayLength": 408,
+          "forkOffset": 45.8
+        },
+        "XL": {
+          "stack": 593,
+          "reach": 409,
+          "headTubeAngle": 74,
+          "headTubeLength": 176,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 550,
+          "bbDrop": 66,
+          "chainstayLength": 408,
+          "forkOffset": 45.4
+        }
+      }
+    },
+    {
+      "id": "merida_reacto_6000_2024",
+      "brand": "MERIDA",
+      "name": "REACTO 6000 (2024)",
+      "year": 2024,
+      "source": "https://en.merida.nl/road%2Bbike/reacto-6000-glossy-black-matt-black/2024",
+      "derived": {
+        "forkOffset": "wheelbase",
+        "wheelbase": {
+          "XXS": 985,
+          "XS": 983,
+          "S": 990,
+          "M": 990,
+          "L": 999,
+          "XL": 1010
+        }
+      },
+      "sizes": {
+        "XXS": {
+          "stack": 517,
+          "reach": 377,
+          "headTubeAngle": 70.5,
+          "headTubeLength": 105,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 470,
+          "bbDrop": 70,
+          "chainstayLength": 408,
+          "forkOffset": 45
+        },
+        "XS": {
+          "stack": 529,
+          "reach": 384,
+          "headTubeAngle": 72,
+          "headTubeLength": 112,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 500,
+          "bbDrop": 70,
+          "chainstayLength": 408,
+          "forkOffset": 45.6
+        },
+        "S": {
+          "stack": 542,
+          "reach": 390,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 128,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 520,
+          "bbDrop": 66,
+          "chainstayLength": 408,
+          "forkOffset": 45.1
+        },
+        "M": {
+          "stack": 557,
+          "reach": 395,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 140,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 540,
+          "bbDrop": 66,
+          "chainstayLength": 408,
+          "forkOffset": 45
+        },
+        "L": {
+          "stack": 571,
+          "reach": 400,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 155,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 560,
+          "bbDrop": 66,
+          "chainstayLength": 408,
+          "forkOffset": 44.9
+        },
+        "XL": {
+          "stack": 593,
+          "reach": 409,
+          "headTubeAngle": 74,
+          "headTubeLength": 176,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 590,
+          "bbDrop": 66,
+          "chainstayLength": 408,
+          "forkOffset": 45.4
+        }
+      }
+    },
+    {
+      "id": "merida_scultura_endurance_6000_2025",
+      "brand": "MERIDA",
+      "name": "SCULTURA Endurance 6000 (2025)",
+      "year": 2025,
+      "source": "https://en.merida.nl/road%2Bbike/scultura-endurance-6000-silk-fog-green/2025",
+      "derived": {
+        "forkOffset": "wheelbase",
+        "wheelbase": {
+          "XXS": 992,
+          "XS": 997,
+          "S": 1001,
+          "M": 1001,
+          "L": 1017,
+          "XL": 1026
+        }
+      },
+      "sizes": {
+        "XXS": {
+          "stack": 539,
+          "reach": 360,
+          "headTubeAngle": 70.5,
+          "headTubeLength": 140,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 440,
+          "bbDrop": 66,
+          "chainstayLength": 418,
+          "forkOffset": 48.8
+        },
+        "XS": {
+          "stack": 552,
+          "reach": 366,
+          "headTubeAngle": 71,
+          "headTubeLength": 152,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 470,
+          "bbDrop": 66,
+          "chainstayLength": 418,
+          "forkOffset": 48.1
+        },
+        "S": {
+          "stack": 565,
+          "reach": 376,
+          "headTubeAngle": 72,
+          "headTubeLength": 161,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 490,
+          "bbDrop": 66,
+          "chainstayLength": 418,
+          "forkOffset": 47.7
+        },
+        "M": {
+          "stack": 584,
+          "reach": 380,
+          "headTubeAngle": 73,
+          "headTubeLength": 177,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 510,
+          "bbDrop": 66,
+          "chainstayLength": 418,
+          "forkOffset": 47.7
+        },
+        "L": {
+          "stack": 603,
+          "reach": 389,
+          "headTubeAngle": 73,
+          "headTubeLength": 197,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 530,
+          "bbDrop": 66,
+          "chainstayLength": 418,
+          "forkOffset": 48.8
+        },
+        "XL": {
+          "stack": 629,
+          "reach": 397,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 222,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 560,
+          "bbDrop": 66,
+          "chainstayLength": 418,
+          "forkOffset": 47.4
+        }
+      }
+    },
+    {
+      "id": "merida_silex_7000_2025",
+      "brand": "MERIDA",
+      "name": "SILEX 7000 (2025)",
+      "year": 2025,
+      "source": "https://en.merida.nl/gravel%2Bbike/silex-7000-black/2025",
+      "derived": {
+        "forkOffset": "wheelbase",
+        "wheelbase": {
+          "XXS": 1031,
+          "XS": 1048,
+          "S": 1065,
+          "M": 1082,
+          "L": 1104,
+          "XL": 1126
+        }
+      },
+      "sizes": {
+        "XXS": {
+          "stack": 549,
+          "reach": 378,
+          "headTubeAngle": 69.5,
+          "headTubeLength": 110,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 410,
+          "bbDrop": 75,
+          "chainstayLength": 430,
+          "forkOffset": 49.1
+        },
+        "XS": {
+          "stack": 570,
+          "reach": 392,
+          "headTubeAngle": 69.5,
+          "headTubeLength": 130,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 440,
+          "bbDrop": 75,
+          "chainstayLength": 430,
+          "forkOffset": 44.5
+        },
+        "S": {
+          "stack": 588,
+          "reach": 402,
+          "headTubeAngle": 69.5,
+          "headTubeLength": 150,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 470,
+          "bbDrop": 75,
+          "chainstayLength": 430,
+          "forkOffset": 44.8
+        },
+        "M": {
+          "stack": 607,
+          "reach": 412,
+          "headTubeAngle": 69.5,
+          "headTubeLength": 170,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 500,
+          "bbDrop": 75,
+          "chainstayLength": 430,
+          "forkOffset": 44.7
+        },
+        "L": {
+          "stack": 626,
+          "reach": 426,
+          "headTubeAngle": 69.5,
+          "headTubeLength": 190,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 530,
+          "bbDrop": 75,
+          "chainstayLength": 430,
+          "forkOffset": 45.5
+        },
+        "XL": {
+          "stack": 645,
+          "reach": 441,
+          "headTubeAngle": 69.5,
+          "headTubeLength": 210,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 560,
+          "bbDrop": 75,
+          "chainstayLength": 430,
+          "forkOffset": 45.4
+        }
+      }
+    },
+    {
+      "id": "merida_reacto_5000_2018",
+      "brand": "MERIDA",
+      "name": "REACTO 5000 (2018)",
+      "year": 2018,
+      "source": "https://en.merida.nl/frame%2Bkit/framekit-reacto-5000/2018",
+      "derived": {
+        "forkOffset": "wheelbase",
+        "wheelbase": {
+          "XXS(44)": 984,
+          "XS(47)": 981,
+          "S(50)": 991,
+          "SM(52)": 990,
+          "ML(54)": 995,
+          "L(56)": 1005,
+          "XL(59)": 1014
+        }
+      },
+      "sizes": {
+        "XXS(44)": {
+          "stack": 516,
+          "reach": 372,
+          "headTubeAngle": 70,
+          "headTubeLength": 122,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 440,
+          "bbDrop": 70,
+          "chainstayLength": 408,
+          "forkOffset": 44.8
+        },
+        "XS(47)": {
+          "stack": 529,
+          "reach": 373,
+          "headTubeAngle": 71,
+          "headTubeLength": 132,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 470,
+          "bbDrop": 70,
+          "chainstayLength": 408,
+          "forkOffset": 45.4
+        },
+        "S(50)": {
+          "stack": 539,
+          "reach": 381,
+          "headTubeAngle": 71,
+          "headTubeLength": 142,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 500,
+          "bbDrop": 70,
+          "chainstayLength": 408,
+          "forkOffset": 44
+        },
+        "SM(52)": {
+          "stack": 558,
+          "reach": 385,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 162,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 520,
+          "bbDrop": 66,
+          "chainstayLength": 408,
+          "forkOffset": 45.1
+        },
+        "ML(54)": {
+          "stack": 575,
+          "reach": 390,
+          "headTubeAngle": 73,
+          "headTubeLength": 177,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 540,
+          "bbDrop": 66,
+          "chainstayLength": 408,
+          "forkOffset": 44.7
+        },
+        "L(56)": {
+          "stack": 593,
+          "reach": 394,
+          "headTubeAngle": 73,
+          "headTubeLength": 197,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 560,
+          "bbDrop": 66,
+          "chainstayLength": 408,
+          "forkOffset": 45.2
+        },
+        "XL(59)": {
+          "stack": 616,
+          "reach": 402,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 217,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 590,
+          "bbDrop": 66,
+          "chainstayLength": 408,
+          "forkOffset": 44.5
+        }
+      }
+    },
+    {
+      "id": "merida_scultura_disc_5000_2018",
+      "brand": "MERIDA",
+      "name": "SCULTURA Disc 5000 (2018)",
+      "year": 2018,
+      "source": "https://en.merida.nl/road%2Bbike/scultura-disc-5000-matt-petrol-teal-yellow/2018",
+      "derived": {
+        "forkOffset": "wheelbase",
+        "wheelbase": {
+          "XXS(44)": 982,
+          "XS(47)": 983,
+          "S(50)": 979,
+          "SM(52)": 985,
+          "ML(54)": 998,
+          "L(56)": 1005,
+          "XL(59)": 1014
+        }
+      },
+      "sizes": {
+        "XXS(44)": {
+          "stack": 519,
+          "reach": 376,
+          "headTubeAngle": 71,
+          "headTubeLength": 120,
+          "seatTubeAngle": 75,
+          "seatTubeLength": 440,
+          "bbDrop": 66,
+          "chainstayLength": 408,
+          "forkOffset": 44.8
+        },
+        "XS(47)": {
+          "stack": 529,
+          "reach": 373,
+          "headTubeAngle": 71,
+          "headTubeLength": 130,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 470,
+          "bbDrop": 66,
+          "chainstayLength": 408,
+          "forkOffset": 45.3
+        },
+        "S(50)": {
+          "stack": 542,
+          "reach": 375,
+          "headTubeAngle": 72,
+          "headTubeLength": 140,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 500,
+          "bbDrop": 66,
+          "chainstayLength": 408,
+          "forkOffset": 44.4
+        },
+        "SM(52)": {
+          "stack": 555,
+          "reach": 386,
+          "headTubeAngle": 73,
+          "headTubeLength": 150,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 520,
+          "bbDrop": 66,
+          "chainstayLength": 408,
+          "forkOffset": 44.8
+        },
+        "ML(54)": {
+          "stack": 574,
+          "reach": 390,
+          "headTubeAngle": 73,
+          "headTubeLength": 170,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 540,
+          "bbDrop": 66,
+          "chainstayLength": 408,
+          "forkOffset": 47.9
+        },
+        "L(56)": {
+          "stack": 593,
+          "reach": 394,
+          "headTubeAngle": 73,
+          "headTubeLength": 190,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 560,
+          "bbDrop": 66,
+          "chainstayLength": 408,
+          "forkOffset": 45.2
+        },
+        "XL(59)": {
+          "stack": 619,
+          "reach": 401,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 215,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 590,
+          "bbDrop": 66,
+          "chainstayLength": 408,
+          "forkOffset": 44.6
+        }
+      }
+    },
+    {
+      "id": "xds_x_lab_rt9",
+      "brand": "XDS X-LAB",
+      "name": "RT9",
+      "year": null,
+      "source": "https://xds.co/products/rt9-frameset",
+      "derived": {
+        "forkOffset": "wheelbase",
+        "wheelbase": {
+          "XS": 972.5,
+          "S": 977,
+          "M": 978,
+          "L": 992
+        }
+      },
+      "sizes": {
+        "XS": {
+          "stack": 510,
+          "reach": 362,
+          "headTubeAngle": 70.5,
+          "headTubeLength": 110,
+          "seatTubeAngle": 75,
+          "seatTubeLength": 430,
+          "bbDrop": 74,
+          "chainstayLength": 410,
+          "forkOffset": 49.8
+        },
+        "S": {
+          "stack": 525,
+          "reach": 372,
+          "headTubeAngle": 71.7,
+          "headTubeLength": 120,
+          "seatTubeAngle": 74.2,
+          "seatTubeLength": 460,
+          "bbDrop": 74,
+          "chainstayLength": 410,
+          "forkOffset": 49.9
+        },
+        "M": {
+          "stack": 543,
+          "reach": 384,
+          "headTubeAngle": 73,
+          "headTubeLength": 137,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 480,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 44.3
+        },
+        "L": {
+          "stack": 567,
+          "reach": 396,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 157,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 500,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 43.9
+        }
+      }
+    },
+    {
+      "id": "xds_x_lab_ad9",
+      "brand": "XDS X-LAB",
+      "name": "AD9",
+      "year": null,
+      "source": "https://xds.co/products/ad9-frameset",
+      "derived": {
+        "forkOffset": "wheelbase",
+        "wheelbase": {
+          "XS": 970,
+          "S": 978,
+          "M": 982,
+          "L": 992,
+          "XL": 1007
+        }
+      },
+      "sizes": {
+        "XS": {
+          "stack": 505,
+          "reach": 371,
+          "headTubeAngle": 71,
+          "headTubeLength": 105,
+          "seatTubeAngle": 75,
+          "seatTubeLength": 470,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 43.8
+        },
+        "S": {
+          "stack": 520,
+          "reach": 379,
+          "headTubeAngle": 72,
+          "headTubeLength": 118,
+          "seatTubeAngle": 75,
+          "seatTubeLength": 495,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 47.4
+        },
+        "M": {
+          "stack": 534,
+          "reach": 387,
+          "headTubeAngle": 73,
+          "headTubeLength": 130,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 515,
+          "bbDrop": 70,
+          "chainstayLength": 410,
+          "forkOffset": 47
+        },
+        "L": {
+          "stack": 553,
+          "reach": 395,
+          "headTubeAngle": 73,
+          "headTubeLength": 148,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 540,
+          "bbDrop": 70,
+          "chainstayLength": 410,
+          "forkOffset": 43.4
+        },
+        "XL": {
+          "stack": 575,
+          "reach": 405,
+          "headTubeAngle": 73,
+          "headTubeLength": 171,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 565,
+          "bbDrop": 70,
+          "chainstayLength": 410,
+          "forkOffset": 41.7
+        }
+      }
+    },
+    {
+      "id": "de_rosa_idol",
+      "brand": "DE ROSA",
+      "name": "IDOL",
+      "year": null,
+      "source": "https://derosa.it/model/idol/",
+      "sizes": {
+        "433": {
+          "stack": 508.3,
+          "reach": 370,
+          "headTubeAngle": 71.3,
+          "headTubeLength": 106.6,
+          "seatTubeAngle": 74.2,
+          "seatTubeLength": 433,
+          "bbDrop": 70,
+          "chainstayLength": 412,
+          "forkOffset": 48
+        },
+        "458": {
+          "stack": 516.1,
+          "reach": 378.3,
+          "headTubeAngle": 71.6,
+          "headTubeLength": 114.6,
+          "seatTubeAngle": 73.9,
+          "seatTubeLength": 458,
+          "bbDrop": 70,
+          "chainstayLength": 412,
+          "forkOffset": 48
+        },
+        "483": {
+          "stack": 537.1,
+          "reach": 384.2,
+          "headTubeAngle": 72.6,
+          "headTubeLength": 130,
+          "seatTubeAngle": 73.6,
+          "seatTubeLength": 483,
+          "bbDrop": 70,
+          "chainstayLength": 412,
+          "forkOffset": 43
+        },
+        "507": {
+          "stack": 556.8,
+          "reach": 389.8,
+          "headTubeAngle": 73,
+          "headTubeLength": 149,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 507,
+          "bbDrop": 70,
+          "chainstayLength": 412,
+          "forkOffset": 43
+        },
+        "534": {
+          "stack": 577.1,
+          "reach": 395.6,
+          "headTubeAngle": 73.1,
+          "headTubeLength": 170,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 534,
+          "bbDrop": 70,
+          "chainstayLength": 412,
+          "forkOffset": 43
+        },
+        "561": {
+          "stack": 596.9,
+          "reach": 402.4,
+          "headTubeAngle": 73.3,
+          "headTubeLength": 190,
+          "seatTubeAngle": 72.7,
+          "seatTubeLength": 561,
+          "bbDrop": 70,
+          "chainstayLength": 412,
+          "forkOffset": 43
+        }
+      }
+    },
+    {
+      "id": "de_rosa_merak_2026",
+      "brand": "DE ROSA",
+      "name": "Merak (2026)",
+      "year": 2026,
+      "source": "https://derosa.it/model/merak-2026/",
+      "sizes": {
+        "425": {
+          "stack": 507,
+          "reach": 371,
+          "headTubeAngle": 70.7,
+          "headTubeLength": 107,
+          "seatTubeAngle": 74.9,
+          "seatTubeLength": 425,
+          "bbDrop": 70,
+          "chainstayLength": 405,
+          "forkOffset": 45
+        },
+        "445": {
+          "stack": 513,
+          "reach": 376,
+          "headTubeAngle": 71.4,
+          "headTubeLength": 110.6,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 445,
+          "bbDrop": 70,
+          "chainstayLength": 405,
+          "forkOffset": 45
+        },
+        "465": {
+          "stack": 524,
+          "reach": 380,
+          "headTubeAngle": 72,
+          "headTubeLength": 120,
+          "seatTubeAngle": 74.1,
+          "seatTubeLength": 465,
+          "bbDrop": 70,
+          "chainstayLength": 405,
+          "forkOffset": 45
+        },
+        "480": {
+          "stack": 537,
+          "reach": 385,
+          "headTubeAngle": 72.6,
+          "headTubeLength": 131.6,
+          "seatTubeAngle": 73.9,
+          "seatTubeLength": 480,
+          "bbDrop": 70,
+          "chainstayLength": 405,
+          "forkOffset": 45
+        },
+        "505": {
+          "stack": 548,
+          "reach": 393,
+          "headTubeAngle": 73,
+          "headTubeLength": 141.5,
+          "seatTubeAngle": 73.9,
+          "seatTubeLength": 505,
+          "bbDrop": 70,
+          "chainstayLength": 405,
+          "forkOffset": 45
+        },
+        "525": {
+          "stack": 561,
+          "reach": 399,
+          "headTubeAngle": 73.1,
+          "headTubeLength": 154.7,
+          "seatTubeAngle": 73.7,
+          "seatTubeLength": 525,
+          "bbDrop": 70,
+          "chainstayLength": 405,
+          "forkOffset": 45
+        },
+        "545": {
+          "stack": 574,
+          "reach": 406,
+          "headTubeAngle": 73.3,
+          "headTubeLength": 167.6,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 545,
+          "bbDrop": 70,
+          "chainstayLength": 405,
+          "forkOffset": 45
+        },
+        "565": {
+          "stack": 591,
+          "reach": 409,
+          "headTubeAngle": 73.4,
+          "headTubeLength": 185,
+          "seatTubeAngle": 73.1,
+          "seatTubeLength": 565,
+          "bbDrop": 70,
+          "chainstayLength": 405,
+          "forkOffset": 45
+        }
+      }
+    },
+    {
+      "id": "ican_a40",
+      "brand": "ICAN",
+      "name": "A40",
+      "year": null,
+      "source": "https://www.icanbikes.com/Products-list/carbon-road-disc-frame-a40/",
+      "sizes": {
+        "46": {
+          "stack": 511.9,
+          "reach": 366.4,
+          "headTubeAngle": 71,
+          "headTubeLength": 110,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 460,
+          "bbDrop": 68,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        },
+        "49": {
+          "stack": 527.9,
+          "reach": 373.6,
+          "headTubeAngle": 71.5,
+          "headTubeLength": 125,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 490,
+          "bbDrop": 68,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        },
+        "52": {
+          "stack": 539.1,
+          "reach": 385.3,
+          "headTubeAngle": 72,
+          "headTubeLength": 135,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 520,
+          "bbDrop": 68,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        },
+        "55": {
+          "stack": 559.9,
+          "reach": 394.1,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 155,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 550,
+          "bbDrop": 68,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        },
+        "58": {
+          "stack": 580.8,
+          "reach": 403,
+          "headTubeAngle": 73,
+          "headTubeLength": 175,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 580,
+          "bbDrop": 68,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        }
+      }
+    },
+    {
+      "id": "ican_fl1",
+      "brand": "ICAN",
+      "name": "FL1",
+      "year": null,
+      "source": "https://www.icanbikes.com/Products-list/t1000-carbon-road-disc-brake-frame-fl1-795g/",
+      "sizes": {
+        "49": {
+          "stack": 514.2,
+          "reach": 375,
+          "headTubeAngle": 71.75,
+          "headTubeLength": 107,
+          "seatTubeAngle": 75.5,
+          "seatTubeLength": 430,
+          "bbDrop": 74,
+          "chainstayLength": 410,
+          "forkOffset": 44
+        },
+        "52": {
+          "stack": 527.2,
+          "reach": 380,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 118,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 450,
+          "bbDrop": 74,
+          "chainstayLength": 410,
+          "forkOffset": 44
+        },
+        "54": {
+          "stack": 544,
+          "reach": 384,
+          "headTubeAngle": 73,
+          "headTubeLength": 135,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 470,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 44
+        },
+        "56": {
+          "stack": 564.8,
+          "reach": 395,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 155,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 490,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 44
+        },
+        "58": {
+          "stack": 590.7,
+          "reach": 402,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 182,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 515,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 44
+        }
+      }
+    },
+    {
+      "id": "ican_a27",
+      "brand": "ICAN",
+      "name": "A27",
+      "year": null,
+      "source": "https://www.icanbikes.com/Products-list/full-carbon-disc-frame-a27/",
+      "sizes": {
+        "XS": {
+          "stack": 507.6,
+          "reach": 359.7,
+          "headTubeAngle": 70.2,
+          "headTubeLength": 105,
+          "seatTubeAngle": 75.5,
+          "seatTubeLength": 420,
+          "bbDrop": 71,
+          "chainstayLength": 410,
+          "forkOffset": 50
+        },
+        "S": {
+          "stack": 526.5,
+          "reach": 370,
+          "headTubeAngle": 71.5,
+          "headTubeLength": 120,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 440,
+          "bbDrop": 71,
+          "chainstayLength": 410,
+          "forkOffset": 50
+        },
+        "M": {
+          "stack": 548.8,
+          "reach": 377.8,
+          "headTubeAngle": 72,
+          "headTubeLength": 140,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 460,
+          "bbDrop": 71,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        },
+        "L": {
+          "stack": 571.5,
+          "reach": 385,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 162,
+          "seatTubeAngle": 73.8,
+          "seatTubeLength": 490,
+          "bbDrop": 71,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        },
+        "XL": {
+          "stack": 595.3,
+          "reach": 393.5,
+          "headTubeAngle": 73,
+          "headTubeLength": 185,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 520,
+          "bbDrop": 71,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        }
+      }
+    },
+    {
+      "id": "ican_a23",
+      "brand": "ICAN",
+      "name": "A23",
+      "year": null,
+      "source": "https://www.icanbikes.com/Products-list/superlight-carbon-aero-road-frameset-a23/",
+      "sizes": {
+        "49": {
+          "stack": 521,
+          "reach": 369,
+          "headTubeAngle": 72,
+          "headTubeLength": 117,
+          "seatTubeAngle": 75,
+          "seatTubeLength": 480,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        },
+        "52": {
+          "stack": 535,
+          "reach": 377,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 130,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 500,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        },
+        "54": {
+          "stack": 554,
+          "reach": 385,
+          "headTubeAngle": 73,
+          "headTubeLength": 148,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 520,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        },
+        "56": {
+          "stack": 573,
+          "reach": 393,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 166,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 540,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        }
+      }
+    },
+    {
+      "id": "factor_ostro_vam_v1",
+      "brand": "FACTOR",
+      "name": "OSTRO VAM V1",
+      "year": null,
+      "source": "https://factorbikes.com/bikes/ostro-vam-v1",
+      "derived": {
+        "headTubeLength": "axialForkLength",
+        "axialForkLength": 373
+      },
+      "sizes": {
+        "49": {
+          "stack": 503,
+          "reach": 370,
+          "headTubeAngle": 71.7,
+          "headTubeLength": 98,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 456,
+          "bbDrop": 72,
+          "chainstayLength": 405,
+          "forkOffset": 53
+        },
+        "52": {
+          "stack": 523,
+          "reach": 376,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 115,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 480,
+          "bbDrop": 72,
+          "chainstayLength": 405,
+          "forkOffset": 48
+        },
+        "54": {
+          "stack": 542,
+          "reach": 384,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 137,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 502,
+          "bbDrop": 70,
+          "chainstayLength": 405,
+          "forkOffset": 48
+        },
+        "56": {
+          "stack": 565,
+          "reach": 392,
+          "headTubeAngle": 73.3,
+          "headTubeLength": 157,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 525,
+          "bbDrop": 70,
+          "chainstayLength": 405,
+          "forkOffset": 43
+        },
+        "58": {
+          "stack": 587,
+          "reach": 401,
+          "headTubeAngle": 73.3,
+          "headTubeLength": 180,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 548,
+          "bbDrop": 70,
+          "chainstayLength": 407,
+          "forkOffset": 43
+        },
+        "61": {
+          "stack": 611,
+          "reach": 409,
+          "headTubeAngle": 73.3,
+          "headTubeLength": 205,
+          "seatTubeAngle": 73,
+          "seatTubeLength": 570,
+          "bbDrop": 70,
+          "chainstayLength": 410,
+          "forkOffset": 43
+        }
+      }
     }
   ]
 }
