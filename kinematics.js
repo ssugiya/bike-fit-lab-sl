@@ -239,16 +239,50 @@ export function computeRiderLandmarks(bike, setup, rider, hipSaddleOffsetY = 60)
   const hoodR = vecAdd(bike.Hood, { x: 0, y: 0, z: halfW });
   const hoodL = vecAdd(bike.Hood, { x: 0, y: 0, z: -halfW });
 
-  const wristR = vecAdd(hoodR, { ...WRIST_OFFSET, z: 0 });
-  const wristL = vecAdd(hoodL, { ...WRIST_OFFSET, z: 0 });
+  // 下ハンドル握り位置（cockpit.js の fromHood(-42, -handleDrop, z) を handleAngle+6 で回転）
+  const barAngleRad = deg2rad((setup.handleAngle || 0) + 6);
+  const dx = setup.handleReach - 42;
+  const dy = 15 - (setup.handleDrop || 125);
+  const dropCenter = vecAdd(bike.StemTip, {
+    x: dx * Math.cos(barAngleRad) - dy * Math.sin(barAngleRad),
+    y: dx * Math.sin(barAngleRad) + dy * Math.cos(barAngleRad),
+    z: 0,
+  });
+  const dropR = vecAdd(dropCenter, { x: 0, y: 0, z: halfW });
+  const dropL = vecAdd(dropCenter, { x: 0, y: 0, z: -halfW });
 
   const elbowBendDir = { x: -0.85, y: -0.55, z: 0 };
-  const elbowIK_R = solve2LinkIK3D(shoulderR, wristR, rider.upperArmLength, rider.forearmLength, elbowBendDir);
-  const elbowIK_L = solve2LinkIK3D(shoulderL, wristL, rider.upperArmLength, rider.forearmLength, elbowBendDir);
+  const solveFor = (targetR, targetL) => {
+    const wR = vecAdd(targetR, { ...WRIST_OFFSET, z: 0 });
+    const wL = vecAdd(targetL, { ...WRIST_OFFSET, z: 0 });
+    const ikR = solve2LinkIK3D(shoulderR, wR, rider.upperArmLength, rider.forearmLength, elbowBendDir);
+    const ikL = solve2LinkIK3D(shoulderL, wL, rider.upperArmLength, rider.forearmLength, elbowBendDir);
+    const overreach = ikR.overreach || ikL.overreach;
+    const flexDeg = 180 - ikR.interiorAngleDeg;
+    return { wR, wL, ikR, ikL, overreach, flexDeg, warning: overreach || flexDeg < 10 };
+  };
 
-  const armOverreach = elbowIK_R.overreach || elbowIK_L.overreach;
-  const elbowFlexionDeg = 180 - elbowIK_R.interiorAngleDeg;
-  const armWarning = armOverreach || elbowFlexionDeg < 10;
+  let gripUsed = 'hoods';
+  let handR = hoodR;
+  let handL = hoodL;
+  let armRes = solveFor(hoodR, hoodL);
+
+  const gripMode = setup.gripMode || 'hoods';
+  const needDrops = armRes.flexDeg > 45;
+  if (gripMode === 'drops' || (gripMode === 'auto' && needDrops)) {
+    gripUsed = 'drops';
+    handR = dropR;
+    handL = dropL;
+    armRes = solveFor(dropR, dropL);
+  }
+
+  const wristR = armRes.wR;
+  const wristL = armRes.wL;
+  const elbowIK_R = armRes.ikR;
+  const elbowIK_L = armRes.ikL;
+  const armOverreach = armRes.overreach;
+  const elbowFlexionDeg = armRes.flexDeg;
+  const armWarning = armRes.warning;
 
   return {
     torsoRad,
@@ -260,8 +294,9 @@ export function computeRiderLandmarks(bike, setup, rider, hipSaddleOffsetY = 60)
     hipL,
     shoulderR,
     shoulderL,
-    hoodR,
-    hoodL,
+    hoodR: handR,
+    hoodL: handL,
+    gripUsed,
     wristR,
     wristL,
     elbowIK_R,

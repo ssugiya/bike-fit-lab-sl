@@ -54,6 +54,7 @@ const DICT = {
       stemAngle: 'ステム角',
       handleWidth: 'ハンドル幅',
       handleAngle: 'ハンドル角（送り/しゃくり）',
+      gripMode: 'グリップ位置',
       crankLength: 'クランク長',
       rimHeight: 'リムハイト',
     },
@@ -111,6 +112,7 @@ const DICT = {
       stemAngle: 'Stem Angle',
       handleWidth: 'Handlebar Width',
       handleAngle: 'Handlebar Angle',
+      gripMode: 'Grip Position',
       crankLength: 'Crank Length',
       rimHeight: 'Rim Depth',
     },
@@ -168,6 +170,7 @@ const DICT = {
       stemAngle: 'Angle potence',
       handleWidth: 'Largeur cintre',
       handleAngle: 'Inclinaison cintre',
+      gripMode: 'Position des mains',
       crankLength: 'Longueur manivelle',
       rimHeight: 'Hauteur jante',
     },
@@ -225,6 +228,7 @@ const DICT = {
       stemAngle: 'Angolo attacco',
       handleWidth: 'Larghezza manubrio',
       handleAngle: 'Angolo manubrio',
+      gripMode: 'Posizione mani',
       crankLength: 'Lunghezza pedivella',
       rimHeight: 'Altezza cerchio',
     },
@@ -282,6 +286,7 @@ const DICT = {
       stemAngle: 'Ángulo potencia',
       handleWidth: 'Ancho manillar',
       handleAngle: 'Ángulo manillar',
+      gripMode: 'Posición de manos',
       crankLength: 'Longitud biela',
       rimHeight: 'Perfil de llanta',
     },
@@ -339,6 +344,7 @@ const DICT = {
       stemAngle: 'Vorbauwinkel',
       handleWidth: 'Lenkerbreite',
       handleAngle: 'Lenkerneigung',
+      gripMode: 'Griffposition',
       crankLength: 'Kurbellänge',
       rimHeight: 'Felgenhöhe',
     },
@@ -396,6 +402,7 @@ const DICT = {
       stemAngle: 'Stuurpenhoek',
       handleWidth: 'Stuurbreedte',
       handleAngle: 'Stuurhoek',
+      gripMode: 'Handpositie',
       crankLength: 'Cranklengte',
       rimHeight: 'Velghoogte',
     },
@@ -453,6 +460,7 @@ const DICT = {
       stemAngle: '把立角度',
       handleWidth: '车把宽度',
       handleAngle: '车把角度',
+      gripMode: '握把位置',
       crankLength: '曲柄长度',
       rimHeight: '轮框高度',
     },
@@ -510,6 +518,7 @@ const DICT = {
       stemAngle: '龍頭角度',
       handleWidth: '把手寬度',
       handleAngle: '把手角度',
+      gripMode: '握把位置',
       crankLength: '曲柄長度',
       rimHeight: '框高',
     },
@@ -567,6 +576,7 @@ const DICT = {
       stemAngle: '스템 각도',
       handleWidth: '핸들바 너비',
       handleAngle: '핸들바 각도',
+      gripMode: '그립 위치',
       crankLength: '크랭크 길이',
       rimHeight: '림 높이',
     },
@@ -652,6 +662,26 @@ export function applyLanguage(lang) {
     });
   }
 
+  const gripOpts = {
+    ja: ['ブラケット', '下ハン', '自動（警告時下ハン）'],
+    en: ['Hoods', 'Drops', 'Auto (Drops on warning)'],
+    fr: ['Cocottes', 'Bas du cintre', 'Auto (Bas si alerte)'],
+    it: ['Comandi', 'Presa bassa', 'Auto (Bassa su avviso)'],
+    es: ['Manetas', 'Abajo (Drops)', 'Auto (Abajo si aviso)'],
+    de: ['Bremsgriffe', 'Unterlenker', 'Auto (Unterlenker bei Warnung)'],
+    nl: ['Shifters', 'Onderin (Drops)', 'Auto (Onderin bij waarschuwing)'],
+    'zh-CN': ['手变头', '下把位', '自动（警告时下把）'],
+    'zh-TW': ['變把頭', '下把位', '自動（警告時下把）'],
+    ko: ['후드', '드롭', '자동 (경고 시 드롭)'],
+  }[lang] || ['Hoods', 'Drops', 'Auto (Drops on warning)'];
+  const gripSel = document.getElementById('inp-gripMode');
+  if (gripSel) {
+    ['hoods', 'drops', 'auto'].forEach((val, idx) => {
+      const opt = gripSel.querySelector(`option[value="${val}"]`);
+      if (opt) opt.textContent = gripOpts[idx];
+    });
+  }
+
   try {
     localStorage.setItem(LANG_STORAGE_KEY, lang in DICT ? lang : 'en');
   } catch {}
@@ -697,6 +727,26 @@ export function initLanguageSwitcher(onChange = null) {
   const sel = document.getElementById('inp-lang');
   if (!sel) return;
   let initial = 'en';
+  const gripOpts = {
+    ja: ['ブラケット', '下ハン', '自動（警告時下ハン）'],
+    en: ['Hoods', 'Drops', 'Auto (Drops on warning)'],
+    fr: ['Cocottes', 'Bas du cintre', 'Auto (Bas si alerte)'],
+    it: ['Comandi', 'Presa bassa', 'Auto (Bassa su avviso)'],
+    es: ['Manetas', 'Abajo (Drops)', 'Auto (Abajo si aviso)'],
+    de: ['Bremsgriffe', 'Unterlenker', 'Auto (Unterlenker bei Warnung)'],
+    nl: ['Shifters', 'Onderin (Drops)', 'Auto (Onderin bij waarschuwing)'],
+    'zh-CN': ['手变头', '下把位', '自动（警告时下把）'],
+    'zh-TW': ['變把頭', '下把位', '自動（警告時下把）'],
+    ko: ['후드', '드롭', '자동 (경고 시 드롭)'],
+  }[lang] || ['Hoods', 'Drops', 'Auto (Drops on warning)'];
+  const gripSel = document.getElementById('inp-gripMode');
+  if (gripSel) {
+    ['hoods', 'drops', 'auto'].forEach((val, idx) => {
+      const opt = gripSel.querySelector(`option[value="${val}"]`);
+      if (opt) opt.textContent = gripOpts[idx];
+    });
+  }
+
   try {
     const saved = localStorage.getItem(LANG_STORAGE_KEY);
     if (saved && saved in DICT) initial = saved;

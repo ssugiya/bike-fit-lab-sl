@@ -196,16 +196,16 @@
             </select>
           </div>
           <div class="control-group">
-            <label>バイクカラー <span class="val" id="val-frameColor">#3b82f6</span></label>
-            <input type="color" id="inp-frameColor" value="#3b82f6" />
+            <label>バイクカラー <span class="val" id="val-frameColor">#ffea00</span></label>
+            <input type="color" id="inp-frameColor" value="#ffea00" />
           </div>
           <div class="control-group">
             <label>バイクカラー2 <span class="val" id="val-frameColor2">#111827</span></label>
             <input type="color" id="inp-frameColor2" value="#111827" />
           </div>
           <div class="control-group">
-            <label>ロゴカラー <span class="val" id="val-logoColor">#ffffff</span></label>
-            <input type="color" id="inp-logoColor" value="#ffffff" />
+            <label>ロゴカラー <span class="val" id="val-logoColor">#111111</span></label>
+            <input type="color" id="inp-logoColor" value="#111111" />
           </div>
           <div class="control-group">
             <label>バーテープカラー <span class="val" id="val-barTapeColor">#222630</span></label>
@@ -265,6 +265,14 @@
           <div class="control-group">
             <label>上半身の前傾角 <span class="val" id="val-torsoAngle">43°</span></label>
             <input type="range" id="inp-torsoAngle" min="20" max="65" step="1" value="43" />
+          </div>
+          <div class="control-group">
+            <label>グリップ位置</label>
+            <select id="inp-gripMode">
+              <option value="hoods" selected>ブラケット</option>
+              <option value="drops">下ハン</option>
+              <option value="auto">自動（警告時下ハン）</option>
+            </select>
           </div>
           <div class="control-group">
             <label>クランク回転角 <span class="val" id="val-crankAngle">90°</span></label>

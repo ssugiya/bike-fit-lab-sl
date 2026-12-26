@@ -37,10 +37,10 @@ const ANKLE_OFFSET = { x: -120, y: 90, z: 0 };
 const HIP_SADDLE_OFFSET_Y = 60;
 
 const state = {
-  frameColor: '#3b82f6',
+  frameColor: '#ffea00',
   frameColor2: '#111827',
   frameColorMode: 'solid',
-  logoColor: '#ffffff',
+  logoColor: '#111111',
   barTapeColor: '#222630',
   frame: { ...DEFAULT_FRAME },
   setup: {
@@ -55,6 +55,7 @@ const state = {
     stemAngle: -6,
     handleReach: 80,
     handleAngle: 0,
+    gripMode: 'hoods',
     seatstayJoinPct: 85,
     handleDrop: 125,
     handleWidth: 400,
@@ -643,8 +644,8 @@ function rebuildScene() {
   riderGroup.add(createLimb(shoulderL, sleeveEndL, 40, 31, torsoMat));
 
   // 手（ミトン型）
-  riderGroup.add(createHand(hoodR, 1, gloveMat, bodyLightMat));
-  riderGroup.add(createHand(hoodL, -1, gloveMat, bodyLightMat));
+  riderGroup.add(createHand(toVec3(landmarks.hoodR), 1, gloveMat, bodyLightMat));
+  riderGroup.add(createHand(toVec3(landmarks.hoodL), -1, gloveMat, bodyLightMat));
 
   // HUD静的値更新
   const dropMm = Math.round(Saddle.y - StemTip.y);
@@ -939,7 +940,8 @@ function populateFrameSizes(modelId, preferredSize = null) {
   customOpt.textContent = 'カスタム';
   frameSizeSelect.appendChild(customOpt);
 
-  const selectedSize = preferredSize && sizeKeys.includes(preferredSize) ? preferredSize : sizeKeys[0];
+  const defaultSize = sizeKeys[Math.floor(sizeKeys.length / 2)];
+  const selectedSize = preferredSize && sizeKeys.includes(preferredSize) ? preferredSize : defaultSize;
   if (selectedSize) {
     frameSizeSelect.value = selectedSize;
     applyFrameGeometry(model, selectedSize);
@@ -1026,6 +1028,13 @@ bindSlider('stemLength', state.setup, 'stemLength', ' mm');
 bindSlider('stemAngle', state.setup, 'stemAngle', '°');
 bindSlider('handleWidth', state.setup, 'handleWidth', ' mm');
 bindSlider('handleAngle', state.setup, 'handleAngle', '°');
+const gripModeSel = document.getElementById('inp-gripMode');
+if (gripModeSel) {
+  gripModeSel.addEventListener('change', (e) => {
+    state.setup.gripMode = e.target.value;
+    rebuildScene();
+  });
+}
 bindSlider('crankLength', state.setup, 'crankLength', ' mm');
 bindSlider('rimHeight', state.setup, 'rimHeight', ' mm');
 
