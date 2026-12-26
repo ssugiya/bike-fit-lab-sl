@@ -406,15 +406,14 @@ export function evaluateJointFit(setup, rider, landmarks) {
       key: 'elbow',
       label: '肘 屈曲角',
       valueDeg: elbowFlexDeg,
-      status: armOverreach || elbowFlexDeg <= 3 || elbowFlexDeg > 60 ? 'red'
-        : elbowFlexDeg < 15 || elbowFlexDeg > 40 ? 'yellow'
+      status: armOverreach || elbowFlexDeg <= 3 ? 'red'
+        : elbowFlexDeg < 15 || elbowFlexDeg > 35 ? 'yellow'
           : 'green',
       reason: armOverreach ? '手がブラケットに届かない'
         : elbowFlexDeg <= 3 ? '肘が伸び切り、衝撃が肩・首に抜ける'
-          : elbowFlexDeg > 60 ? '肘が曲がりすぎ。上体が寝すぎか、ハンドルが近い・高い'
-            : elbowFlexDeg < 15 ? '肘の余裕が少ない。ハンドルが遠い・低い'
-              : elbowFlexDeg > 40 ? '肘が曲がり気味。ハンドルが近い・高い'
-                : '',
+          : elbowFlexDeg < 15 ? '肘の余裕が少ない。上体を倒すか、ハンドルを近く・高く'
+            : elbowFlexDeg > 35 ? '肘が曲がり気味。上体を起こすか、ハンドルを遠く・低く'
+              : '',
     },
   ];
 
