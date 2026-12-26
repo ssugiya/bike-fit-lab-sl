@@ -5,14 +5,14 @@ import * as THREE from 'three';
  * stemTip: クランプ中心 / hood: ブラケット上の手を置く点 (z=0)
  * 座標は X+ 前方, Y+ 上, 単位 mm
  */
-export function createCockpit(stemTip, hood, { handleWidth, handleDrop, handleReach = 80, handleAngle = 0 }) {
+export function createCockpit(stemTip, hood, { handleWidth, handleDrop, handleReach = 80, handleAngle = 0 }, barTapeColor = '#222630') {
   const group = new THREE.Group();
   const halfW = handleWidth / 2;
   const baseHood = { x: stemTip.x + handleReach, y: stemTip.y + 15, z: 0 };
 
   const mat = (color, roughness, metalness) =>
     new THREE.MeshStandardMaterial({ color, roughness, metalness, flatShading: true });
-  const barMat = mat(0x222630, 0.4, 0.7);
+  const barMat = mat(new THREE.Color(barTapeColor), 0.75, 0.08);
   const bodyMat = mat(0x0b0b0e, 0.85, 0.05);
   const leverMat = mat(0x52525b, 0.35, 0.7);
 

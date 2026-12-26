@@ -38,6 +38,7 @@ const HIP_SADDLE_OFFSET_Y = 60;
 const state = {
   frameColor: '#3b82f6',
   logoColor: '#ffffff',
+  barTapeColor: '#222630',
   frame: { ...DEFAULT_FRAME },
   setup: {
     wheelOuterRadius: 339, // 700x28C (タイヤ幅28mm)
@@ -271,6 +272,32 @@ function createLimb(p1, p2, r1, r2, material) {
 let pedalingContext = null;
 let wheelGroups = [];
 let wheelAngle = 0;
+let roadDashes = [];
+let roadDistance = 0;
+const GRID_HALF_SIZE = 1500;
+const ROAD_DASH_LEN = 5000;
+const ROAD_DASH_SPACING = 10000;
+const ROAD_DASH_COUNT = 2;
+
+function updateRoadDashes(groundY = null) {
+  roadDashes.forEach((dash, i) => {
+    // 最初はグリッド前端 (+GRID_HALF_SIZE) のすぐ外で待機し、走り出すと進入してくる
+    const startFront = GRID_HALF_SIZE + i * ROAD_DASH_SPACING - roadDistance;
+    const xMax = startFront + ROAD_DASH_LEN;
+    const xMin = startFront;
+    const visMin = Math.max(-GRID_HALF_SIZE, xMin);
+    const visMax = Math.min(GRID_HALF_SIZE, xMax);
+    const visLen = visMax - visMin;
+    if (visLen <= 1) {
+      dash.visible = false;
+      return;
+    }
+    dash.visible = true;
+    dash.scale.x = visLen / ROAD_DASH_LEN;
+    dash.position.x = (visMin + visMax) / 2;
+    if (groundY !== null) dash.position.y = groundY + 1;
+  });
+}
 
 // ==========================================
 // 4. ジオメトリ計算 & 3Dモデル再構築
@@ -303,6 +330,19 @@ function rebuildScene() {
   const grid = new THREE.GridHelper(3000, 30, 0x3b82f6, 0x2a2f3d);
   grid.position.y = groundY;
   groundGroup.add(grid);
+
+  // 走行演出用の白いセンターライン（破線: グリッド上のみ表示、初期は前端外で待機）
+  roadDashes = [];
+  const dashGeo = new THREE.BoxGeometry(ROAD_DASH_LEN, 2, 150);
+  const dashMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.75 });
+  for (let i = 0; i < ROAD_DASH_COUNT; i++) {
+    const dash = new THREE.Mesh(dashGeo, dashMat);
+    dash.position.set(0, groundY + 1, 0);
+    dash.visible = false;
+    groundGroup.add(dash);
+    roadDashes.push(dash);
+  }
+  updateRoadDashes(groundY);
 
   // --- マテリアル ---
   const baseFrameColor = new THREE.Color(state.frameColor);
@@ -375,7 +415,7 @@ function rebuildScene() {
   const halfW = s.handleWidth / 2;
   const hoodL = Hood.clone().add(new THREE.Vector3(0, 0, -halfW));
   const hoodR = Hood.clone().add(new THREE.Vector3(0, 0, halfW));
-  bikeGroup.add(createCockpit(StemTip, Hood, s));
+  bikeGroup.add(createCockpit(StemTip, Hood, s, state.barTapeColor));
 
   // --- ホイール描画（28Cタイヤと28mm幅リムをツライチに接合） ---
   const tireTubeRadius = 14; // タイヤ幅 28mm
@@ -911,6 +951,11 @@ document.getElementById('inp-logoColor').addEventListener('input', (e) => {
   document.getElementById('val-logoColor').textContent = state.logoColor;
   rebuildScene();
 });
+document.getElementById('inp-barTapeColor').addEventListener('input', (e) => {
+  state.barTapeColor = e.target.value;
+  document.getElementById('val-barTapeColor').textContent = state.barTapeColor;
+  rebuildScene();
+});
 
 const markCustom = () => {
   frameSizeSelect.value = 'custom';
@@ -966,6 +1011,10 @@ function animate(now = performance.now()) {
     wheelGroups.forEach((w) => {
       w.rotation.z = wheelAngle;
     });
+
+    // センターラインを前(+X)から後ろ(-X)へ同じ速度で流す（グリッド範囲内にクリップ）
+    roadDistance = (roadDistance + speedMmPerSec * dt) % (ROAD_DASH_SPACING * ROAD_DASH_COUNT);
+    updateRoadDashes();
   }
 
   controls.update();
@@ -1011,6 +1060,7 @@ function saveMemorySlot(slot) {
     label: state.frame.name || `M${slot}`,
     frameColor: state.frameColor,
     logoColor: state.logoColor,
+    barTapeColor: state.barTapeColor,
     frameModel: frameModelSelect?.value || '',
     frameSize: frameSizeSelect?.value || '',
     frame: { ...state.frame },
@@ -1030,6 +1080,7 @@ function loadMemorySlot(slot) {
   if (!saved) return;
   if (saved.frameColor) state.frameColor = saved.frameColor;
   if (saved.logoColor) state.logoColor = saved.logoColor;
+  if (saved.barTapeColor) state.barTapeColor = saved.barTapeColor;
   Object.assign(state.frame, saved.frame);
   Object.assign(state.setup, saved.setup);
   Object.assign(state.rider, saved.rider);
@@ -1043,6 +1094,11 @@ function loadMemorySlot(slot) {
   const logoColorVal = document.getElementById('val-logoColor');
   if (logoColorInp) logoColorInp.value = state.logoColor;
   if (logoColorVal) logoColorVal.textContent = state.logoColor;
+
+  const barTapeInp = document.getElementById('inp-barTapeColor');
+  const barTapeVal = document.getElementById('val-barTapeColor');
+  if (barTapeInp) barTapeInp.value = state.barTapeColor;
+  if (barTapeVal) barTapeVal.textContent = state.barTapeColor;
 
   const autoChk = document.getElementById('inp-autoRotate');
   if (autoChk) autoChk.checked = Boolean(state.rider.autoRotate);
