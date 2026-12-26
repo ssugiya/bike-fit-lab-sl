@@ -339,14 +339,15 @@ export function computePedalingFrame(setup, rider, landmarks, crankAngleDeg) {
   };
 
   // 足長・クリート位置・クランク角に応じた動的足首角度から足首位置を算出
-  const footLen = rider.footLength || 270;
-  const heelToCleat = footLen * 0.45; // ASSUMPTION: クリートはつま先から約30%位置
+  // 足長は身長の約15%と仮定。保存値を増やさず、URLやメモリから復元した身長にも追従する。
+  const footLength = rider.footLength ?? Math.round(rider.height * 0.15);
+  const ankleToCleat = footLength * 0.45;
   const kneeBendDir = { x: 1, y: 0, z: 0 };
   const solveLeg = (hip, pedal, phase) => {
     const pitch = deg2rad(12 + 8 * Math.sin(phase));
     const target = vecAdd(pedal, {
-      x: -Math.cos(pitch) * heelToCleat,
-      y: Math.sin(pitch) * heelToCleat + 65,
+      x: -Math.cos(pitch) * ankleToCleat,
+      y: Math.sin(pitch) * ankleToCleat + 65,
       z: 0,
     });
     // 伸び切る直前まで膝を曲げ、脚長を超えた分だけ靴全体を股関節側に戻す。
@@ -378,6 +379,7 @@ export function computePedalingFrame(setup, rider, landmarks, crankAngleDeg) {
     PedalL,
     shoeOriginR,
     shoeOriginL,
+    footLength,
     ankleR,
     ankleL,
     kneeIK_R,
