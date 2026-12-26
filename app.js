@@ -38,6 +38,8 @@ const HIP_SADDLE_OFFSET_Y = 60;
 
 const state = {
   frameColor: '#3b82f6',
+  frameColor2: '#111827',
+  frameColorMode: 'solid',
   logoColor: '#ffffff',
   barTapeColor: '#222630',
   frame: { ...DEFAULT_FRAME },
@@ -347,8 +349,44 @@ function rebuildScene() {
 
   // --- マテリアル ---
   const baseFrameColor = new THREE.Color(state.frameColor);
-  const frameMat = new THREE.MeshStandardMaterial({ color: baseFrameColor, roughness: 0.35, metalness: 0.6 });
-  const forkMat = new THREE.MeshStandardMaterial({ color: baseFrameColor.clone().multiplyScalar(0.85), roughness: 0.35, metalness: 0.6 });
+  const secondFrameColor = new THREE.Color(state.frameColor2);
+  const makeTwoToneMat = (primaryColor, mode) => {
+    const mat = new THREE.MeshStandardMaterial({ color: primaryColor, roughness: 0.35, metalness: 0.6 });
+    if (mode === 'vertical' || mode === 'horizontal') {
+      const isVertical = mode === 'vertical';
+      const splitVal = isVertical ? f.stack * 0.52 : f.reach * 0.35;
+      const c2 = mode === 'vertical'
+        ? (mat === null ? secondFrameColor : secondFrameColor.clone())
+        : secondFrameColor.clone();
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.uColor2 = { value: c2 };
+        shader.uniforms.uSplit = { value: splitVal };
+        shader.uniforms.uIsVertical = { value: isVertical ? 1.0 : 0.0 };
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            '#include <common>',
+            '#include <common>\nvarying vec3 vTwoToneWorldPos;'
+          )
+          .replace(
+            '#include <worldpos_vertex>',
+            '#include <worldpos_vertex>\nvTwoToneWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            '#include <common>\nuniform vec3 uColor2;\nuniform float uSplit;\nuniform float uIsVertical;\nvarying vec3 vTwoToneWorldPos;'
+          )
+          .replace(
+            '#include <color_fragment>',
+            '#include <color_fragment>\nfloat coord = mix(vTwoToneWorldPos.x, vTwoToneWorldPos.y, uIsVertical);\nif (coord < uSplit) { diffuseColor.rgb = uColor2; }'
+          );
+      };
+      mat.customProgramCacheKey = () => `two-tone-${mode}-${splitVal.toFixed(1)}`;
+    }
+    return mat;
+  };
+  const frameMat = makeTwoToneMat(baseFrameColor, state.frameColorMode);
+  const forkMat = makeTwoToneMat(baseFrameColor.clone().multiplyScalar(0.85), state.frameColorMode);
   const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x222630, roughness: 0.4, metalness: 0.7 });
   const tireMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.85 });
   const rimMat = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.3, metalness: 0.5, side: THREE.DoubleSide });
@@ -942,9 +980,18 @@ frameSizeSelect.addEventListener('change', (e) => {
 
 loadFrames();
 
+document.getElementById('inp-frameColorMode').addEventListener('change', (e) => {
+  state.frameColorMode = e.target.value;
+  rebuildScene();
+});
 document.getElementById('inp-frameColor').addEventListener('input', (e) => {
   state.frameColor = e.target.value;
   document.getElementById('val-frameColor').textContent = state.frameColor;
+  rebuildScene();
+});
+document.getElementById('inp-frameColor2').addEventListener('input', (e) => {
+  state.frameColor2 = e.target.value;
+  document.getElementById('val-frameColor2').textContent = state.frameColor2;
   rebuildScene();
 });
 document.getElementById('inp-logoColor').addEventListener('input', (e) => {
@@ -1060,6 +1107,8 @@ function saveMemorySlot(slot) {
   memorySlots[slot] = {
     label: state.frame.name || `M${slot}`,
     frameColor: state.frameColor,
+    frameColor2: state.frameColor2,
+    frameColorMode: state.frameColorMode,
     logoColor: state.logoColor,
     barTapeColor: state.barTapeColor,
     frameModel: frameModelSelect?.value || '',
@@ -1080,6 +1129,8 @@ function loadMemorySlot(slot) {
   const saved = memorySlots[slot];
   if (!saved) return;
   if (saved.frameColor) state.frameColor = saved.frameColor;
+  if (saved.frameColor2) state.frameColor2 = saved.frameColor2;
+  if (saved.frameColorMode) state.frameColorMode = saved.frameColorMode;
   if (saved.logoColor) state.logoColor = saved.logoColor;
   if (saved.barTapeColor) state.barTapeColor = saved.barTapeColor;
   Object.assign(state.frame, saved.frame);
@@ -1090,6 +1141,14 @@ function loadMemorySlot(slot) {
   const frameColorVal = document.getElementById('val-frameColor');
   if (frameColorInp) frameColorInp.value = state.frameColor;
   if (frameColorVal) frameColorVal.textContent = state.frameColor;
+
+  const frameColor2Inp = document.getElementById('inp-frameColor2');
+  const frameColor2Val = document.getElementById('val-frameColor2');
+  if (frameColor2Inp) frameColor2Inp.value = state.frameColor2;
+  if (frameColor2Val) frameColor2Val.textContent = state.frameColor2;
+
+  const frameColorModeSel = document.getElementById('inp-frameColorMode');
+  if (frameColorModeSel) frameColorModeSel.value = state.frameColorMode;
 
   const logoColorInp = document.getElementById('inp-logoColor');
   const logoColorVal = document.getElementById('val-logoColor');
@@ -1203,6 +1262,8 @@ function buildShareUrl() {
   if (frameModelSelect?.value) params.set('m', frameModelSelect.value);
   if (frameSizeSelect?.value) params.set('sz', frameSizeSelect.value);
   params.set('c', state.frameColor.replace('#', ''));
+  params.set('c2', state.frameColor2.replace('#', ''));
+  params.set('cm', state.frameColorMode);
   params.set('lc', state.logoColor.replace('#', ''));
   params.set('bc', state.barTapeColor.replace('#', ''));
 
@@ -1242,14 +1303,22 @@ function applyUrlParams() {
   }
 
   const c = params.get('c');
+  const c2 = params.get('c2');
+  const cm = params.get('cm');
   const lc = params.get('lc');
   const bc = params.get('bc');
   if (c) state.frameColor = c.startsWith('#') ? c : `#${c}`;
+  if (c2) state.frameColor2 = c2.startsWith('#') ? c2 : `#${c2}`;
+  if (cm) state.frameColorMode = cm;
   if (lc) state.logoColor = lc.startsWith('#') ? lc : `#${lc}`;
   if (bc) state.barTapeColor = bc.startsWith('#') ? bc : `#${bc}`;
 
+  const cmSel = document.getElementById('inp-frameColorMode');
+  if (cmSel) cmSel.value = state.frameColorMode;
+
   [
     ['frameColor', state.frameColor],
+    ['frameColor2', state.frameColor2],
     ['logoColor', state.logoColor],
     ['barTapeColor', state.barTapeColor],
   ].forEach(([id, val]) => {

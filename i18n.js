@@ -31,6 +31,8 @@ const DICT = {
       frameModel: 'フレームモデル',
       frameSize: 'フレームサイズ',
       frameColor: 'バイクカラー',
+      frameColor2: 'バイクカラー2',
+      frameColorMode: 'カラーパターン',
       logoColor: 'ロゴカラー',
       barTapeColor: 'バーテープカラー',
       stack: 'スタック (Stack)',
@@ -86,6 +88,8 @@ const DICT = {
       frameModel: 'Frame Model',
       frameSize: 'Frame Size',
       frameColor: 'Frame Color',
+      frameColor2: 'Frame Color 2',
+      frameColorMode: 'Color Pattern',
       logoColor: 'Logo Color',
       barTapeColor: 'Bar Tape Color',
       stack: 'Stack',
@@ -141,6 +145,8 @@ const DICT = {
       frameModel: 'Modèle de cadre',
       frameSize: 'Taille du cadre',
       frameColor: 'Couleur du cadre',
+      frameColor2: 'Couleur du cadre 2',
+      frameColorMode: 'Motif de couleur',
       logoColor: 'Couleur du logo',
       barTapeColor: 'Couleur guidoline',
       stack: 'Stack',
@@ -196,6 +202,8 @@ const DICT = {
       frameModel: 'Modello telaio',
       frameSize: 'Taglia telaio',
       frameColor: 'Colore telaio',
+      frameColor2: 'Colore telaio 2',
+      frameColorMode: 'Schema colore',
       logoColor: 'Colore logo',
       barTapeColor: 'Colore nastro',
       stack: 'Stack',
@@ -251,6 +259,8 @@ const DICT = {
       frameModel: 'Modelo de cuadro',
       frameSize: 'Talla del cuadro',
       frameColor: 'Color del cuadro',
+      frameColor2: 'Color del cuadro 2',
+      frameColorMode: 'Patrón de color',
       logoColor: 'Color del logo',
       barTapeColor: 'Color de cinta',
       stack: 'Stack',
@@ -306,6 +316,8 @@ const DICT = {
       frameModel: 'Rahmenmodell',
       frameSize: 'Rahmengröße',
       frameColor: 'Rahmenfarbe',
+      frameColor2: 'Rahmenfarbe 2',
+      frameColorMode: 'Farbmuster',
       logoColor: 'Logofarbe',
       barTapeColor: 'Lenkerbandfarbe',
       stack: 'Stack',
@@ -361,6 +373,8 @@ const DICT = {
       frameModel: 'Framemodel',
       frameSize: 'Framemaat',
       frameColor: 'Framekleur',
+      frameColor2: 'Framekleur 2',
+      frameColorMode: 'Kleurpatroon',
       logoColor: 'Logokleur',
       barTapeColor: 'Stuurlintkleur',
       stack: 'Stack',
@@ -416,6 +430,8 @@ const DICT = {
       frameModel: '车架型号',
       frameSize: '车架尺码',
       frameColor: '车架颜色',
+      frameColor2: '车架颜色 2',
+      frameColorMode: '配色方案',
       logoColor: 'Logo 颜色',
       barTapeColor: '把带颜色',
       stack: 'Stack (堆高)',
@@ -471,6 +487,8 @@ const DICT = {
       frameModel: '車架型號',
       frameSize: '車架尺寸',
       frameColor: '車架顏色',
+      frameColor2: '車架顏色 2',
+      frameColorMode: '配色方案',
       logoColor: 'Logo 顏色',
       barTapeColor: '把帶顏色',
       stack: 'Stack (堆高)',
@@ -526,6 +544,8 @@ const DICT = {
       frameModel: '프레임 모델',
       frameSize: '프레임 사이즈',
       frameColor: '프레임 색상',
+      frameColor2: '프레임 색상 2',
+      frameColorMode: '색상 패턴',
       logoColor: '로고 색상',
       barTapeColor: '바테이프 색상',
       stack: '스택 (Stack)',
@@ -611,6 +631,26 @@ export function applyLanguage(lang) {
   if (advSummaries[1]) advSummaries[1].textContent = t.advFrame;
 
   Object.entries(t.labels).forEach(([id, text]) => setControlLabel(id, text));
+
+  const modeOpts = {
+    ja: ['単色', '上下ツートン', '前後ツートン'],
+    en: ['Solid', 'Top / Bottom', 'Front / Rear'],
+    fr: ['Uni', 'Haut / Bas', 'Avant / Arrière'],
+    it: ['Tinta unita', 'Alto / Basso', 'Ant. / Post.'],
+    es: ['Sólido', 'Arriba / Abajo', 'Del. / Tras.'],
+    de: ['Einfarbig', 'Oben / Unten', 'Vorne / Hinten'],
+    nl: ['Effen', 'Boven / Onder', 'Voor / Achter'],
+    'zh-CN': ['单色', '上下双色', '前后双色'],
+    'zh-TW': ['單色', '上下雙色', '前後雙色'],
+    ko: ['단색', '상하 투톤', '전후 투톤'],
+  }[lang] || ['Solid', 'Top / Bottom', 'Front / Rear'];
+  const modeSel = document.getElementById('inp-frameColorMode');
+  if (modeSel) {
+    ['solid', 'vertical', 'horizontal'].forEach((val, idx) => {
+      const opt = modeSel.querySelector(`option[value="${val}"]`);
+      if (opt) opt.textContent = modeOpts[idx];
+    });
+  }
 
   try {
     localStorage.setItem(LANG_STORAGE_KEY, lang in DICT ? lang : 'en');
