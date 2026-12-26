@@ -45,27 +45,44 @@ body {
   height: 100%;
 }
 
-/* カメラプリセット */
-.camera-presets {
+/* カメラ角度ギズモ (Blender風 XYZ 十字・右上) */
+.camera-gizmo {
   position: absolute;
   top: 16px;
-  left: 16px;
-  display: flex;
-  gap: 8px;
+  right: 16px;
+  display: grid;
+  grid-template-columns: repeat(3, 30px);
+  grid-template-rows: repeat(3, 30px);
+  gap: 3px;
+  padding: 6px;
+  border-radius: 50%;
+  background: rgba(24, 27, 36, 0.72);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--panel-border);
   z-index: 10;
 }
 
-.cam-btn {
-  background: rgba(24, 27, 36, 0.85);
-  backdrop-filter: blur(8px);
+.camera-gizmo .cam-btn {
+  padding: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(30, 41, 59, 0.9);
   color: var(--text-main);
   border: 1px solid var(--panel-border);
-  padding: 6px 14px;
-  border-radius: 6px;
-  font-size: 13px;
   cursor: pointer;
   transition: all 0.15s ease;
 }
+
+.camera-gizmo .gizmo-y { grid-column: 2; grid-row: 1; color: #4ade80; }
+.camera-gizmo .gizmo-x { grid-column: 1; grid-row: 2; color: #f87171; }
+.camera-gizmo .gizmo-3d { grid-column: 2; grid-row: 2; color: #e2e8f0; font-size: 10px; }
+.camera-gizmo .gizmo-z { grid-column: 3; grid-row: 2; color: #60a5fa; }
 
 .cam-btn:hover {
   border-color: var(--accent);
@@ -75,22 +92,38 @@ body {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
-  font-weight: 600;
+  font-weight: 700;
 }
 
-/* HUDパネル */
+/* HUDパネル (左上・縮小/再表示対応) */
 .hud-panel {
   position: absolute;
-  bottom: 16px;
+  top: 16px;
   left: 16px;
   background: rgba(24, 27, 36, 0.88);
   backdrop-filter: blur(8px);
   border: 1px solid var(--panel-border);
   border-radius: 10px;
-  padding: 14px 16px;
-  min-width: 260px;
+  padding: 12px 14px;
+  min-width: 240px;
   z-index: 10;
   font-size: 13px;
+}
+
+.hud-panel.collapsed {
+  min-width: 0;
+  padding: 8px 12px;
+}
+
+.hud-panel.collapsed .hud-body {
+  display: none;
+}
+
+.hud-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .hud-title {
@@ -99,7 +132,30 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted);
-  margin-bottom: 10px;
+}
+
+.hud-body {
+  margin-top: 10px;
+}
+
+.hud-toggle-btn {
+  background: transparent;
+  border: 1px solid var(--panel-border);
+  color: var(--text-muted);
+  border-radius: 4px;
+  width: 22px;
+  height: 22px;
+  line-height: 1;
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hud-toggle-btn:hover {
+  color: var(--text-main);
+  border-color: var(--accent);
 }
 
 .hud-row {
@@ -126,8 +182,15 @@ body {
 .hud-value.status-yellow { color: var(--yellow); }
 .hud-value.status-red { color: var(--red); }
 
+/* 警告メッセージ (画面中央下部) */
 .hud-warning {
-  margin-top: 10px;
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  margin-top: 0;
+  white-space: nowrap;
   padding: 6px 10px;
   background: rgba(239, 68, 68, 0.18);
   border: 1px solid var(--red);
@@ -305,4 +368,50 @@ body {
   font-size: 10px;
   color: #94a3b8;
   border-left: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* 詳細設定アコーディオン */
+.advanced-settings {
+  margin-top: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.35);
+  overflow: hidden;
+}
+
+.advanced-settings summary {
+  padding: 10px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #cbd5e1;
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+}
+
+.advanced-settings summary::-webkit-details-marker {
+  display: none;
+}
+
+.advanced-settings summary::after {
+  content: '▸';
+  font-size: 11px;
+  color: #94a3b8;
+  transition: transform 0.15s ease;
+}
+
+.advanced-settings[open] summary::after {
+  transform: rotate(90deg);
+}
+
+.advanced-settings summary:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.advanced-body {
+  padding: 8px 12px 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }

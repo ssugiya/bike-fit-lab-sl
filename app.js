@@ -1079,6 +1079,15 @@ try {
   }
 } catch {}
 
+const hudPanelEl = document.getElementById('hud-panel');
+const hudToggleBtn = document.getElementById('hud-toggle');
+if (hudPanelEl && hudToggleBtn) {
+  hudToggleBtn.addEventListener('click', () => {
+    const collapsed = hudPanelEl.classList.toggle('collapsed');
+    hudToggleBtn.textContent = collapsed ? '+' : '−';
+  });
+}
+
 updateMemoryButtonsUI();
 syncAllSlidersFromState();
 rebuildScene();

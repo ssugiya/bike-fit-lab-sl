@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 
 /**
- * ロードフォーク（ローポリ）: クラウン + 幅広の直線ブレード + エンド
+ * カーボン風ロードフォーク（ローポリ）
+ * クラウン底面の頂点をブレード上端と共有して、段差なくつなぐ
  */
 export function createFork(htBottom, htTop, hub, material) {
   const group = new THREE.Group();
@@ -11,29 +12,29 @@ export function createFork(htBottom, htTop, hub, material) {
 
   const down = htBottom.clone().sub(htTop).normalize(); // ステアリング軸（下向き）
   const zAxis = new THREE.Vector3(0, 0, 1);
+  const foreOf = (dir) => new THREE.Vector3().crossVectors(dir, zAxis).normalize();
 
-  // dir に垂直な8角形断面。a: 前後の半径, b: 左右の半径
-  const ring = (center, dir, a, b) => {
-    const fore = new THREE.Vector3().crossVectors(dir, zAxis).normalize();
-    return Array.from({ length: 8 }, (_, i) => {
-      const t = ((i + 0.5) / 8) * Math.PI * 2;
-      return center.clone()
-        .addScaledVector(fore, Math.cos(t) * a)
-        .addScaledVector(zAxis, Math.sin(t) * b);
-    });
-  };
-  const join = (r1, r2) => group.add(new THREE.Mesh(new ConvexGeometry([...r1, ...r2]), mat));
+  // [前後, 左右] の点列を、center を通り dir に垂直な面に置く
+  const section = (center, dir, outline) =>
+    outline.map(([f, z]) => center.clone().addScaledVector(foreOf(dir), f).addScaledVector(zAxis, z));
+  const add = (points) => group.add(new THREE.Mesh(new ConvexGeometry(points), mat));
 
-  // クラウン: ヘッドチューブ下端から左右に広がる
+  // クラウン: 上はヘッドチューブ(半径20)に合わせ、下は左右に広げる
   const crownEnd = htBottom.clone().addScaledVector(down, 22);
-  join(ring(htBottom, down, 23, 23), ring(crownEnd, down, 34, 47));
+  const topOutline = Array.from({ length: 8 }, (_, i) => {
+    const t = (i / 8) * Math.PI * 2;
+    return [Math.cos(t) * 20.5, Math.sin(t) * 20.5];
+  });
+  const half = [[34, 16], [24, 46], [-24, 46], [-34, 16]]; // 片側の底面
+  const bottomOutline = [...half, ...half.map(([f, z]) => [f, -z])];
+  add([...section(htBottom, down, topOutline), ...section(crownEnd, down, bottomOutline)]);
 
   [-1, 1].forEach((side) => {
-    const start = crownEnd.clone().add(new THREE.Vector3(0, 0, side * 36));
+    const top = section(crownEnd, down, half.map(([f, z]) => [f, z * side]));
     const end = hub.clone().add(new THREE.Vector3(0, 0, side * 53));
-    const dir = end.clone().sub(start).normalize();
-    // 直線ブレード。a: 横から見た幅の半分, b: 厚みの半分
-    join(ring(start, dir, 32, 10), ring(end, dir, 14, 6));
+    const dir = end.clone().sub(crownEnd.clone().setZ(end.z)).normalize();
+    const bottom = section(end, dir, [[14, 6], [14, -6], [-14, -6], [-14, 6]]);
+    add([...top, ...bottom]);
 
     // ドロップアウト
     const geo = new THREE.CylinderGeometry(14, 14, 12, 8);
