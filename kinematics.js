@@ -377,25 +377,27 @@ export function computePedalingFrame(setup, rider, landmarks, crankAngleDeg) {
   // 足長は身長の約15%と仮定。保存値を増やさず、URLやメモリから復元した身長にも追従する。
   const footLength = rider.footLength ?? Math.round(rider.height * 0.15);
   const ankleToCleat = footLength * 0.45;
+  const ankleHeight = 65; // ASSUMPTION: 足が水平なときの、ペダル軸から足首までの高さ (mm)
   const kneeBendDir = { x: 1, y: 0, z: 0 };
   const solveLeg = (hip, pedal, phase) => {
     const pitch = deg2rad(12 + 8 * Math.sin(phase));
+    // 足を剛体としてペダル軸まわりに回す。足首〜ペダル軸の距離は常に一定。
     const target = vecAdd(pedal, {
-      x: -Math.cos(pitch) * ankleToCleat,
-      y: Math.sin(pitch) * ankleToCleat + 65,
+      x: -Math.cos(pitch) * ankleToCleat + Math.sin(pitch) * ankleHeight,
+      y: Math.sin(pitch) * ankleToCleat + Math.cos(pitch) * ankleHeight,
       z: 0,
     });
     // 伸び切る直前まで膝を曲げ、脚長を超えた分だけ靴全体を股関節側に戻す。
     const knee = solve2LinkIK3D(hip, target, rider.thighLength, rider.shinLength, kneeBendDir, 0);
-    if (!knee.overreach) return { knee, ankle: target, shoeOrigin: pedal };
+    if (!knee.overreach) return { knee, ankle: target, shoeOrigin: pedal, pitch };
 
     const direction = vecNorm(vecSub(target, hip));
     const ankle = vecAdd(knee.C, vecScale(direction, rider.shinLength));
     const shoeOrigin = vecAdd(pedal, vecSub(ankle, target));
-    return { knee, ankle, shoeOrigin };
+    return { knee, ankle, shoeOrigin, pitch };
   };
-  const { knee: kneeIK_R, ankle: ankleR, shoeOrigin: shoeOriginR } = solveLeg(hipR, PedalR, crankRad);
-  const { knee: kneeIK_L, ankle: ankleL, shoeOrigin: shoeOriginL } = solveLeg(hipL, PedalL, crankRad + Math.PI);
+  const { knee: kneeIK_R, ankle: ankleR, shoeOrigin: shoeOriginR, pitch: footPitchR } = solveLeg(hipR, PedalR, crankRad);
+  const { knee: kneeIK_L, ankle: ankleL, shoeOrigin: shoeOriginL, pitch: footPitchL } = solveLeg(hipL, PedalL, crankRad + Math.PI);
 
   const legOverreach = kneeIK_R.overreach || kneeIK_L.overreach;
   const kneeInteriorDeg = kneeIK_R.interiorAngleDeg;
@@ -414,6 +416,8 @@ export function computePedalingFrame(setup, rider, landmarks, crankAngleDeg) {
     PedalL,
     shoeOriginR,
     shoeOriginL,
+    footPitchR,
+    footPitchL,
     footLength,
     ankleR,
     ankleL,

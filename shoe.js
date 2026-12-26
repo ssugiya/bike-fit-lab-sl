@@ -2,15 +2,14 @@ import * as THREE from 'three';
 
 /**
  * サイクリングシューズ（ローポリ）
- * ankle / shoeOrigin: THREE.Vector3。ペダルから離れたときも足首と靴の位置関係を保つ
+ * shoeOrigin: 靴の基準点 (THREE.Vector3、通常はペダル軸) / footPitch: 足の傾き (rad、かかと上げが正)
  */
-export function createShoe(ankle, shoeOrigin, upperMat, soleMat, footLength = 270) {
+export function createShoe(shoeOrigin, footPitch, upperMat, soleMat, footLength = 270) {
   const shoe = new THREE.Group();
   shoe.position.copy(shoeOrigin);
   // 元の靴モデルは足長270mm用。クリート位置を固定して前後方向だけ伸縮する。
   shoe.scale.x = footLength / 270;
-  // computePedalingFrame の「足首はペダルより65mm上 + 傾き分」から角度を逆算
-  shoe.rotation.z = -Math.atan2(ankle.y - shoeOrigin.y - 65, shoeOrigin.x - ankle.x);
+  shoe.rotation.z = -footPitch;
 
   // 側面の輪郭を押し出して、角を1段だけ面取り（原点はペダル軸, X+がつま先）
   const extrude = (outline, width, bevel, material) => {

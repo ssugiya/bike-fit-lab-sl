@@ -828,10 +828,10 @@ function updatePedaling() {
 
   // サイクリングシューズ
   [
-    { ankle: ankleR, shoeOrigin: toVec3(pedaling.shoeOriginR) },
-    { ankle: ankleL, shoeOrigin: toVec3(pedaling.shoeOriginL) },
-  ].forEach(({ ankle, shoeOrigin }) => {
-    crankLegGroup.add(createShoe(ankle, shoeOrigin, shoeMat, gloveMat, pedaling.footLength));
+    { ankle: ankleR, shoeOrigin: toVec3(pedaling.shoeOriginR), footPitch: pedaling.footPitchR },
+    { ankle: ankleL, shoeOrigin: toVec3(pedaling.shoeOriginL), footPitch: pedaling.footPitchL },
+  ].forEach(({ ankle, shoeOrigin, footPitch }) => {
+    crankLegGroup.add(createShoe(shoeOrigin, footPitch, shoeMat, gloveMat, pedaling.footLength));
     // 足首〜履き口の接続
     const collar = new THREE.Vector3(ankle.x, ankle.y - 25, ankle.z);
     crankLegGroup.add(createLimb(ankle, collar, 28, 30, shoeMat));
