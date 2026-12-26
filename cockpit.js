@@ -12,7 +12,8 @@ export function createCockpit(stemTip, hood, { handleWidth, handleDrop, handleRe
 
   const mat = (color, roughness, metalness) =>
     new THREE.MeshStandardMaterial({ color, roughness, metalness, flatShading: true });
-  const barMat = mat(new THREE.Color(barTapeColor), 0.75, 0.08);
+  const barMat = mat(0x222630, 0.4, 0.7);
+  const tapeMat = mat(new THREE.Color(barTapeColor), 0.85, 0.04);
   const bodyMat = mat(0x0b0b0e, 0.85, 0.05);
   const leverMat = mat(0x52525b, 0.35, 0.7);
 
@@ -44,6 +45,13 @@ export function createCockpit(stemTip, hood, { handleWidth, handleDrop, handleRe
   ];
   const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
   group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 96, 12, 7, false), barMat));
+
+  // バーテープ（肩〜ブラケット〜下ハン〜エンドを少し太めに巻いて表現）
+  [-1, 1].forEach((side) => {
+    const tapePoints = half(side).slice(2);
+    const tapeCurve = new THREE.CatmullRomCurve3(tapePoints, false, 'centripetal');
+    group.add(new THREE.Mesh(new THREE.TubeGeometry(tapeCurve, 48, 13.5, 7, false), tapeMat));
+  });
 
   // 側面の輪郭を押し出して、角を1段だけ面取り
   const extrude = (outline, width, bevel, material) => {

@@ -10,6 +10,7 @@ import {
 import { createCockpit } from './cockpit.js';
 import { createHand } from './hands.js';
 import { createShoe } from './shoe.js';
+import { initLanguageSwitcher, formatFitWarning, getUnreachableText } from './i18n.js';
 import { createFork } from './fork.js';
 
 const toVec3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
@@ -631,14 +632,14 @@ function rebuildScene() {
   setHud('hud-knee-min', fit.items.find((i) => i.key === 'kneeMin'));
   setHud('hud-hip-min', fit.items.find((i) => i.key === 'hipMin'));
   const elbowEl = document.getElementById('hud-elbow');
-  elbowEl.textContent = armOverreach ? '到達不能' : `${elbowFlexDeg}°`;
+  elbowEl.textContent = armOverreach ? getUnreachableText() : `${elbowFlexDeg}°`;
   elbowEl.className = `hud-value status-${fit.items.find((i) => i.key === 'elbow').status}`;
 
   const warnEl = document.getElementById('hud-warning');
   const problems = fit.items.filter((i) => i.status !== 'green');
   if (problems.length > 0) {
     warnEl.innerHTML = problems
-      .map((i) => `${i.status === 'red' ? '🔴' : '🟡'} ${i.label}: ${i.reason}`)
+      .map((i) => `${i.status === 'red' ? '🔴' : '🟡'} ${formatFitWarning(i)}`)
       .join('<br>');
     warnEl.classList.remove('hidden');
   } else {
@@ -1292,6 +1293,7 @@ setTimeout(() => {
   applyUrlParams();
 }, 300);
 
+initLanguageSwitcher(() => rebuildScene());
 updateMemoryButtonsUI();
 syncAllSlidersFromState();
 rebuildScene();
