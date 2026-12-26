@@ -49,6 +49,19 @@ export const DEFAULT_COLORS = {
   shoeColor: '#3a424e',
 };
 
+/**
+ * 最初に表示するバイク。レースのニュートラルサポートで走っていたバイクを意識した遊び
+ * （黄色はMavicのCanyon、青はShimanoのPardus。フレームは現行の近いモデルで、色は見た目で決めた値）
+ */
+export const NEUTRAL_BIKES = [
+  { modelId: 'canyon_ultimate_cfr', size: 'M', colors: { frameColor: '#ffea00', logoColor: '#111111' } },
+  { modelId: 'pardus_robin_evo', size: 'M', colors: { frameColor: '#0085ca', logoColor: '#ffffff' } },
+];
+
+export function pickNeutralBike(random = Math.random) {
+  return NEUTRAL_BIKES[Math.floor(random() * NEUTRAL_BIKES.length)];
+}
+
 export const DEFAULT_RIDER = {
   height: 1780,
   inseam: 810,

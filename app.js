@@ -23,6 +23,7 @@ import {
   DEFAULT_SETUP,
   DEFAULT_RIDER,
   DEFAULT_COLORS,
+  pickNeutralBike,
   UPPER_ARM_SHARE,
   deriveFromHeight,
   changeCrankLength,
@@ -995,6 +996,11 @@ function populateFrameSizes(modelId, preferredSize = null) {
   }
 }
 
+// 共有URLで開いたときは、開くたびに変わらないよう従来の初期値を土台にする
+const isSharedUrl = ['m', 'sz', 'c', 'sh'].some((key) => new URLSearchParams(window.location.search).has(key));
+const initialBike = isSharedUrl ? { modelId: 'tarmac_sl8', size: '54', colors: {} } : pickNeutralBike();
+Object.assign(state, initialBike.colors);
+
 async function loadFrames() {
   try {
     const res = await fetch('./frames.json');
@@ -1009,9 +1015,9 @@ async function loadFrames() {
       frameModelSelect.appendChild(opt);
     });
     if (frameModels.length > 0) {
-      const initial = frameModels.find((m) => m.id === 'tarmac_sl8') || frameModels[0];
+      const initial = frameModels.find((m) => m.id === initialBike.modelId) || frameModels[0];
       frameModelSelect.value = initial.id;
-      populateFrameSizes(initial.id, '54');
+      populateFrameSizes(initial.id, initialBike.size);
     }
   } catch (err) {
     console.warn('frames.json の読み込みに失敗しました:', err);
