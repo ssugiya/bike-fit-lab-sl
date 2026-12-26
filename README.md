@@ -18,7 +18,7 @@ Most geometry tools compare frame dimensions. This one shows what happens to *yo
 
 ## Features
 
-- **42 models / 289 sizes** from major manufacturers (Trek, Giant, Specialized, Cannondale, Pinarello, Canyon, Scott, BMC, Colnago, Bianchi, Orbea, Cervélo), based on official geometry charts
+- **95 models / 586 sizes** from major manufacturers (Trek, Giant, Specialized, Cannondale, Pinarello, Canyon, Scott, BMC, Colnago, Bianchi, Orbea, Cervélo, Liv), based on official geometry charts
 - Real-scale procedural 3D bike and IK mannequin (Three.js), orbit camera with axis gizmo
 - Joint-fit evaluation over the full pedal stroke: max/min knee angle, min hip angle, elbow flexion, with red/yellow/green status and reasons
 - Adjustable saddle height/setback, stem, spacers, handlebar, crank length, grip position (hoods / tops / drops)
@@ -37,6 +37,10 @@ Just open the link above — no install.
 ## Data sources
 
 Frame geometry comes from each manufacturer's official geometry table (source URL recorded per model in `frames.json`). Values not published officially are not guessed; where a value is required for rendering, a typical figure is used.
+
+Selecting a size sets the crank length when the manufacturer lists it for the reference build (431 sizes). Otherwise the current setting stays in place. You can override it manually. Saved setups and shared links retain their own crank length.
+
+Each size may include `crankLength` in mm. See the model’s `crankSource` when it differs from the geometry `source`. Specifications can vary by build and region. A null `year` means the model year was unconfirmed. The catalog includes earlier models and builds that share geometry.
 
 ## Disclaimer
 
@@ -66,6 +70,6 @@ python3 -m http.server 8000
 
 ## 日本語
 
-**bIKe Fit Lab SL** は、ペダリングするIKマネキンで乗車姿勢をシミュレーションするロードバイク・フィッティングツールです。フレームジオメトリと体型を入力すると実寸3Dモデルが表示され、クランク1周の中で膝・股関節・肘の角度を評価します（赤=物理的に無理、黄=苦しくて維持できない、緑=自然に維持できる）。有名メーカー42モデル・289サイズを収録。スペック表から身長に合うサイズを選んだり、今のバイクとのフィッティング比較に使えます。
+**bIKe Fit Lab SL** は、ペダリングするIKマネキンで乗車姿勢をシミュレーションするロードバイク・フィッティングツールです。フレームジオメトリと体型を入力すると実寸3Dモデルが表示され、クランク1周の中で膝・股関節・肘の角度を評価します（赤=物理的に無理、黄=苦しくて維持できない、緑=自然に維持できる）。13ブランドの95モデル・586サイズを収録。うち431サイズは、選択時に完成車のクランク長を自動で反映します。未掲載のサイズでは現在の設定を維持します。スペック表から身長に合うサイズを選んだり、今のバイクとのフィッティング比較に使えます。
 
 本ツールはフィッティングの目安であり、専門のフィッターによる診断の代替ではありません。購入前に必ずメーカー公式スペックで数値を確認してください。各メーカーとは無関係です。

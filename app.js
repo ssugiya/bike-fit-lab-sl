@@ -47,7 +47,7 @@ const state = {
     rimOuterRadius: 311,   // 700C標準
     rimHeight: 50,
     crankLength: 170,
-    saddleHeight: 717,
+    saddleHeight: 720,
     saddleSetback: 50, // シートチューブ延長線から後方へのオフセット (mm)
     spacerHeight: 20,
     stemLength: 100,
@@ -1029,7 +1029,13 @@ const frameSizeSelect = document.getElementById('inp-frameSize');
 function applyFrameGeometry(model, sizeKey) {
   const geom = model?.sizes?.[sizeKey];
   if (!geom) return;
-  Object.assign(state.frame, geom, { name: `${model.brand} ${model.name} (${sizeKey})` });
+  const { crankLength, ...frame } = geom;
+  Object.assign(state.frame, frame, { name: `${model.brand} ${model.name} (${sizeKey})` });
+  // 完成車の公表値があるサイズだけ反映。未掲載なら現在の設定を維持する。
+  if (Number.isFinite(crankLength)) {
+    state.setup.crankLength = crankLength;
+    syncSliderUI('crankLength', crankLength, ' mm');
+  }
   ['stack', 'reach', 'headTubeAngle', 'headTubeLength', 'seatTubeAngle', 'bbDrop', 'chainstayLength', 'forkOffset'].forEach((k) => {
     const inp = document.getElementById(`inp-${k}`);
     const val = document.getElementById(`val-${k}`);
@@ -1071,6 +1077,7 @@ async function loadFrames() {
     const res = await fetch('./frames.json');
     const data = await res.json();
     frameModels = Array.isArray(data.models) ? data.models : [];
+    frameModels.sort((a, b) => a.brand.localeCompare(b.brand, 'en') || a.name.localeCompare(b.name, 'en', { numeric: true }));
     frameModelSelect.innerHTML = '';
     frameModels.forEach((model) => {
       const opt = document.createElement('option');
@@ -1098,8 +1105,6 @@ frameSizeSelect.addEventListener('change', (e) => {
   const model = frameModels.find((m) => m.id === frameModelSelect.value);
   if (model) applyFrameGeometry(model, sizeKey);
 });
-
-loadFrames();
 
 document.getElementById('inp-frameColorMode').addEventListener('change', (e) => {
   state.frameColorMode = e.target.value;
@@ -1263,7 +1268,6 @@ function loadMemorySlot(slot) {
   if (saved.logoColor) state.logoColor = saved.logoColor;
   if (saved.barTapeColor) state.barTapeColor = saved.barTapeColor;
   Object.assign(state.frame, saved.frame);
-  Object.assign(state.setup, saved.setup);
   Object.assign(state.rider, saved.rider);
 
   const frameColorInp = document.getElementById('inp-frameColor');
@@ -1305,6 +1309,8 @@ function loadMemorySlot(slot) {
     }
   }
 
+  // 完成車の初期値より保存したクランク長を優先する。
+  Object.assign(state.setup, saved.setup);
   syncAllSlidersFromState();
   rebuildScene();
   updateMemoryButtonsUI(slot);
@@ -1492,11 +1498,8 @@ if (shareBtn) {
   });
 }
 
-// frames.json の読み込み完了後に URL パラメータがあれば復元
-const originalLoadFrames = loadFrames;
-setTimeout(() => {
-  applyUrlParams();
-}, 300);
+// サイズ別の初期値を適用した後で共有URLの手動設定を復元する。
+loadFrames().then(applyUrlParams);
 
 initLanguageSwitcher(() => rebuildScene());
 updateMemoryButtonsUI();
