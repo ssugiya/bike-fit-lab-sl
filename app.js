@@ -12,6 +12,7 @@ import {
 import { createCockpit } from './cockpit.js';
 import { createHand, createDropsHand } from './hands.js';
 import { createShoe } from './shoe.js';
+import { createHelmet } from './helmet.js';
 import { initLanguageSwitcher, formatFitWarning, getUnreachableText } from './i18n.js';
 import { createFork } from './fork.js';
 import { createWheel } from './wheel.js';
@@ -513,7 +514,7 @@ function rebuildScene() {
     new THREE.Vector3(Math.cos(neckAngleRad) * 80, Math.sin(neckAngleRad) * 80, 0)
   );
 
-  // 頭部（顔のない単純な多面体）
+  // 頭部（顔のない単純な多面体）とヘルメット
   const headPitch = -deg2rad(Math.max(5, 28 - r.torsoAngle * 0.35));
   const headGroup = new THREE.Group();
   headGroup.position.copy(neckTop).add(new THREE.Vector3(18, 65, 0));
@@ -522,6 +523,7 @@ function rebuildScene() {
   const headGeo = new THREE.IcosahedronGeometry(82, 0);
   headGeo.scale(1.08, 1.05, 0.88);
   headGroup.add(new THREE.Mesh(headGeo, MATS.skin));
+  headGroup.add(createHelmet());
   riderGroup.add(headGroup);
   riderGroup.add(createLimb(LIMBS.neck, ShoulderCenter, headGroup.position, MATS.skin));
 
