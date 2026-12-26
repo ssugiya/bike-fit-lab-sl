@@ -415,3 +415,29 @@ body {
   padding: 8px 12px 4px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
+
+/* ヘッダー共有ボタン */
+.panel-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.share-btn {
+  background: rgba(59, 130, 246, 0.18);
+  border: 1px solid rgba(59, 130, 246, 0.45);
+  color: #93c5fd;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.share-btn:hover {
+  background: rgba(59, 130, 246, 0.35);
+  color: #fff;
+}

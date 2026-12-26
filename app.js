@@ -1128,6 +1128,22 @@ document.querySelectorAll('.mem-load-btn').forEach((btn) => {
   btn.addEventListener('click', () => loadMemorySlot(btn.dataset.slot));
 });
 
+// 数字キー 1〜6 でメモリー呼び出し（Shift + 1〜6 で保存）
+window.addEventListener('keydown', (e) => {
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const match = /^Digit([1-6])$/.exec(e.code);
+  if (!match) return;
+  const slot = match[1];
+  e.preventDefault();
+  if (e.shiftKey) {
+    saveMemorySlot(slot);
+  } else {
+    loadMemorySlot(slot);
+  }
+});
+
 try {
   const savedAuto = localStorage.getItem('bikeFitAutoRotate_v1');
   if (savedAuto !== null) {
@@ -1145,6 +1161,136 @@ if (hudPanelEl && hudToggleBtn) {
     hudToggleBtn.textContent = collapsed ? '+' : '−';
   });
 }
+
+// 共有URLの生成 & 読み込み
+const URL_SETUP_KEYS = {
+  sh: 'saddleHeight',
+  sb: 'saddleSetback',
+  sp: 'spacerHeight',
+  sl: 'stemLength',
+  sa: 'stemAngle',
+  hw: 'handleWidth',
+  ha: 'handleAngle',
+  cl: 'crankLength',
+  rh: 'rimHeight',
+  ss: 'seatstayJoinPct',
+};
+const URL_RIDER_KEYS = {
+  h: 'height',
+  in: 'inseam',
+  th: 'thighLength',
+  sn: 'shinLength',
+  al: 'armLength',
+  ua: 'upperArmLength',
+  fa: 'forearmLength',
+  tl: 'torsoLength',
+  ta: 'torsoAngle',
+};
+const URL_FRAME_KEYS = {
+  st: 'stack',
+  rc: 'reach',
+  hta: 'headTubeAngle',
+  htl: 'headTubeLength',
+  sta: 'seatTubeAngle',
+  bbd: 'bbDrop',
+  cs: 'chainstayLength',
+  fo: 'forkOffset',
+};
+
+function buildShareUrl() {
+  const params = new URLSearchParams();
+  if (frameModelSelect?.value) params.set('m', frameModelSelect.value);
+  if (frameSizeSelect?.value) params.set('sz', frameSizeSelect.value);
+  params.set('c', state.frameColor.replace('#', ''));
+  params.set('lc', state.logoColor.replace('#', ''));
+  params.set('bc', state.barTapeColor.replace('#', ''));
+
+  if (frameSizeSelect?.value === 'custom') {
+    Object.entries(URL_FRAME_KEYS).forEach(([shortKey, key]) => {
+      if (state.frame[key] !== undefined) params.set(shortKey, String(state.frame[key]));
+    });
+  }
+  Object.entries(URL_SETUP_KEYS).forEach(([shortKey, key]) => {
+    if (state.setup[key] !== undefined) params.set(shortKey, String(state.setup[key]));
+  });
+  Object.entries(URL_RIDER_KEYS).forEach(([shortKey, key]) => {
+    if (state.rider[key] !== undefined) params.set(shortKey, String(state.rider[key]));
+  });
+
+  const url = new URL(window.location.href);
+  url.search = params.toString();
+  return url.toString();
+}
+
+function applyUrlParams() {
+  const params = new URLSearchParams(window.location.search);
+  if (![...params.keys()].length) return;
+
+  const modelId = params.get('m');
+  const sizeKey = params.get('sz');
+  if (modelId && frameModelSelect && frameModels.some((m) => m.id === modelId)) {
+    frameModelSelect.value = modelId;
+    populateFrameSizes(modelId, sizeKey && sizeKey !== 'custom' ? sizeKey : null);
+  }
+  if (sizeKey === 'custom' && frameSizeSelect) {
+    frameSizeSelect.value = 'custom';
+    Object.entries(URL_FRAME_KEYS).forEach(([shortKey, key]) => {
+      const val = params.get(shortKey);
+      if (val !== null && !Number.isNaN(parseFloat(val))) state.frame[key] = parseFloat(val);
+    });
+  }
+
+  const c = params.get('c');
+  const lc = params.get('lc');
+  const bc = params.get('bc');
+  if (c) state.frameColor = c.startsWith('#') ? c : `#${c}`;
+  if (lc) state.logoColor = lc.startsWith('#') ? lc : `#${lc}`;
+  if (bc) state.barTapeColor = bc.startsWith('#') ? bc : `#${bc}`;
+
+  [
+    ['frameColor', state.frameColor],
+    ['logoColor', state.logoColor],
+    ['barTapeColor', state.barTapeColor],
+  ].forEach(([id, val]) => {
+    const inp = document.getElementById(`inp-${id}`);
+    const out = document.getElementById(`val-${id}`);
+    if (inp) inp.value = val;
+    if (out) out.textContent = val;
+  });
+
+  Object.entries(URL_SETUP_KEYS).forEach(([shortKey, key]) => {
+    const val = params.get(shortKey);
+    if (val !== null && !Number.isNaN(parseFloat(val))) state.setup[key] = parseFloat(val);
+  });
+  Object.entries(URL_RIDER_KEYS).forEach(([shortKey, key]) => {
+    const val = params.get(shortKey);
+    if (val !== null && !Number.isNaN(parseFloat(val))) state.rider[key] = parseFloat(val);
+  });
+
+  syncAllSlidersFromState();
+  rebuildScene();
+}
+
+const shareBtn = document.getElementById('btn-share-url');
+if (shareBtn) {
+  shareBtn.addEventListener('click', async () => {
+    const shareUrl = buildShareUrl();
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      const prev = shareBtn.textContent;
+      shareBtn.textContent = 'コピー済!';
+      setTimeout(() => { shareBtn.textContent = prev; }, 1600);
+    } catch {
+      window.prompt('このURLをコピーしてください:', shareUrl);
+    }
+  });
+}
+
+// frames.json の読み込み完了後に URL パラメータがあれば復元
+const originalLoadFrames = loadFrames;
+setTimeout(() => {
+  applyUrlParams();
+}, 300);
 
 updateMemoryButtonsUI();
 syncAllSlidersFromState();

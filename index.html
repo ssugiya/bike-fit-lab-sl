@@ -78,8 +78,13 @@
     <!-- 右側: コントロールパネル (約30%) -->
     <aside class="control-panel">
       <header class="panel-header">
-        <h1>3D Bike Fit Sim</h1>
-        <p class="subtitle">実寸ジオメトリ &amp; IKシミュレーター</p>
+        <div class="panel-header-top">
+          <div>
+            <h1>3D Bike Fit Sim</h1>
+            <p class="subtitle">実寸ジオメトリ &amp; IKシミュレーター</p>
+          </div>
+          <button type="button" id="btn-share-url" class="share-btn" title="現在の設定の共有URLをコピー">URL共有</button>
+        </div>
       </header>
 
       <div class="memory-bar" aria-label="比較メモリー">
@@ -94,6 +99,18 @@
         <div class="memory-slot" data-slot="3">
           <button type="button" class="mem-load-btn" data-slot="3" disabled>M3</button>
           <button type="button" class="mem-save-btn" data-slot="3" title="現在の設定を M3 に保存">保存</button>
+        </div>
+        <div class="memory-slot" data-slot="4">
+          <button type="button" class="mem-load-btn" data-slot="4" disabled>M4</button>
+          <button type="button" class="mem-save-btn" data-slot="4" title="現在の設定を M4 に保存">保存</button>
+        </div>
+        <div class="memory-slot" data-slot="5">
+          <button type="button" class="mem-load-btn" data-slot="5" disabled>M5</button>
+          <button type="button" class="mem-save-btn" data-slot="5" title="現在の設定を M5 に保存">保存</button>
+        </div>
+        <div class="memory-slot" data-slot="6">
+          <button type="button" class="mem-load-btn" data-slot="6" disabled>M6</button>
+          <button type="button" class="mem-save-btn" data-slot="6" title="現在の設定を M6 に保存">保存</button>
         </div>
       </div>
 
