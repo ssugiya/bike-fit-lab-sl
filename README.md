@@ -14,7 +14,7 @@ Most geometry tools compare frame dimensions. This one shows what happens to *yo
 
 **▶ Try it: https://ssugiya.github.io/bike-fit-lab-sl/**
 
-![bIKe Fit Lab SL](docs/screenshot.jpg)
+![bIKe Fit Lab SL](docs/demo.gif)
 
 ## Features
 
