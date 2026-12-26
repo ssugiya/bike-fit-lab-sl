@@ -727,26 +727,6 @@ export function initLanguageSwitcher(onChange = null) {
   const sel = document.getElementById('inp-lang');
   if (!sel) return;
   let initial = 'en';
-  const gripOpts = {
-    ja: ['ブラケット', '下ハン', '自動（警告時下ハン）'],
-    en: ['Hoods', 'Drops', 'Auto (Drops on warning)'],
-    fr: ['Cocottes', 'Bas du cintre', 'Auto (Bas si alerte)'],
-    it: ['Comandi', 'Presa bassa', 'Auto (Bassa su avviso)'],
-    es: ['Manetas', 'Abajo (Drops)', 'Auto (Abajo si aviso)'],
-    de: ['Bremsgriffe', 'Unterlenker', 'Auto (Unterlenker bei Warnung)'],
-    nl: ['Shifters', 'Onderin (Drops)', 'Auto (Onderin bij waarschuwing)'],
-    'zh-CN': ['手变头', '下把位', '自动（警告时下把）'],
-    'zh-TW': ['變把頭', '下把位', '自動（警告時下把）'],
-    ko: ['후드', '드롭', '자동 (경고 시 드롭)'],
-  }[lang] || ['Hoods', 'Drops', 'Auto (Drops on warning)'];
-  const gripSel = document.getElementById('inp-gripMode');
-  if (gripSel) {
-    ['hoods', 'drops', 'auto'].forEach((val, idx) => {
-      const opt = gripSel.querySelector(`option[value="${val}"]`);
-      if (opt) opt.textContent = gripOpts[idx];
-    });
-  }
-
   try {
     const saved = localStorage.getItem(LANG_STORAGE_KEY);
     if (saved && saved in DICT) initial = saved;

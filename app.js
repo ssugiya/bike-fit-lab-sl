@@ -1275,6 +1275,7 @@ function buildShareUrl() {
   params.set('cm', state.frameColorMode);
   params.set('lc', state.logoColor.replace('#', ''));
   params.set('bc', state.barTapeColor.replace('#', ''));
+  params.set('gm', state.setup.gripMode || 'hoods');
 
   if (frameSizeSelect?.value === 'custom') {
     Object.entries(URL_FRAME_KEYS).forEach(([shortKey, key]) => {
@@ -1314,11 +1315,17 @@ function applyUrlParams() {
   const c = params.get('c');
   const c2 = params.get('c2');
   const cm = params.get('cm');
+  const gm = params.get('gm');
   const lc = params.get('lc');
   const bc = params.get('bc');
   if (c) state.frameColor = c.startsWith('#') ? c : `#${c}`;
   if (c2) state.frameColor2 = c2.startsWith('#') ? c2 : `#${c2}`;
   if (cm) state.frameColorMode = cm;
+  if (gm && ['hoods', 'drops', 'auto'].includes(gm)) {
+    state.setup.gripMode = gm;
+    const gmSel = document.getElementById('inp-gripMode');
+    if (gmSel) gmSel.value = gm;
+  }
   if (lc) state.logoColor = lc.startsWith('#') ? lc : `#${lc}`;
   if (bc) state.barTapeColor = bc.startsWith('#') ? bc : `#${bc}`;
 

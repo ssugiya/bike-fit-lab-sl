@@ -79,10 +79,10 @@ body {
   transition: all 0.15s ease;
 }
 
-.camera-gizmo .gizmo-y { grid-column: 2; grid-row: 1; color: #4ade80; }
-.camera-gizmo .gizmo-x { grid-column: 1; grid-row: 2; color: #f87171; }
+.camera-gizmo .gizmo-z { grid-column: 2; grid-row: 1; color: #60a5fa; }
+.camera-gizmo .gizmo-y { grid-column: 1; grid-row: 2; color: #4ade80; }
 .camera-gizmo .gizmo-3d { grid-column: 2; grid-row: 2; color: #e2e8f0; font-size: 10px; }
-.camera-gizmo .gizmo-z { grid-column: 3; grid-row: 2; color: #60a5fa; }
+.camera-gizmo .gizmo-x { grid-column: 3; grid-row: 2; color: #f87171; }
 
 .cam-btn:hover {
   border-color: var(--accent);
