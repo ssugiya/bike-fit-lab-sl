@@ -19,7 +19,7 @@ const editedState = () => {
   Object.assign(s, { frameColor: '#ff0000', frameColor2: '#00ff00', frameColorMode: 'vertical', logoColor: '#0000ff', barTapeColor: '#ffffff' });
   Object.assign(s.setup, {
     saddleHeight: 701, saddleSetback: -5, spacerHeight: 0, stemLength: 120, stemAngle: -17, handleWidth: 380,
-    handleAngle: 3, crankLength: 167.5, rimHeight: 35, seatstayJoinPct: 70, gripMode: 'drops',
+    handleReach: 72, handleDrop: 118, handleAngle: 3, crankLength: 167.5, rimHeight: 35, seatstayJoinPct: 70, gripMode: 'drops',
   });
   Object.assign(s.rider, {
     height: 1700, inseam: 780, thighLength: 420, shinLength: 415, armLength: 610, upperArmLength: 315,
@@ -61,6 +61,9 @@ test('モードがない以前のURLは、手動として前傾角を維持す�
   assert.equal(state.rider.torsoMode, 'manual');
   assert.equal(state.rider.torsoAngle, 38);
   assert.equal(state.setup.saddleHeight, 717);
+  // リーチとドロップがない以前のURLは初期値のまま
+  assert.equal(state.setup.handleReach, DEFAULT_SETUP.handleReach);
+  assert.equal(state.setup.handleDrop, DEFAULT_SETUP.handleDrop);
 });
 
 test('不正な値と未指定の項目は無視する', () => {

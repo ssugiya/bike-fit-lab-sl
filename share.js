@@ -9,6 +9,8 @@ const URL_SETUP_KEYS = {
   sl: 'stemLength',
   sa: 'stemAngle',
   hw: 'handleWidth',
+  hr: 'handleReach',
+  hd: 'handleDrop',
   ha: 'handleAngle',
   cl: 'crankLength',
   rh: 'rimHeight',

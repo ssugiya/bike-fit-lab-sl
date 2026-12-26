@@ -20,6 +20,8 @@ export function createCockpit(stemTip, hood, { handleWidth, handleDrop, handleRe
   // ハンドルバー: 左エンド → クランプ → 右エンドを1本の曲線にする
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const fromHood = (dx, dy, z) => V(baseHood.x + dx, baseHood.y + dy, z);
+  // リーチとドロップは、メーカー表記と同じくクランプ中心から測る
+  const fromClamp = (dx, dy, z) => V(stemTip.x + dx, stemTip.y + dy, z);
   const rampX = (t) => THREE.MathUtils.lerp(stemTip.x, baseHood.x, t);
   const rampY = (t) => THREE.MathUtils.lerp(stemTip.y, baseHood.y - 20, t);
 
@@ -30,11 +32,11 @@ export function createCockpit(stemTip, hood, { handleWidth, handleDrop, handleRe
       V(stemTip.x + 4, stemTip.y, side * (halfW - 38)),     // 肩の曲げ始め
       V(rampX(0.4), rampY(0.4), side * (halfW - 6)),        // 肩
       fromHood(-12, -20, z),                                // ブラケット取付部
-      fromHood(12, -46, z),
-      fromHood(14, -handleDrop * 0.62, z),
-      fromHood(-8, -handleDrop * 0.92, z),
-      fromHood(-42, -handleDrop, z),                        // 下ハン
-      fromHood(-100, -handleDrop + 4, z),                   // エンド
+      fromClamp(handleReach - 2, -31, z),
+      fromClamp(handleReach, -handleDrop * 0.6, z),         // 最も前に出る点
+      fromClamp(handleReach - 14, -handleDrop * 0.9, z),
+      fromClamp(handleReach - 42, -handleDrop, z),          // 下ハン
+      fromClamp(handleReach - 100, -handleDrop + 4, z),     // エンド
     ];
   };
 

@@ -242,10 +242,11 @@ export function computeRiderLandmarks(bike, setup, rider, hipSaddleOffsetY = 60)
   const hoodR = vecAdd(bike.Hood, { x: 0, y: 0, z: halfW });
   const hoodL = vecAdd(bike.Hood, { x: 0, y: 0, z: -halfW });
 
-  // 下ハンドル握り位置（cockpit.js の fromHood(-42, -handleDrop, z) を handleAngle+6 で回転）
+  // 下ハンドル握り位置（cockpit.js の fromClamp(handleReach - 42, -handleDrop, z) を handleAngle+6 で回転）
+  // ドロップはメーカー表記と同じく、クランプ中心から下ハン中心までの垂直距離
   const barAngleRad = deg2rad((setup.handleAngle || 0) + 6);
   const dx = setup.handleReach - 42;
-  const dy = 15 - (setup.handleDrop || 125);
+  const dy = -setup.handleDrop;
   const dropCenter = vecAdd(bike.StemTip, {
     x: dx * Math.cos(barAngleRad) - dy * Math.sin(barAngleRad),
     y: dx * Math.sin(barAngleRad) + dy * Math.cos(barAngleRad),

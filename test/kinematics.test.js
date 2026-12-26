@@ -148,3 +148,21 @@ test('同じ整数で表示される角度は、同じ色で判定される', ()
   assert.equal(statusByAngle.get('kneeMax 155°'), 'green');
   assert.equal(statusByAngle.get('kneeMax 156°'), 'yellow');
 });
+
+test('ハンドルのリーチとドロップは、クランプ中心からの距離と一致する', () => {
+  for (const [handleReach, handleDrop] of [[70, 115], [80, 125], [100, 150]]) {
+    // handleAngle -6 で組み込みの傾き6°を打ち消し、ハンドル自身の向きで測る
+    const setup = { handleReach, handleDrop, handleAngle: -6 };
+    const { bike } = simulate({ setup });
+    close(bike.Hood.x - bike.StemTip.x, handleReach, 0.01, 'リーチ');
+    const { landmarks } = simulate({ setup: { ...setup, gripMode: 'drops' } });
+    close(bike.StemTip.y - landmarks.hoodR.y, handleDrop, 0.01, 'ドロップ');
+  }
+});
+
+test('リーチが長いほどブラケットで、ドロップが深いほど下ハンで前傾が深くなる', () => {
+  const angle = (setup) => simulate({ setup }).rider.torsoAngle;
+  assert.ok(angle({ handleReach: 100 }) < angle({ handleReach: 70 }));
+  assert.ok(angle({ gripMode: 'drops', handleDrop: 145 }) < angle({ gripMode: 'drops', handleDrop: 110 }));
+  assert.equal(angle({ handleDrop: 145 }), angle({ handleDrop: 110 }));
+});

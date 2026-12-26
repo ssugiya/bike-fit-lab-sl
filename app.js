@@ -1174,6 +1174,8 @@ bindSlider('spacerHeight', state.setup, 'spacerHeight', ' mm');
 bindSlider('stemLength', state.setup, 'stemLength', ' mm');
 bindSlider('stemAngle', state.setup, 'stemAngle', '°');
 bindSlider('handleWidth', state.setup, 'handleWidth', ' mm');
+bindSlider('handleReach', state.setup, 'handleReach', ' mm');
+bindSlider('handleDrop', state.setup, 'handleDrop', ' mm');
 bindSlider('handleAngle', state.setup, 'handleAngle', '°');
 const gripModeSel = document.getElementById('inp-gripMode');
 if (gripModeSel) {
