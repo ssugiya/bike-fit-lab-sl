@@ -6976,30 +6976,6 @@
           "chainstayLength": 421,
           "forkOffset": 50,
           "crankLength": 172.5
-        },
-        "58": {
-          "stack": 639,
-          "reach": 385,
-          "headTubeAngle": 72.5,
-          "headTubeLength": 90,
-          "seatTubeAngle": 74,
-          "seatTubeLength": 525,
-          "bbDrop": 85,
-          "chainstayLength": 421,
-          "forkOffset": 55,
-          "crankLength": 175
-        },
-        "61": {
-          "stack": 662,
-          "reach": 392,
-          "headTubeAngle": 72.8,
-          "headTubeLength": 95,
-          "seatTubeAngle": 74,
-          "seatTubeLength": 555,
-          "bbDrop": 85,
-          "chainstayLength": 421,
-          "forkOffset": 55,
-          "crankLength": 175
         }
       }
     },
