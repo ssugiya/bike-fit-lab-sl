@@ -64,7 +64,7 @@ const state = {
     upperArmLength: 331,
     forearmLength: 260,
     torsoLength: 534,
-    torsoAngle: 42,
+    torsoAngle: 43,
     shoulderWidth: 400,
     crankAngle: 90,
     autoRotate: false,
@@ -422,6 +422,17 @@ function rebuildScene() {
       wheel.add(createTube(pHub, pRim, 1.2, spokeMat));
     }
 
+    // スプロケット（後輪の駆動側のみ）
+    if (hubPos === RearHub) {
+      [66, 52, 40, 28].forEach((radius, i) => {
+        const geo = new THREE.CylinderGeometry(radius, radius, 4, 16);
+        geo.rotateX(Math.PI / 2);
+        const cog = new THREE.Mesh(geo, spokeMat);
+        cog.position.z = 26 + i * 8; // +z がドライブ側
+        wheel.add(cog);
+      });
+    }
+
     bikeGroup.add(wheel);
     wheelGroups.push(wheel);
   });
@@ -611,6 +622,24 @@ function rebuildScene() {
   updatePedaling();
 }
 
+const crankMat = new THREE.MeshStandardMaterial({ color: 0x222630, roughness: 0.4, metalness: 0.7 });
+
+// BBから (end.x, end.y) へ伸びる、先細りのクランクアーム
+function createCrankArm(end, z) {
+  const len = Math.hypot(end.x, end.y);
+  const shape = new THREE.Shape(
+    [[-24, -12], [-12, -24], [12, -24], [len, -16], [len + 14, -8],
+    [len + 14, 8], [len, 16], [12, 24], [-12, 24], [-24, 12]]
+      .map(([x, y]) => new THREE.Vector2(x, y))
+  );
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 18, bevelEnabled: false });
+  geo.translate(0, 0, -9);
+  const mesh = new THREE.Mesh(geo, crankMat);
+  mesh.position.z = z;
+  mesh.rotation.z = Math.atan2(end.y, end.x);
+  return mesh;
+}
+
 /**
  * クランク・ペダル・脚IKのみを高速更新（毎フレーム呼び出し用）
  */
@@ -629,10 +658,13 @@ function updatePedaling() {
   const crankInward = 55;
   const crankEndR = new THREE.Vector3(PedalR.x, PedalR.y, pedalOffsetZ - crankInward);
   const crankEndL = new THREE.Vector3(PedalL.x, PedalL.y, -pedalOffsetZ + crankInward);
-  crankLegGroup.add(createTube(new THREE.Vector3(0, 0, pedalOffsetZ - crankInward - 10), crankEndR, 9, darkMetalMat));
-  crankLegGroup.add(createTube(new THREE.Vector3(0, 0, -pedalOffsetZ + crankInward + 10), crankEndL, 9, darkMetalMat));
-  crankLegGroup.add(createTube(crankEndR, PedalR, 5, darkMetalMat));
-  crankLegGroup.add(createTube(crankEndL, PedalL, 5, darkMetalMat));
+  const armZ = pedalOffsetZ - crankInward;
+  crankLegGroup.add(createCrankArm(PedalR, armZ));
+  crankLegGroup.add(createCrankArm(PedalL, -armZ));
+  // BBシャフトとペダル軸
+  crankLegGroup.add(createTube(new THREE.Vector3(0, 0, -armZ), new THREE.Vector3(0, 0, armZ), 14, crankMat));
+  crankLegGroup.add(createTube(crankEndR, PedalR, 8, crankMat));
+  crankLegGroup.add(createTube(crankEndL, PedalL, 8, crankMat));
 
   // 足首位置（ペダル軸 + ANKLE_OFFSET）
   const ankleR = toVec3(pedaling.ankleR);
