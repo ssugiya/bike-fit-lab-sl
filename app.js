@@ -22,6 +22,7 @@ import {
   DEFAULT_FRAME,
   DEFAULT_SETUP,
   DEFAULT_RIDER,
+  DEFAULT_COLORS,
   UPPER_ARM_SHARE,
   deriveFromHeight,
   changeCrankLength,
@@ -35,11 +36,8 @@ const toVec3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 // ==========================================
 let frameModels = [];
 const state = {
-  frameColor: '#ffea00',
-  frameColor2: '#111827',
+  ...DEFAULT_COLORS,
   frameColorMode: 'solid',
-  logoColor: '#111111',
-  barTapeColor: '#222630',
   frame: { ...DEFAULT_FRAME },
   setup: { ...DEFAULT_SETUP },
   rider: { ...DEFAULT_RIDER },
@@ -429,6 +427,10 @@ function rebuildScene() {
   twoTone.uIsVertical.value = isVertical ? 1 : 0;
   twoTone.uSplit.value = !isTwoTone ? SOLID_COLOR_SPLIT : isVertical ? f.stack * 0.52 : f.reach * 0.35;
   MATS.logo.color.set(state.logoColor);
+  MATS.jersey.color.set(state.jerseyColor);
+  MATS.shorts.color.set(state.shortsColor);
+  MATS.sock.color.set(state.sockColor);
+  MATS.shoe.color.set(state.shoeColor);
 
   // --- フレーム描画（全チューブを1つのメッシュにまとめる） ---
   const tubes = frameTubes(bike, { ...f, seatstayJoinPct: s.seatstayJoinPct ?? 85 });
@@ -523,7 +525,7 @@ function rebuildScene() {
   const headGeo = new THREE.IcosahedronGeometry(82, 0);
   headGeo.scale(1.08, 1.05, 0.88);
   headGroup.add(new THREE.Mesh(headGeo, MATS.skin));
-  headGroup.add(createHelmet());
+  headGroup.add(createHelmet(state.helmetColor));
   riderGroup.add(headGroup);
   riderGroup.add(createLimb(LIMBS.neck, ShoulderCenter, headGroup.position, MATS.skin));
 
@@ -597,6 +599,15 @@ function crankArmGeometry(len, z) {
   return geo.translate(0, 0, z - 9);
 }
 
+/** チェーンリングを支える4本の太い腕の1本。中心側が太く、外へ少し絞る */
+function spiderArmGeometry(angle, z) {
+  const shape = new THREE.Shape(
+    [[0, -27], [30, -25], [86, -17], [86, 17], [30, 25], [0, 27]].map(([x, y]) => new THREE.Vector2(x, y))
+  );
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 7, bevelEnabled: false });
+  return geo.translate(0, 0, z - 3.5).rotateZ(angle);
+}
+
 /** 寸法が変わったときだけ、クランクと脚のメッシュを作り直す */
 function buildCrankAndLegs(landmarks, fit) {
   disposeGroup(crankLegGroup);
@@ -619,8 +630,7 @@ function buildCrankAndLegs(landmarks, fit) {
     rod(14, 0, -armZ, armZ), // BBシャフト
     rod(8, s.crankLength, armZ, pedalOffsetZ), // ペダル軸
     rod(8, -s.crankLength, -pedalOffsetZ, -armZ),
-    new THREE.BoxGeometry(170, 20, 4).rotateZ(Math.PI / 4).translate(0, 0, 45), // チェーンリングを支える腕
-    new THREE.BoxGeometry(170, 20, 4).rotateZ(-Math.PI / 4).translate(0, 0, 45),
+    ...[45, 135, 225, 315].map((deg) => spiderArmGeometry(deg2rad(deg), 45)),
   ]), MATS.carbon));
   const chainring = new THREE.Mesh(annulusGeometry(80, 105, 4, 4, 32), MATS.chainring);
   chainring.position.z = 45;
@@ -1019,29 +1029,27 @@ frameSizeSelect.addEventListener('change', (e) => {
   if (model) applyFrameGeometry(model, sizeKey);
 });
 
+/** 色の入力欄を state に合わせる。2色目は塗り分けのときだけ表示する */
+function syncColorUI() {
+  Object.keys(DEFAULT_COLORS).forEach((key) => {
+    document.getElementById(`inp-${key}`).value = state[key];
+    document.getElementById(`val-${key}`).textContent = state[key];
+  });
+  document.getElementById('inp-frameColorMode').value = state.frameColorMode;
+  document.getElementById('row-frameColor2').hidden = state.frameColorMode === 'solid';
+}
+
 document.getElementById('inp-frameColorMode').addEventListener('change', (e) => {
   state.frameColorMode = e.target.value;
+  syncColorUI();
   rebuildScene();
 });
-document.getElementById('inp-frameColor').addEventListener('input', (e) => {
-  state.frameColor = e.target.value;
-  document.getElementById('val-frameColor').textContent = state.frameColor;
-  rebuildScene();
-});
-document.getElementById('inp-frameColor2').addEventListener('input', (e) => {
-  state.frameColor2 = e.target.value;
-  document.getElementById('val-frameColor2').textContent = state.frameColor2;
-  rebuildScene();
-});
-document.getElementById('inp-logoColor').addEventListener('input', (e) => {
-  state.logoColor = e.target.value;
-  document.getElementById('val-logoColor').textContent = state.logoColor;
-  rebuildScene();
-});
-document.getElementById('inp-barTapeColor').addEventListener('input', (e) => {
-  state.barTapeColor = e.target.value;
-  document.getElementById('val-barTapeColor').textContent = state.barTapeColor;
-  rebuildScene();
+Object.keys(DEFAULT_COLORS).forEach((key) => {
+  document.getElementById(`inp-${key}`).addEventListener('input', (e) => {
+    state[key] = e.target.value;
+    document.getElementById(`val-${key}`).textContent = state[key];
+    rebuildScene();
+  });
 });
 
 const markCustom = () => {
@@ -1133,6 +1141,7 @@ function animate(now = performance.now()) {
 
 // 起動時に state から全スライダーUIを同期
 function syncAllSlidersFromState() {
+  syncColorUI();
   Object.entries(state.frame).forEach(([k, v]) => {
     if (k === 'name') return;
     syncSliderUI(k, v, k.includes('Angle') ? '°' : ' mm');
@@ -1168,11 +1177,8 @@ function updateMemoryButtonsUI(activeSlot = null) {
 function saveMemorySlot(slot) {
   memorySlots[slot] = {
     label: state.frame.name || `M${slot}`,
-    frameColor: state.frameColor,
-    frameColor2: state.frameColor2,
+    ...Object.fromEntries(Object.keys(DEFAULT_COLORS).map((key) => [key, state[key]])),
     frameColorMode: state.frameColorMode,
-    logoColor: state.logoColor,
-    barTapeColor: state.barTapeColor,
     frameModel: frameModelSelect?.value || '',
     frameSize: frameSizeSelect?.value || '',
     frame: { ...state.frame },
@@ -1190,37 +1196,12 @@ function saveMemorySlot(slot) {
 function loadMemorySlot(slot) {
   const saved = memorySlots[slot];
   if (!saved) return;
-  if (saved.frameColor) state.frameColor = saved.frameColor;
-  if (saved.frameColor2) state.frameColor2 = saved.frameColor2;
+  // 色の項目がない以前の保存データは、その項目を初期の色で表示する
+  Object.entries(DEFAULT_COLORS).forEach(([key, color]) => { state[key] = saved[key] || color; });
   if (saved.frameColorMode) state.frameColorMode = saved.frameColorMode;
-  if (saved.logoColor) state.logoColor = saved.logoColor;
-  if (saved.barTapeColor) state.barTapeColor = saved.barTapeColor;
   Object.assign(state.frame, saved.frame);
   // 項目を持たない以前の保存データは、保存時の姿勢を維持する
   Object.assign(state.rider, LEGACY_RIDER, saved.rider);
-
-  const frameColorInp = document.getElementById('inp-frameColor');
-  const frameColorVal = document.getElementById('val-frameColor');
-  if (frameColorInp) frameColorInp.value = state.frameColor;
-  if (frameColorVal) frameColorVal.textContent = state.frameColor;
-
-  const frameColor2Inp = document.getElementById('inp-frameColor2');
-  const frameColor2Val = document.getElementById('val-frameColor2');
-  if (frameColor2Inp) frameColor2Inp.value = state.frameColor2;
-  if (frameColor2Val) frameColor2Val.textContent = state.frameColor2;
-
-  const frameColorModeSel = document.getElementById('inp-frameColorMode');
-  if (frameColorModeSel) frameColorModeSel.value = state.frameColorMode;
-
-  const logoColorInp = document.getElementById('inp-logoColor');
-  const logoColorVal = document.getElementById('val-logoColor');
-  if (logoColorInp) logoColorInp.value = state.logoColor;
-  if (logoColorVal) logoColorVal.textContent = state.logoColor;
-
-  const barTapeInp = document.getElementById('inp-barTapeColor');
-  const barTapeVal = document.getElementById('val-barTapeColor');
-  if (barTapeInp) barTapeInp.value = state.barTapeColor;
-  if (barTapeVal) barTapeVal.textContent = state.barTapeColor;
 
   const autoChk = document.getElementById('inp-autoRotate');
   if (autoChk) autoChk.checked = Boolean(state.rider.autoRotate);
@@ -1314,16 +1295,6 @@ function applyUrlParams() {
 
   const gmSel = document.getElementById('inp-gripMode');
   if (gmSel) gmSel.value = state.setup.gripMode;
-  const cmSel = document.getElementById('inp-frameColorMode');
-  if (cmSel) cmSel.value = state.frameColorMode;
-
-  ['frameColor', 'frameColor2', 'logoColor', 'barTapeColor'].forEach((id) => {
-    const inp = document.getElementById(`inp-${id}`);
-    const out = document.getElementById(`val-${id}`);
-    if (inp) inp.value = state[id];
-    if (out) out.textContent = state[id];
-  });
-
   syncAllSlidersFromState();
   rebuildScene();
 }

@@ -1,14 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { encodeShareParams, applyShareParams, LEGACY_RIDER } from '../share.js';
-import { DEFAULT_FRAME, DEFAULT_SETUP, DEFAULT_RIDER } from '../defaults.js';
+import { DEFAULT_FRAME, DEFAULT_SETUP, DEFAULT_RIDER, DEFAULT_COLORS } from '../defaults.js';
 
 const newState = () => ({
-  frameColor: '#ffea00',
-  frameColor2: '#111827',
+  ...DEFAULT_COLORS,
   frameColorMode: 'solid',
-  logoColor: '#111111',
-  barTapeColor: '#222630',
   frame: { ...DEFAULT_FRAME },
   setup: { ...DEFAULT_SETUP },
   rider: { ...DEFAULT_RIDER },
@@ -16,7 +13,9 @@ const newState = () => ({
 
 const editedState = () => {
   const s = newState();
-  Object.assign(s, { frameColor: '#ff0000', frameColor2: '#00ff00', frameColorMode: 'vertical', logoColor: '#0000ff', barTapeColor: '#ffffff' });
+  s.frameColorMode = 'vertical';
+  // 項目ごとに違う色にして、取り違えも見つける
+  Object.keys(DEFAULT_COLORS).forEach((key, i) => { s[key] = `#${String(i + 1).repeat(6)}`; });
   Object.assign(s.setup, {
     saddleHeight: 701, saddleSetback: -5, saddleLength: 245, spacerHeight: 0, stemLength: 120, stemAngle: -17, handleWidth: 380,
     handleReach: 72, handleDrop: 118, handleAngle: 3, crankLength: 167.5, rimHeight: 35, seatstayJoinPct: 70, gripMode: 'drops',
@@ -78,4 +77,12 @@ test('不正な値と未指定の項目は無視する', () => {
   const state = newState();
   applyShareParams(new URLSearchParams('sh=abc&gm=unknown&sl='), state);
   assert.deepEqual(state, newState());
+});
+
+test('衣装の色がない以前のURLは、その項目を初期の色のまま開く', () => {
+  const state = newState();
+  applyShareParams(new URLSearchParams('c=ff0000&bc=ffffff'), state);
+  assert.equal(state.frameColor, '#ff0000');
+  assert.equal(state.jerseyColor, DEFAULT_COLORS.jerseyColor);
+  assert.equal(state.helmetColor, DEFAULT_COLORS.helmetColor);
 });

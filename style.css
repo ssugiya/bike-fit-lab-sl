@@ -297,6 +297,50 @@ body {
   cursor: pointer;
 }
 
+/* カラータブ: 名前と色見本を1行に並べる */
+.color-heading {
+  margin: 20px 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.color-heading:first-child {
+  margin-top: 0;
+}
+
+.color-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.color-row[hidden] {
+  display: none;
+}
+
+.color-row label {
+  flex: 1;
+  margin-bottom: 0;
+  cursor: pointer;
+}
+
+.color-row .val {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.color-row input[type="color"] {
+  width: 44px;
+  height: 28px;
+  padding: 2px;
+  background: var(--bg-dark);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
 /* 比較メモリーバー */
 .memory-bar {
   display: grid;

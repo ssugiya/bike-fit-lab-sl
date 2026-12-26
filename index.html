@@ -129,9 +129,10 @@
       </div>
 
       <nav class="tabs">
-        <button class="tab-btn active" data-tab="rider">ライダー体型</button>
+        <button class="tab-btn active" data-tab="rider">体型</button>
         <button class="tab-btn" data-tab="frame">フレーム</button>
-        <button class="tab-btn" data-tab="parts">ポジション・パーツ</button>
+        <button class="tab-btn" data-tab="parts">パーツ</button>
+        <button class="tab-btn" data-tab="color">カラー</button>
       </nav>
 
       <div class="tab-content-wrapper">
@@ -194,30 +195,6 @@
           <div class="control-group">
             <label>フレームサイズ</label>
             <select id="inp-frameSize"></select>
-          </div>
-          <div class="control-group">
-            <label>カラーパターン</label>
-            <select id="inp-frameColorMode">
-              <option value="solid">単色</option>
-              <option value="vertical">上下ツートン</option>
-              <option value="horizontal">前後ツートン</option>
-            </select>
-          </div>
-          <div class="control-group">
-            <label>バイクカラー <span class="val" id="val-frameColor">#ffea00</span></label>
-            <input type="color" id="inp-frameColor" value="#ffea00" />
-          </div>
-          <div class="control-group">
-            <label>バイクカラー2 <span class="val" id="val-frameColor2">#111827</span></label>
-            <input type="color" id="inp-frameColor2" value="#111827" />
-          </div>
-          <div class="control-group">
-            <label>ロゴカラー <span class="val" id="val-logoColor">#111111</span></label>
-            <input type="color" id="inp-logoColor" value="#111111" />
-          </div>
-          <div class="control-group">
-            <label>バーテープカラー <span class="val" id="val-barTapeColor">#222630</span></label>
-            <input type="color" id="inp-barTapeColor" value="#222630" />
           </div>
           <details class="advanced-settings">
             <summary>詳細設定（ジオメトリ）</summary>
@@ -340,6 +317,56 @@
           <div class="control-group">
             <label>リムハイト <span class="val" id="val-rimHeight">50 mm</span></label>
             <input type="range" id="inp-rimHeight" min="20" max="80" step="1" value="50" />
+          </div>
+        </section>
+
+        <!-- タブ4: カラー -->
+        <section id="tab-color" class="tab-content">
+          <h2 class="color-heading" id="heading-bikeColors">バイク</h2>
+          <div class="control-group">
+            <label>カラーパターン</label>
+            <select id="inp-frameColorMode">
+              <option value="solid">単色</option>
+              <option value="vertical">上下ツートン</option>
+              <option value="horizontal">前後ツートン</option>
+            </select>
+          </div>
+          <div class="control-group color-row">
+            <label for="inp-frameColor">フレーム <span class="val" id="val-frameColor">#ffea00</span></label>
+            <input type="color" id="inp-frameColor" value="#ffea00" />
+          </div>
+          <div class="control-group color-row" id="row-frameColor2" hidden>
+            <label for="inp-frameColor2">フレーム（2色目） <span class="val" id="val-frameColor2">#111827</span></label>
+            <input type="color" id="inp-frameColor2" value="#111827" />
+          </div>
+          <div class="control-group color-row">
+            <label for="inp-logoColor">ロゴ <span class="val" id="val-logoColor">#111111</span></label>
+            <input type="color" id="inp-logoColor" value="#111111" />
+          </div>
+          <div class="control-group color-row">
+            <label for="inp-barTapeColor">バーテープ <span class="val" id="val-barTapeColor">#222630</span></label>
+            <input type="color" id="inp-barTapeColor" value="#222630" />
+          </div>
+          <h2 class="color-heading" id="heading-riderColors">ライダー</h2>
+          <div class="control-group color-row">
+            <label for="inp-helmetColor">ヘルメット <span class="val" id="val-helmetColor">#f1f2f3</span></label>
+            <input type="color" id="inp-helmetColor" value="#f1f2f3" />
+          </div>
+          <div class="control-group color-row">
+            <label for="inp-jerseyColor">ジャージ <span class="val" id="val-jerseyColor">#4d7c7a</span></label>
+            <input type="color" id="inp-jerseyColor" value="#4d7c7a" />
+          </div>
+          <div class="control-group color-row">
+            <label for="inp-shortsColor">パンツ <span class="val" id="val-shortsColor">#2f3947</span></label>
+            <input type="color" id="inp-shortsColor" value="#2f3947" />
+          </div>
+          <div class="control-group color-row">
+            <label for="inp-sockColor">ソックス <span class="val" id="val-sockColor">#eef0f2</span></label>
+            <input type="color" id="inp-sockColor" value="#eef0f2" />
+          </div>
+          <div class="control-group color-row">
+            <label for="inp-shoeColor">シューズ <span class="val" id="val-shoeColor">#3a424e</span></label>
+            <input type="color" id="inp-shoeColor" value="#3a424e" />
           </div>
         </section>
       </div>

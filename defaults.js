@@ -36,6 +36,19 @@ export const DEFAULT_SETUP = {
   qFactor: 150,
 };
 
+/** 色の初期値。共有URLとメモリーに含める項目もこの一覧に従う */
+export const DEFAULT_COLORS = {
+  frameColor: '#ffea00',
+  frameColor2: '#111827',
+  logoColor: '#111111',
+  barTapeColor: '#222630',
+  helmetColor: '#f1f2f3',
+  jerseyColor: '#4d7c7a',
+  shortsColor: '#2f3947',
+  sockColor: '#eef0f2',
+  shoeColor: '#3a424e',
+};
+
 export const DEFAULT_RIDER = {
   height: 1780,
   inseam: 810,

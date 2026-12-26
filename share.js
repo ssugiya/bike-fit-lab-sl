@@ -45,6 +45,11 @@ const URL_COLOR_KEYS = {
   c2: 'frameColor2',
   lc: 'logoColor',
   bc: 'barTapeColor',
+  hc: 'helmetColor',
+  jc: 'jerseyColor',
+  pc: 'shortsColor',
+  kc: 'sockColor',
+  oc: 'shoeColor',
 };
 
 // 前傾角のモードと股関節の位置を保存していなかった頃の値。以前のURLとメモリーの姿勢を保つために使う

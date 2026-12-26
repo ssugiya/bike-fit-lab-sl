@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { loftGeometry } from './meshes.js';
 
-const shellMat = new THREE.MeshStandardMaterial({ color: 0xf1f2f3, roughness: 0.5, metalness: 0.05, flatShading: true });
+const shellMat = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.05, flatShading: true });
 const ventMat = new THREE.MeshStandardMaterial({ color: 0x2b2d30, roughness: 0.9, flatShading: true });
 
 // 後ろ → 前の断面 [前後位置, 左右の半幅, 上端の高さ, 縁の高さ]。原点は頭の中心
@@ -54,7 +54,8 @@ const ventGeo = ventGeometry();
 [shellGeo, ventGeo].forEach((geo) => { geo.userData.shared = true; });
 
 /** ロード用ヘルメット（ローポリ）。頭の中心を原点に、+X を前として置く */
-export function createHelmet() {
+export function createHelmet(color) {
+  shellMat.color.set(color);
   const group = new THREE.Group();
   group.add(new THREE.Mesh(shellGeo, shellMat), new THREE.Mesh(ventGeo, ventMat));
   return group;
