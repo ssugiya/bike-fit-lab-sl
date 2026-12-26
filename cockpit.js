@@ -34,11 +34,13 @@ export function createCockpit(stemTip, hood, { handleWidth, handleDrop, handleRe
       V(stemTip.x + 4, stemTip.y, side * (halfW - 38)),     // 肩の曲げ始め
       V(rampX(0.4), rampY(0.4), side * (halfW - 6)),        // 肩
       fromHood(-12, -20, z),                                // ブラケット取付部
-      fromClamp(handleReach - 2, -31, z),
-      fromClamp(handleReach, -handleDrop * 0.6, z),         // 最も前に出る点
-      fromClamp(handleReach - 14, -handleDrop * 0.9, z),
-      fromClamp(handleReach - 42, -handleDrop, z),          // 下ハン
-      fromClamp(handleReach - 100, -handleDrop + 4, z),     // エンド
+      // コンパクト形状: 上寄りで最も前に出て、丸く後ろへ巻き込む
+      fromClamp(handleReach, -handleDrop * 0.36, z),        // 最も前に出る点
+      fromClamp(handleReach - 7, -handleDrop * 0.6, z),
+      fromClamp(handleReach - 25, -handleDrop * 0.82, z),
+      fromClamp(handleReach - 52, -handleDrop * 0.96, z),
+      fromClamp(handleReach - 82, -handleDrop, z),          // 下ハン
+      fromClamp(handleReach - 118, -handleDrop, z),         // エンド
     ];
   };
 

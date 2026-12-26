@@ -10,7 +10,7 @@ import {
   evaluateJointFit,
 } from './kinematics.js';
 import { createCockpit } from './cockpit.js';
-import { createHand } from './hands.js';
+import { createHand, createDropsHand } from './hands.js';
 import { createShoe } from './shoe.js';
 import { initLanguageSwitcher, formatFitWarning, getUnreachableText } from './i18n.js';
 import { createFork } from './fork.js';
@@ -535,7 +535,9 @@ function rebuildScene() {
       createLimb(LIMBS.upperArm, shoulder, elbow, armMat),
       createJoint(LIMBS.elbow, elbow, armMat),
       createLimb(LIMBS.forearm, elbow, wrist, armMat),
-      createHand(toVec3(grip), side, MATS.skin)
+      landmarks.gripUsed === 'drops'
+        ? createDropsHand(toVec3(grip), side, deg2rad((s.handleAngle || 0) + 6), MATS.skin)
+        : createHand(toVec3(grip), side, MATS.skin)
     );
   });
 

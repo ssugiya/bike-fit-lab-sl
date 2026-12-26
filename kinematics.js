@@ -207,6 +207,8 @@ export function solve2LinkIK3D(A, B, L1, L2, bendRefDir, extensionMargin = 0.5) 
 
 // ブラケット接点(Hood)から見た手首の位置 (mm)。ASSUMPTION: 実測して調整
 export const WRIST_OFFSET = { x: -50, y: 20 };
+// 下ハンでは、手首がバーの後ろ上に来る（描画用。長さは上とほぼ同じ）
+export const DROPS_WRIST_OFFSET = { x: -38, y: 38 };
 
 /**
  * ライダー上半身・骨格ランドマーク・腕IKの算出
@@ -252,7 +254,7 @@ export function computeRiderLandmarks(bike, setup, rider) {
   const hoodR = vecAdd(bike.Hood, { x: 0, y: 0, z: halfW });
   const hoodL = vecAdd(bike.Hood, { x: 0, y: 0, z: -halfW });
 
-  // 下ハンドル握り位置（cockpit.js の fromClamp(handleReach - 42, -handleDrop, z) を handleAngle+6 で回転）
+  // 下ハンドル握り位置（クランプ中心から前へ handleReach - 42、下へ handleDrop の点を handleAngle+6 で回転）
   // ドロップはメーカー表記と同じく、クランプ中心から下ハン中心までの垂直距離
   const barAngleRad = deg2rad((setup.handleAngle || 0) + 6);
   const dx = setup.handleReach - 42;
@@ -297,8 +299,9 @@ export function computeRiderLandmarks(bike, setup, rider) {
   };
   const gripR = reachableGrip(shoulderR, handR);
   const gripL = reachableGrip(shoulderL, handL);
-  const wristR = vecAdd(gripR, { ...WRIST_OFFSET, z: 0 });
-  const wristL = vecAdd(gripL, { ...WRIST_OFFSET, z: 0 });
+  const wristOffset = { ...(gripUsed === 'drops' ? DROPS_WRIST_OFFSET : WRIST_OFFSET), z: 0 };
+  const wristR = vecAdd(gripR, wristOffset);
+  const wristL = vecAdd(gripL, wristOffset);
   const elbowIK_R = armRes.ikR;
   const elbowIK_L = armRes.ikL;
   const armOverreach = armRes.overreach;
