@@ -45,54 +45,28 @@ body {
   height: 100%;
 }
 
-/* カメラ角度ギズモ (Blender風 XYZ 十字・右上) */
+/* 3Dギズモ (右上・カメラ連動) */
 .camera-gizmo {
   position: absolute;
-  top: 16px;
-  right: 16px;
-  display: grid;
-  grid-template-columns: repeat(3, 30px);
-  grid-template-rows: repeat(3, 30px);
-  gap: 3px;
-  padding: 6px;
-  border-radius: 50%;
-  background: rgba(24, 27, 36, 0.72);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--panel-border);
+  top: 12px;
+  right: 12px;
+  width: 112px;
+  height: 112px;
   z-index: 10;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-.camera-gizmo .cam-btn {
-  padding: 0;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  font-size: 11px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(30, 41, 59, 0.9);
-  color: var(--text-main);
-  border: 1px solid var(--panel-border);
-  cursor: pointer;
-  transition: all 0.15s ease;
+.camera-gizmo:active {
+  cursor: grabbing;
 }
 
-.camera-gizmo .gizmo-z { grid-column: 2; grid-row: 1; color: #60a5fa; }
-.camera-gizmo .gizmo-y { grid-column: 1; grid-row: 2; color: #4ade80; }
-.camera-gizmo .gizmo-3d { grid-column: 2; grid-row: 2; color: #e2e8f0; font-size: 10px; }
-.camera-gizmo .gizmo-x { grid-column: 3; grid-row: 2; color: #f87171; }
-
-.cam-btn:hover {
-  border-color: var(--accent);
-}
-
-.cam-btn.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-  font-weight: 700;
+#gizmo-canvas {
+  display: block;
+  width: 112px;
+  height: 112px;
 }
 
 /* HUDパネル (左上・縮小/再表示対応) */
