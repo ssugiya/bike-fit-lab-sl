@@ -321,6 +321,41 @@ export function computeRiderLandmarks(bike, setup, rider, hipSaddleOffsetY = 60)
 }
 
 /**
+ * 肘の屈曲角が目標値になる前傾角 (deg, 0.1°刻み) を求める。
+ * 起きた姿勢から倒していき、最初に目標へ達する角度を採用する。
+ * 範囲内に解がなければ、目標に最も近い角度を返す。
+ */
+export const TARGET_ELBOW_FLEX_DEG = 25; // ASSUMPTION: 肘の緑判定 15〜35° の中央
+export function solveTorsoAngle(bike, setup, rider, hipSaddleOffsetY = 60, minDeg = 20, maxDeg = 65) {
+  // 肘の角度を固定すると下ハンへの切替条件が成立しないため、グリップ「自動」はブラケット扱い
+  const gripSetup = setup.gripMode === 'auto' ? { ...setup, gripMode: 'hoods' } : setup;
+  const flexAt = (torsoAngle) =>
+    computeRiderLandmarks(bike, gripSetup, { ...rider, torsoAngle }, hipSaddleOffsetY).elbowFlexionDeg;
+
+  let best = maxDeg;
+  let bestFlex = flexAt(maxDeg);
+  if (bestFlex >= TARGET_ELBOW_FLEX_DEG) return maxDeg;
+  for (let deg = maxDeg - 1; deg >= minDeg; deg -= 1) {
+    const flex = flexAt(deg);
+    if (flex >= TARGET_ELBOW_FLEX_DEG) {
+      let lo = deg;
+      let hi = deg + 1;
+      for (let i = 0; i < 12; i++) {
+        const mid = (lo + hi) / 2;
+        if (flexAt(mid) >= TARGET_ELBOW_FLEX_DEG) lo = mid;
+        else hi = mid;
+      }
+      return Math.round(lo * 10) / 10;
+    }
+    if (flex > bestFlex) {
+      best = deg;
+      bestFlex = flex;
+    }
+  }
+  return best;
+}
+
+/**
  * クランク角度に応じた脚・足首・シューズの運動学計算
  */
 export function computePedalingFrame(setup, rider, landmarks, crankAngleDeg) {

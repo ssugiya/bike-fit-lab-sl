@@ -44,6 +44,10 @@
             <span class="hud-value" id="hud-reach">-- mm</span>
           </div>
           <div class="hud-row">
+            <span class="hud-label">上半身の前傾角</span>
+            <span class="hud-value" id="hud-torso">--°</span>
+          </div>
+          <div class="hud-row">
             <span class="hud-label">最大膝角度 (1周)</span>
             <span class="hud-value" id="hud-knee-max">--°</span>
           </div>
@@ -261,6 +265,12 @@
           <div class="control-group">
             <label>上半身の前傾角 <span class="val" id="val-torsoAngle">45°</span></label>
             <input type="range" id="inp-torsoAngle" min="20" max="65" step="1" value="45" />
+          </div>
+          <div class="control-group checkbox-group">
+            <label>
+              <input type="checkbox" id="inp-torsoAuto" checked />
+              前傾角をハンドル位置に合わせる
+            </label>
           </div>
           <div class="control-group">
             <label>グリップ位置</label>

@@ -46,6 +46,7 @@ const DICT = {
       seatstayJoinPct: 'シートステイ接合位置',
       autoRotate: 'ペダリング自動回転',
       torsoAngle: '上半身の前傾角',
+      torsoAuto: '前傾角をハンドル位置に合わせる',
       crankAngle: 'クランク回転角',
       saddleHeight: 'サドル高 (BB〜座面)',
       saddleSetback: 'サドル後退量',
@@ -105,6 +106,7 @@ const DICT = {
       seatstayJoinPct: 'Seatstay Junction',
       autoRotate: 'Auto Pedaling',
       torsoAngle: 'Torso Angle',
+      torsoAuto: 'Match torso angle to handlebar',
       crankAngle: 'Crank Angle',
       saddleHeight: 'Saddle Height',
       saddleSetback: 'Saddle Setback',
@@ -164,6 +166,7 @@ const DICT = {
       seatstayJoinPct: 'Jonction haubans',
       autoRotate: 'Pédalage auto',
       torsoAngle: 'Angle du buste',
+      torsoAuto: 'Adapter le buste au cintre',
       crankAngle: 'Angle manivelle',
       saddleHeight: 'Hauteur de selle',
       saddleSetback: 'Recul de selle',
@@ -223,6 +226,7 @@ const DICT = {
       seatstayJoinPct: 'Giunzione foderi',
       autoRotate: 'Pedalata auto',
       torsoAngle: 'Angolo busto',
+      torsoAuto: 'Adatta il busto al manubrio',
       crankAngle: 'Angolo pedivella',
       saddleHeight: 'Altezza sella',
       saddleSetback: 'Arretramento sella',
@@ -282,6 +286,7 @@ const DICT = {
       seatstayJoinPct: 'Unión tirantes',
       autoRotate: 'Pedaleo auto',
       torsoAngle: 'Ángulo del torso',
+      torsoAuto: 'Ajustar el torso al manillar',
       crankAngle: 'Ángulo biela',
       saddleHeight: 'Altura de sillín',
       saddleSetback: 'Retroceso sillín',
@@ -341,6 +346,7 @@ const DICT = {
       seatstayJoinPct: 'Sitzstreben-Ansatz',
       autoRotate: 'Auto-Pedalieren',
       torsoAngle: 'Oberkörperwinkel',
+      torsoAuto: 'Oberkörper an Lenker anpassen',
       crankAngle: 'Kurbelwinkel',
       saddleHeight: 'Sattelhöhe',
       saddleSetback: 'Sattelrückversatz',
@@ -400,6 +406,7 @@ const DICT = {
       seatstayJoinPct: 'Staande achtervork',
       autoRotate: 'Auto-trappen',
       torsoAngle: 'Romphoek',
+      torsoAuto: 'Romp aanpassen aan stuur',
       crankAngle: 'Crankhoek',
       saddleHeight: 'Zadelhoogte',
       saddleSetback: 'Zadelterugstand',
@@ -459,6 +466,7 @@ const DICT = {
       seatstayJoinPct: '后上叉连接位置',
       autoRotate: '自动踩踏',
       torsoAngle: '躯干角度',
+      torsoAuto: '躯干角度随车把调整',
       crankAngle: '曲柄角度',
       saddleHeight: '坐垫高度',
       saddleSetback: '坐垫后移',
@@ -518,6 +526,7 @@ const DICT = {
       seatstayJoinPct: '後上叉接合位置',
       autoRotate: '自動踩踏',
       torsoAngle: '軀幹角度',
+      torsoAuto: '軀幹角度隨車把調整',
       crankAngle: '曲柄角度',
       saddleHeight: '坐墊高度',
       saddleSetback: '坐墊後移',
@@ -577,6 +586,7 @@ const DICT = {
       seatstayJoinPct: '시트스테이 접합 위치',
       autoRotate: '자동 페달링',
       torsoAngle: '상체 각도',
+      torsoAuto: '상체 각도를 핸들바에 맞춤',
       crankAngle: '크랭크 각도',
       saddleHeight: '안장 높이',
       saddleSetback: '안장 셋백',
@@ -632,9 +642,9 @@ export function applyLanguage(lang) {
   setText('#hud-warning', t.hudWarning);
 
   const hudLabels = document.querySelectorAll('.hud-row .hud-label');
-  const hudKeys = ['hudDrop', 'hudReach', 'hudKneeMax', 'hudKneeMin', 'hudHipMin', 'hudKnee', 'hudElbow'];
+  const hudKeys = ['hudDrop', 'hudReach', 'hudTorso', 'hudKneeMax', 'hudKneeMin', 'hudHipMin', 'hudKnee', 'hudElbow'];
   hudKeys.forEach((k, i) => {
-    if (hudLabels[i]) hudLabels[i].textContent = t[k];
+    if (hudLabels[i]) hudLabels[i].textContent = k === 'hudTorso' ? t.labels.torsoAngle : t[k];
   });
 
   document.querySelectorAll('.mem-save-btn').forEach((btn) => {

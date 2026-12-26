@@ -4,6 +4,7 @@ import {
   deg2rad,
   computeBikeGeometry,
   computeRiderLandmarks,
+  solveTorsoAngle,
   computePedalingFrame,
   evaluateJointFit,
 } from './kinematics.js';
@@ -77,6 +78,7 @@ const state = {
     forearmLength: 313,
     torsoLength: 534,
     torsoAngle: 45,
+    torsoMode: 'auto', // 'auto' = 肘の角度から前傾角を逆算 / 'manual' = スライダーの値
     shoulderWidth: 400,
     crankAngle: 90,
     autoRotate: false,
@@ -283,6 +285,63 @@ function createLimb(p1, p2, r1, r2, material) {
   group.add(jointMesh);
 
   return group;
+}
+
+/**
+ * 股関節〜肩を結ぶ背骨の断面列。直線から背中側へふくらませ、前傾が深いほど丸める。
+ */
+function createSpineSections(hip, shoulder, torsoAngle) {
+  // [股関節からの割合, 前後の半径, 左右の半径]
+  const profile = [
+    [0, 72, 108], [0.16, 76, 107], [0.35, 82, 106], [0.48, 89, 114],
+    [0.6, 96, 121], [0.72, 102, 128], [0.86, 100, 132], [1, 94, 134],
+  ];
+  const lean = 1 - THREE.MathUtils.smoothstep(torsoAngle, 20, 65);
+  const bulge = THREE.MathUtils.lerp(15, 50, lean); // 背中のふくらみ (mm)。見た目で決めた値
+  const axis = shoulder.clone().sub(hip).normalize();
+  const back = new THREE.Vector3(-axis.y, axis.x, 0);
+  const points = profile.map(([t]) =>
+    hip.clone().lerp(shoulder, t).addScaledVector(back, bulge * Math.sin(Math.PI * t ** 1.2)));
+
+  return profile.map(([, rx, rz], i) => {
+    const prev = points[Math.max(0, i - 1)];
+    const next = points[Math.min(points.length - 1, i + 1)];
+    return { point: points[i], dir: next.clone().sub(prev).normalize(), rx, rz };
+  });
+}
+
+/**
+ * 断面を六角形でつなぐ胴体メッシュ。断面を共有するので、曲げても継ぎ目が開かない。
+ */
+function createTorsoLoft(sections, material) {
+  const SIDES = 6;
+  const positions = [];
+  const indices = [];
+  sections.forEach(({ point, dir, rx, rz }) => {
+    for (let i = 0; i < SIDES; i++) {
+      const a = (i / SIDES) * Math.PI * 2;
+      const f = Math.sin(a) * rx; // 腹側が正
+      positions.push(point.x + dir.y * f, point.y - dir.x * f, point.z + Math.cos(a) * rz);
+    }
+  });
+  for (let s = 0; s < sections.length - 1; s++) {
+    for (let i = 0; i < SIDES; i++) {
+      const next = (i + 1) % SIDES;
+      const a = s * SIDES + i;
+      const b = s * SIDES + next;
+      indices.push(a, b, a + SIDES, b, b + SIDES, a + SIDES);
+    }
+  }
+  // 両端のふた
+  const top = (sections.length - 1) * SIDES;
+  for (let i = 1; i < SIDES - 1; i++) {
+    indices.push(0, i + 1, i, top, top + i, top + i + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo, material);
 }
 
 // ペダリング更新用に共有する座標・マテリアル
@@ -539,6 +598,12 @@ function rebuildScene() {
   // ==========================================
   // 5. ライダー簡易3Dモデル（上半身・腕IK）
   // ==========================================
+  if (r.torsoMode === 'auto') {
+    r.torsoAngle = solveTorsoAngle(bike, s, r, HIP_SADDLE_OFFSET_Y);
+    syncSliderUI('torsoAngle', r.torsoAngle, '°');
+  }
+  document.getElementById('inp-torsoAuto').checked = r.torsoMode === 'auto';
+  document.getElementById('hud-torso').textContent = `${Math.round(r.torsoAngle)}°`;
   const landmarks = computeRiderLandmarks(bike, s, r, HIP_SADDLE_OFFSET_Y);
   const HipCenter = toVec3(landmarks.HipCenter);
   const ShoulderCenter = toVec3(landmarks.ShoulderCenter);
@@ -592,37 +657,17 @@ function rebuildScene() {
     : bodyLightMat;
 
   // 骨盤（幾何学ブロック）
-  const torsoRad = deg2rad(r.torsoAngle);
   const pelvisGeo = new THREE.CylinderGeometry(72, 62, 90, 6);
   pelvisGeo.scale(0.95, 1, 1.45);
   const pelvisMesh = new THREE.Mesh(pelvisGeo, pelvisMat);
   pelvisMesh.position.copy(HipCenter);
-  pelvisMesh.rotation.z = torsoRad - Math.PI / 2;
   riderGroup.add(pelvisMesh);
 
-  // 胴体（腰・胸をシンプルな幾何学多角柱で表現）
-  const spineNormal = new THREE.Vector3(-Math.sin(torsoRad), Math.cos(torsoRad), 0);
-  const WaistPos = HipCenter.clone().lerp(ShoulderCenter, 0.35).addScaledVector(spineNormal, 18);
-  const ChestPos = HipCenter.clone().lerp(ShoulderCenter, 0.72).addScaledVector(spineNormal, 24);
-
-  const addTorsoSegment = (p1, p2, rx1, rx2, rz1, rz2, mat) => {
-    const dir = new THREE.Vector3().subVectors(p2, p1);
-    const len = dir.length();
-    const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-    const geo = new THREE.CylinderGeometry(rx2, rx1, len, 6);
-    const avgZScale = ((rz1 + rz2) * 0.5) / ((rx1 + rx2) * 0.5);
-    geo.scale(1, 1, avgZScale);
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.copy(p1).lerp(p2, 0.5);
-    mesh.quaternion.copy(quat);
-    riderGroup.add(mesh);
-  };
-
-  const BeltPos = HipCenter.clone().lerp(WaistPos, 0.45);
-  addTorsoSegment(HipCenter, BeltPos, 72, 76, 108, 107, pelvisMat);
-  addTorsoSegment(BeltPos, WaistPos, 76, 82, 107, 106, torsoMat);
-  addTorsoSegment(WaistPos, ChestPos, 82, 102, 106, 128, torsoMat);
-  addTorsoSegment(ChestPos, ShoulderCenter, 102, 94, 128, 134, torsoMat);
+  // 胴体（前傾が深いほど背中が丸まる。見た目だけで、股関節・肩の位置は変えない）
+  const spine = createSpineSections(HipCenter, ShoulderCenter, r.torsoAngle);
+  pelvisMesh.rotation.z = Math.atan2(spine[0].dir.y, spine[0].dir.x) - Math.PI / 2;
+  riderGroup.add(createTorsoLoft(spine.slice(0, 2), pelvisMat));
+  riderGroup.add(createTorsoLoft(spine.slice(1), torsoMat));
 
   // 首（非表示・頭の位置計算のみ維持）
   const neckBase = ShoulderCenter.clone().add(new THREE.Vector3(12, 14, 0));
@@ -1010,7 +1055,13 @@ bindSlider('forearmLength', state.rider, 'forearmLength', ' mm', (v) => {
   syncSliderUI('armLength', state.rider.armLength, ' mm');
 });
 bindSlider('torsoLength', state.rider, 'torsoLength', ' mm');
-bindSlider('torsoAngle', state.rider, 'torsoAngle', '°');
+bindSlider('torsoAngle', state.rider, 'torsoAngle', '°', () => {
+  state.rider.torsoMode = 'manual';
+});
+document.getElementById('inp-torsoAuto').addEventListener('change', (e) => {
+  state.rider.torsoMode = e.target.checked ? 'auto' : 'manual';
+  rebuildScene();
+});
 bindSlider('crankAngle', state.rider, 'crankAngle', '°');
 
 document.getElementById('inp-autoRotate').addEventListener('change', (e) => {
@@ -1275,7 +1326,8 @@ function loadMemorySlot(slot) {
   if (saved.logoColor) state.logoColor = saved.logoColor;
   if (saved.barTapeColor) state.barTapeColor = saved.barTapeColor;
   Object.assign(state.frame, saved.frame);
-  Object.assign(state.rider, saved.rider);
+  // モードを持たない以前の保存データは、保存時の前傾角を維持する
+  Object.assign(state.rider, { torsoMode: 'manual' }, saved.rider);
 
   const frameColorInp = document.getElementById('inp-frameColor');
   const frameColorVal = document.getElementById('val-frameColor');
@@ -1409,6 +1461,7 @@ function buildShareUrl() {
   params.set('lc', state.logoColor.replace('#', ''));
   params.set('bc', state.barTapeColor.replace('#', ''));
   params.set('gm', state.setup.gripMode || 'hoods');
+  params.set('tm', state.rider.torsoMode);
 
   if (frameSizeSelect?.value === 'custom') {
     Object.entries(URL_FRAME_KEYS).forEach(([shortKey, key]) => {
@@ -1485,6 +1538,8 @@ function applyUrlParams() {
     const val = params.get(shortKey);
     if (val !== null && !Number.isNaN(parseFloat(val))) state.rider[key] = parseFloat(val);
   });
+  // tm がない以前の共有URLは、共有時の前傾角を維持する
+  if (params.has('ta')) state.rider.torsoMode = params.get('tm') === 'auto' ? 'auto' : 'manual';
 
   syncAllSlidersFromState();
   rebuildScene();
