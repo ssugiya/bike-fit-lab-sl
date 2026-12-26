@@ -58,7 +58,15 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
+Run the tests (Node.js 22 or later, no dependencies to install):
+
+```bash
+npm test
+```
+
 - `app.js` — UI and 3D rendering
+- `defaults.js` — default setup and height-based rider proportions
+- `share.js` — share URL encoding
 - `kinematics.js` — geometry math, IK, joint-fit evaluation
 - `frames.json` — frame geometry database
 

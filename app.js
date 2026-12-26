@@ -13,6 +13,15 @@ import { createHand } from './hands.js';
 import { createShoe } from './shoe.js';
 import { initLanguageSwitcher, formatFitWarning, getUnreachableText } from './i18n.js';
 import { createFork } from './fork.js';
+import {
+  DEFAULT_FRAME,
+  DEFAULT_SETUP,
+  DEFAULT_RIDER,
+  HIP_SADDLE_OFFSET_Y,
+  UPPER_ARM_SHARE,
+  deriveFromHeight,
+} from './defaults.js';
+import { encodeShareParams, applyShareParams } from './share.js';
 
 const toVec3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
@@ -20,29 +29,6 @@ const toVec3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 // 1. データ構造・初期値・プリセット
 // ==========================================
 let frameModels = [];
-const DEFAULT_FRAME = {
-  name: 'Specialized Tarmac SL8 (54)',
-  stack: 544,
-  reach: 384,
-  headTubeAngle: 73.0,
-  headTubeLength: 137,
-  seatTubeAngle: 74.0,
-  seatTubeLength: 473,
-  bbDrop: 72,
-  chainstayLength: 410,
-  forkOffset: 44,
-};
-
-// 解剖学的オフセット定数（調整可能）
-const HIP_SADDLE_OFFSET_Y = 60;
-
-// 身長に対する腕の長さの比率。前腕は「肘〜手首」+「手首〜握り」で、入力定義の「肘〜握り」に合わせる。
-const UPPER_ARM_RATIO = 0.186;
-const ELBOW_TO_WRIST_RATIO = 0.146;
-const WRIST_TO_GRIP_RATIO = 0.030; // ASSUMPTION: 身長1780mmで約54mm (WRIST_OFFSET の長さ)。実測して調整
-const FOREARM_RATIO = ELBOW_TO_WRIST_RATIO + WRIST_TO_GRIP_RATIO;
-const UPPER_ARM_SHARE = UPPER_ARM_RATIO / (UPPER_ARM_RATIO + FOREARM_RATIO);
-
 const state = {
   frameColor: '#ffea00',
   frameColor2: '#111827',
@@ -50,39 +36,8 @@ const state = {
   logoColor: '#111111',
   barTapeColor: '#222630',
   frame: { ...DEFAULT_FRAME },
-  setup: {
-    wheelOuterRadius: 339, // 700x28C (タイヤ幅28mm)
-    rimOuterRadius: 311,   // 700C標準
-    rimHeight: 50,
-    crankLength: 170,
-    saddleHeight: 720,
-    saddleSetback: 50, // シートチューブ延長線から後方へのオフセット (mm)
-    spacerHeight: 20,
-    stemLength: 100,
-    stemAngle: -6,
-    handleReach: 80,
-    handleAngle: 0,
-    gripMode: 'hoods',
-    seatstayJoinPct: 85,
-    handleDrop: 125,
-    handleWidth: 400,
-    qFactor: 150,
-  },
-  rider: {
-    height: 1780,
-    inseam: 810,
-    thighLength: 437,
-    shinLength: 437,
-    armLength: 644,
-    upperArmLength: 331,
-    forearmLength: 313,
-    torsoLength: 534,
-    torsoAngle: 45,
-    torsoMode: 'auto', // 'auto' = 肘の角度から前傾角を逆算 / 'manual' = スライダーの値
-    shoulderWidth: 400,
-    crankAngle: 90,
-    autoRotate: false,
-  },
+  setup: { ...DEFAULT_SETUP },
+  rider: { ...DEFAULT_RIDER },
 };
 
 // ==========================================
@@ -1015,14 +970,9 @@ function syncSliderUI(id, value, unit) {
 
 // ライダー体型
 bindSlider('height', state.rider, 'height', ' mm', (h) => {
-  state.rider.inseam = Math.round(h * 0.455);
-  state.rider.thighLength = Math.round(state.rider.inseam * 0.54);
-  state.rider.shinLength = Math.round(state.rider.inseam * 0.54);
-  state.rider.upperArmLength = Math.round(h * UPPER_ARM_RATIO);
-  state.rider.forearmLength = Math.round(h * FOREARM_RATIO);
-  state.rider.armLength = state.rider.upperArmLength + state.rider.forearmLength;
-  state.rider.torsoLength = Math.round(h * 0.30);
-  state.setup.saddleHeight = Math.round(state.rider.inseam * 0.885);
+  const derived = deriveFromHeight(h);
+  Object.assign(state.rider, derived.rider);
+  Object.assign(state.setup, derived.setup);
   syncSliderUI('inseam', state.rider.inseam, ' mm');
   syncSliderUI('thighLength', state.rider.thighLength, ' mm');
   syncSliderUI('shinLength', state.rider.shinLength, ' mm');
@@ -1417,64 +1367,11 @@ if (hudPanelEl && hudToggleBtn) {
 }
 
 // 共有URLの生成 & 読み込み
-const URL_SETUP_KEYS = {
-  sh: 'saddleHeight',
-  sb: 'saddleSetback',
-  sp: 'spacerHeight',
-  sl: 'stemLength',
-  sa: 'stemAngle',
-  hw: 'handleWidth',
-  ha: 'handleAngle',
-  cl: 'crankLength',
-  rh: 'rimHeight',
-  ss: 'seatstayJoinPct',
-};
-const URL_RIDER_KEYS = {
-  h: 'height',
-  in: 'inseam',
-  th: 'thighLength',
-  sn: 'shinLength',
-  al: 'armLength',
-  ua: 'upperArmLength',
-  fa: 'forearmLength',
-  tl: 'torsoLength',
-  ta: 'torsoAngle',
-};
-const URL_FRAME_KEYS = {
-  st: 'stack',
-  rc: 'reach',
-  hta: 'headTubeAngle',
-  htl: 'headTubeLength',
-  sta: 'seatTubeAngle',
-  bbd: 'bbDrop',
-  cs: 'chainstayLength',
-  fo: 'forkOffset',
-};
-
 function buildShareUrl() {
-  const params = new URLSearchParams();
-  if (frameModelSelect?.value) params.set('m', frameModelSelect.value);
-  if (frameSizeSelect?.value) params.set('sz', frameSizeSelect.value);
-  params.set('c', state.frameColor.replace('#', ''));
-  params.set('c2', state.frameColor2.replace('#', ''));
-  params.set('cm', state.frameColorMode);
-  params.set('lc', state.logoColor.replace('#', ''));
-  params.set('bc', state.barTapeColor.replace('#', ''));
-  params.set('gm', state.setup.gripMode || 'hoods');
-  params.set('tm', state.rider.torsoMode);
-
-  if (frameSizeSelect?.value === 'custom') {
-    Object.entries(URL_FRAME_KEYS).forEach(([shortKey, key]) => {
-      if (state.frame[key] !== undefined) params.set(shortKey, String(state.frame[key]));
-    });
-  }
-  Object.entries(URL_SETUP_KEYS).forEach(([shortKey, key]) => {
-    if (state.setup[key] !== undefined) params.set(shortKey, String(state.setup[key]));
+  const params = encodeShareParams(state, {
+    modelId: frameModelSelect?.value,
+    sizeKey: frameSizeSelect?.value,
   });
-  Object.entries(URL_RIDER_KEYS).forEach(([shortKey, key]) => {
-    if (state.rider[key] !== undefined) params.set(shortKey, String(state.rider[key]));
-  });
-
   const url = new URL(window.location.href);
   url.search = params.toString();
   return url.toString();
@@ -1484,62 +1381,28 @@ function applyUrlParams() {
   const params = new URLSearchParams(window.location.search);
   if (![...params.keys()].length) return;
 
+  // フレームの寸法とサイズ別の初期値を先に適用し、共有された設定で上書きする
   const modelId = params.get('m');
   const sizeKey = params.get('sz');
   if (modelId && frameModelSelect && frameModels.some((m) => m.id === modelId)) {
     frameModelSelect.value = modelId;
     populateFrameSizes(modelId, sizeKey && sizeKey !== 'custom' ? sizeKey : null);
   }
-  if (sizeKey === 'custom' && frameSizeSelect) {
-    frameSizeSelect.value = 'custom';
-    Object.entries(URL_FRAME_KEYS).forEach(([shortKey, key]) => {
-      const val = params.get(shortKey);
-      if (val !== null && !Number.isNaN(parseFloat(val))) state.frame[key] = parseFloat(val);
-    });
-  }
+  if (sizeKey === 'custom' && frameSizeSelect) frameSizeSelect.value = 'custom';
 
-  const c = params.get('c');
-  const c2 = params.get('c2');
-  const cm = params.get('cm');
-  const gm = params.get('gm');
-  const lc = params.get('lc');
-  const bc = params.get('bc');
-  if (c) state.frameColor = c.startsWith('#') ? c : `#${c}`;
-  if (c2) state.frameColor2 = c2.startsWith('#') ? c2 : `#${c2}`;
-  if (cm) state.frameColorMode = cm;
-  if (gm && ['hoods', 'drops', 'auto'].includes(gm)) {
-    state.setup.gripMode = gm;
-    const gmSel = document.getElementById('inp-gripMode');
-    if (gmSel) gmSel.value = gm;
-  }
-  if (lc) state.logoColor = lc.startsWith('#') ? lc : `#${lc}`;
-  if (bc) state.barTapeColor = bc.startsWith('#') ? bc : `#${bc}`;
+  applyShareParams(params, state);
 
+  const gmSel = document.getElementById('inp-gripMode');
+  if (gmSel) gmSel.value = state.setup.gripMode;
   const cmSel = document.getElementById('inp-frameColorMode');
   if (cmSel) cmSel.value = state.frameColorMode;
 
-  [
-    ['frameColor', state.frameColor],
-    ['frameColor2', state.frameColor2],
-    ['logoColor', state.logoColor],
-    ['barTapeColor', state.barTapeColor],
-  ].forEach(([id, val]) => {
+  ['frameColor', 'frameColor2', 'logoColor', 'barTapeColor'].forEach((id) => {
     const inp = document.getElementById(`inp-${id}`);
     const out = document.getElementById(`val-${id}`);
-    if (inp) inp.value = val;
-    if (out) out.textContent = val;
+    if (inp) inp.value = state[id];
+    if (out) out.textContent = state[id];
   });
-
-  Object.entries(URL_SETUP_KEYS).forEach(([shortKey, key]) => {
-    const val = params.get(shortKey);
-    if (val !== null && !Number.isNaN(parseFloat(val))) state.setup[key] = parseFloat(val);
-  });
-  Object.entries(URL_RIDER_KEYS).forEach(([shortKey, key]) => {
-    const val = params.get(shortKey);
-    if (val !== null && !Number.isNaN(parseFloat(val))) state.rider[key] = parseFloat(val);
-  });
-  // tm がない以前の共有URLは、共有時の前傾角を維持する
-  if (params.has('ta')) state.rider.torsoMode = params.get('tm') === 'auto' ? 'auto' : 'manual';
 
   syncAllSlidersFromState();
   rebuildScene();

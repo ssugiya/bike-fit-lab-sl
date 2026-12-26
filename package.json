@@ -1,0 +1,8 @@
+{
+  "name": "bike-fit-lab-sl",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

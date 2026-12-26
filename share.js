@@ -1,0 +1,89 @@
+// ==========================================
+// 共有URLのパラメータと state の相互変換（DOM に依存しない）
+// ==========================================
+
+const URL_SETUP_KEYS = {
+  sh: 'saddleHeight',
+  sb: 'saddleSetback',
+  sp: 'spacerHeight',
+  sl: 'stemLength',
+  sa: 'stemAngle',
+  hw: 'handleWidth',
+  ha: 'handleAngle',
+  cl: 'crankLength',
+  rh: 'rimHeight',
+  ss: 'seatstayJoinPct',
+};
+const URL_RIDER_KEYS = {
+  h: 'height',
+  in: 'inseam',
+  th: 'thighLength',
+  sn: 'shinLength',
+  al: 'armLength',
+  ua: 'upperArmLength',
+  fa: 'forearmLength',
+  tl: 'torsoLength',
+  ta: 'torsoAngle',
+};
+const URL_FRAME_KEYS = {
+  st: 'stack',
+  rc: 'reach',
+  hta: 'headTubeAngle',
+  htl: 'headTubeLength',
+  sta: 'seatTubeAngle',
+  bbd: 'bbDrop',
+  cs: 'chainstayLength',
+  fo: 'forkOffset',
+};
+const URL_COLOR_KEYS = {
+  c: 'frameColor',
+  c2: 'frameColor2',
+  lc: 'logoColor',
+  bc: 'barTapeColor',
+};
+
+const writeNumbers = (params, keys, source) => {
+  Object.entries(keys).forEach(([shortKey, key]) => {
+    if (source[key] !== undefined) params.set(shortKey, String(source[key]));
+  });
+};
+
+const readNumbers = (params, keys, target) => {
+  Object.entries(keys).forEach(([shortKey, key]) => {
+    const val = parseFloat(params.get(shortKey));
+    if (!Number.isNaN(val)) target[key] = val;
+  });
+};
+
+export function encodeShareParams(state, { modelId, sizeKey } = {}) {
+  const params = new URLSearchParams();
+  if (modelId) params.set('m', modelId);
+  if (sizeKey) params.set('sz', sizeKey);
+  Object.entries(URL_COLOR_KEYS).forEach(([shortKey, key]) => {
+    params.set(shortKey, state[key].replace('#', ''));
+  });
+  params.set('cm', state.frameColorMode);
+  params.set('gm', state.setup.gripMode || 'hoods');
+  params.set('tm', state.rider.torsoMode);
+  if (sizeKey === 'custom') writeNumbers(params, URL_FRAME_KEYS, state.frame);
+  writeNumbers(params, URL_SETUP_KEYS, state.setup);
+  writeNumbers(params, URL_RIDER_KEYS, state.rider);
+  return params;
+}
+
+/**
+ * パラメータにある値だけを state に書き込む。モデルとサイズの選択は呼び出し側で先に行う。
+ */
+export function applyShareParams(params, state) {
+  Object.entries(URL_COLOR_KEYS).forEach(([shortKey, key]) => {
+    const val = params.get(shortKey);
+    if (val) state[key] = val.startsWith('#') ? val : `#${val}`;
+  });
+  if (params.get('cm')) state.frameColorMode = params.get('cm');
+  if (['hoods', 'drops', 'auto'].includes(params.get('gm'))) state.setup.gripMode = params.get('gm');
+  if (params.get('sz') === 'custom') readNumbers(params, URL_FRAME_KEYS, state.frame);
+  readNumbers(params, URL_SETUP_KEYS, state.setup);
+  readNumbers(params, URL_RIDER_KEYS, state.rider);
+  // tm がない以前の共有URLは、共有時の前傾角を維持する
+  if (params.has('ta')) state.rider.torsoMode = params.get('tm') === 'auto' ? 'auto' : 'manual';
+}

@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { encodeShareParams, applyShareParams } from '../share.js';
+import { DEFAULT_FRAME, DEFAULT_SETUP, DEFAULT_RIDER } from '../defaults.js';
+
+const newState = () => ({
+  frameColor: '#ffea00',
+  frameColor2: '#111827',
+  frameColorMode: 'solid',
+  logoColor: '#111111',
+  barTapeColor: '#222630',
+  frame: { ...DEFAULT_FRAME },
+  setup: { ...DEFAULT_SETUP },
+  rider: { ...DEFAULT_RIDER },
+});
+
+const editedState = () => {
+  const s = newState();
+  Object.assign(s, { frameColor: '#ff0000', frameColor2: '#00ff00', frameColorMode: 'vertical', logoColor: '#0000ff', barTapeColor: '#ffffff' });
+  Object.assign(s.setup, {
+    saddleHeight: 701, saddleSetback: -5, spacerHeight: 0, stemLength: 120, stemAngle: -17, handleWidth: 380,
+    handleAngle: 3, crankLength: 167.5, rimHeight: 35, seatstayJoinPct: 70, gripMode: 'drops',
+  });
+  Object.assign(s.rider, {
+    height: 1700, inseam: 780, thighLength: 420, shinLength: 415, armLength: 610, upperArmLength: 315,
+    forearmLength: 295, torsoLength: 505, torsoAngle: 41.3, torsoMode: 'manual',
+  });
+  return s;
+};
+
+const roundTrip = (state, selection) => {
+  const restored = newState();
+  applyShareParams(new URLSearchParams(encodeShareParams(state, selection).toString()), restored);
+  return restored;
+};
+
+test('共有URLで設定・体型・色がすべて復元される', () => {
+  const source = editedState();
+  assert.deepEqual(roundTrip(source, { modelId: 'tarmac_sl8', sizeKey: '54' }), source);
+});
+
+test('前傾角の自動モードが復元される', () => {
+  const source = editedState();
+  source.rider.torsoMode = 'auto';
+  assert.equal(roundTrip(source, {}).rider.torsoMode, 'auto');
+});
+
+test('カスタム寸法のときだけフレームの値をURLに含める', () => {
+  const source = editedState();
+  Object.assign(source.frame, {
+    stack: 560.5, reach: 390, headTubeAngle: 72.25, headTubeLength: 150,
+    seatTubeAngle: 73.5, bbDrop: 70, chainstayLength: 415, forkOffset: 47,
+  });
+  assert.deepEqual(roundTrip(source, { sizeKey: 'custom' }).frame, source.frame);
+  assert.deepEqual(roundTrip(source, { modelId: 'tarmac_sl8', sizeKey: '54' }).frame, DEFAULT_FRAME);
+});
+
+test('モードがない以前のURLは、手動として前傾角を維持する', () => {
+  const state = newState();
+  applyShareParams(new URLSearchParams('ta=38&sh=717'), state);
+  assert.equal(state.rider.torsoMode, 'manual');
+  assert.equal(state.rider.torsoAngle, 38);
+  assert.equal(state.setup.saddleHeight, 717);
+});
+
+test('不正な値と未指定の項目は無視する', () => {
+  const state = newState();
+  applyShareParams(new URLSearchParams('sh=abc&gm=unknown&sl='), state);
+  assert.deepEqual(state, newState());
+});

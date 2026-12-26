@@ -1,0 +1,122 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { solve2LinkIK3D, TARGET_ELBOW_FLEX_DEG } from '../kinematics.js';
+import { DEFAULT_SETUP } from '../defaults.js';
+import { simulate, simulateHeight, distance, assertClose } from './helpers.js';
+
+const close = (...args) => assertClose(assert, ...args);
+const BODIES = [
+  [1500, '44'], [1650, '49'], [1780, '54'], [1850, '58'], [1950, '61'],
+].map(([height, size]) => ({ name: `${height}mm / ${size}`, sim: simulateHeight(height, 'tarmac_sl8', size) }));
+
+test('2リンクIK: 3-4-5の直角三角形を解ける', () => {
+  const ik = solve2LinkIK3D({ x: 0, y: 0, z: 0 }, { x: 500, y: 0, z: 0 }, 300, 400, { x: 0, y: 1, z: 0 });
+  close(ik.interiorAngleDeg, 90, 1e-6, '関節の内角');
+  close(ik.C.x, 180, 1e-6, '関節のX');
+  close(ik.C.y, 240, 1e-6, '関節のY');
+});
+
+test('2リンクIK: 届かない目標は到達不可になる', () => {
+  const ik = solve2LinkIK3D({ x: 0, y: 0, z: 0 }, { x: 701, y: 0, z: 0 }, 300, 400, { x: 0, y: 1, z: 0 });
+  assert.equal(ik.overreach, true);
+});
+
+test('骨と足の長さは1周を通して一定', () => {
+  for (const { name, sim } of BODIES) {
+    const { rider, landmarks } = sim;
+    const foot = distance(sim.pedalAt(0).ankleR, sim.pedalAt(0).shoeOriginR);
+    for (let deg = 0; deg < 360; deg += 5) {
+      const p = sim.pedalAt(deg);
+      for (const side of ['R', 'L']) {
+        const at = `${name} クランク${deg}° ${side}`;
+        const knee = p[`kneeIK_${side}`].C;
+        close(distance(landmarks[`hip${side}`], knee), rider.thighLength, 0.01, `${at} 大腿`);
+        close(distance(knee, p[`ankle${side}`]), rider.shinLength, 0.01, `${at} 下腿`);
+        close(distance(p[`ankle${side}`], p[`shoeOrigin${side}`]), foot, 0.01, `${at} 足`);
+      }
+    }
+    for (const side of ['R', 'L']) {
+      const elbow = landmarks[`elbowIK_${side}`].C;
+      close(distance(landmarks[`shoulder${side}`], elbow), rider.upperArmLength, 0.01, `${name} 上腕`);
+      close(distance(elbow, landmarks[`grip${side}`]), rider.forearmLength, 0.01, `${name} 前腕`);
+    }
+  }
+});
+
+test('ペダルに届かなくても脚と足の長さは変わらない', () => {
+  const sim = simulate({ setup: { saddleHeight: 820 } });
+  assert.equal(sim.fit.legOverreach, true);
+  assert.equal(sim.fit.items.find((i) => i.key === 'kneeMax').status, 'red');
+  const foot = distance(sim.pedalAt(270).ankleR, sim.pedalAt(270).shoeOriginR);
+  for (let deg = 0; deg < 360; deg += 5) {
+    const p = sim.pedalAt(deg);
+    close(distance(p.kneeIK_R.C, p.ankleR), sim.rider.shinLength, 0.01, `クランク${deg}° 下腿`);
+    close(distance(p.ankleR, p.shoeOriginR), foot, 0.01, `クランク${deg}° 足`);
+  }
+});
+
+test('左右の脚は半周ずれで対称に動く', () => {
+  const sim = simulate();
+  for (let deg = 0; deg < 360; deg += 15) {
+    const a = sim.pedalAt(deg);
+    const b = sim.pedalAt(deg + 180);
+    close(a.kneeIK_R.interiorAngleDeg, b.kneeIK_L.interiorAngleDeg, 1e-6, `クランク${deg}° 膝角度`);
+    close(a.kneeIK_R.C.x, b.kneeIK_L.C.x, 1e-6, `クランク${deg}° 膝X`);
+    close(a.kneeIK_R.C.z, -b.kneeIK_L.C.z, 1e-6, `クランク${deg}° 膝Z`);
+  }
+});
+
+test('サドル高はBBから座面中央までの直線距離と一致する', () => {
+  for (const saddleSetback of [-30, 0, 50, 100]) {
+    const { bike } = simulate({ setup: { saddleSetback } });
+    close(distance(bike.BB, bike.Saddle), DEFAULT_SETUP.saddleHeight, 0.01, `後退量${saddleSetback}`);
+  }
+});
+
+test('腕長より遠い握りは、ブラケットでも下ハンでも到達不可になる', () => {
+  for (const gripMode of ['hoods', 'drops']) {
+    const base = simulate({ setup: { gripMode }, rider: { torsoMode: 'manual' } });
+    const reach = distance(base.landmarks.shoulderR, base.landmarks.hoodR);
+    for (const [margin, expected] of [[-5, true], [5, false]]) {
+      const forearmLength = reach + margin - base.rider.upperArmLength;
+      const { landmarks } = simulate({ setup: { gripMode }, rider: { torsoMode: 'manual', forearmLength } });
+      assert.equal(landmarks.armOverreach, expected, `${gripMode} 余裕${margin}mm`);
+    }
+  }
+});
+
+test('自動の前傾角は肘を目標の角度に合わせる', () => {
+  for (const { name, sim } of BODIES) {
+    close(sim.fit.elbowFlexDeg, TARGET_ELBOW_FLEX_DEG, 1, name);
+  }
+  for (const gripMode of ['hoods', 'drops', 'auto']) {
+    close(simulate({ setup: { gripMode } }).fit.elbowFlexDeg, TARGET_ELBOW_FLEX_DEG, 1, gripMode);
+  }
+});
+
+test('ハンドルが遠い・低いほど、自動の前傾が深くなる', () => {
+  const angle = (setup) => simulate({ setup }).rider.torsoAngle;
+  assert.ok(angle({ stemLength: 140 }) < angle({ stemLength: 100 }));
+  assert.ok(angle({ stemLength: 100 }) < angle({ stemLength: 60 }));
+  assert.ok(angle({ spacerHeight: 0 }) < angle({ spacerHeight: 50 }));
+  assert.ok(angle({ gripMode: 'drops' }) < angle({ gripMode: 'hoods' }));
+});
+
+test('手動の前傾角は計算で上書きされない', () => {
+  assert.equal(simulate({ rider: { torsoMode: 'manual', torsoAngle: 38 } }).rider.torsoAngle, 38);
+});
+
+// モデルの係数を意図して変えたときは、差を確認してからこの期待値を更新する
+test('初期設定の関節角度が変わっていない', () => {
+  const { fit, rider } = simulateHeightDefault();
+  close(rider.torsoAngle, 44.5, 0.2, '前傾角');
+  close(fit.kneeMaxDeg, 142.2, 0.2, '膝最大');
+  close(fit.kneeMinDeg, 70.6, 0.2, '膝最小');
+  close(fit.hipMinDeg, 61.2, 0.2, '股関節最小');
+  assert.equal(fit.worst, 'green');
+});
+
+// 起動直後の画面と同じ状態 (サイズ54の完成車クランク長が反映される)
+function simulateHeightDefault() {
+  return simulate({ setup: { crankLength: 172.5 } });
+}
