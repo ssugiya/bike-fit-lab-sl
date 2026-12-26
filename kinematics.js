@@ -253,13 +253,12 @@ export function computeRiderLandmarks(bike, setup, rider, hipSaddleOffsetY = 60)
 
   const elbowBendDir = { x: -0.85, y: -0.55, z: 0 };
   const solveFor = (targetR, targetL) => {
-    const wR = vecAdd(targetR, { ...WRIST_OFFSET, z: 0 });
-    const wL = vecAdd(targetL, { ...WRIST_OFFSET, z: 0 });
-    const ikR = solve2LinkIK3D(shoulderR, wR, rider.upperArmLength, rider.forearmLength, elbowBendDir);
-    const ikL = solve2LinkIK3D(shoulderL, wL, rider.upperArmLength, rider.forearmLength, elbowBendDir);
+    // forearmLength は肘〜握り。手首のオフセットは描画だけに使う。
+    const ikR = solve2LinkIK3D(shoulderR, targetR, rider.upperArmLength, rider.forearmLength, elbowBendDir);
+    const ikL = solve2LinkIK3D(shoulderL, targetL, rider.upperArmLength, rider.forearmLength, elbowBendDir);
     const overreach = ikR.overreach || ikL.overreach;
     const flexDeg = 180 - ikR.interiorAngleDeg;
-    return { wR, wL, ikR, ikL, overreach, flexDeg, warning: overreach || flexDeg < 10 };
+    return { ikR, ikL, overreach, flexDeg, warning: overreach || flexDeg < 10 };
   };
 
   let gripUsed = 'hoods';
@@ -276,8 +275,16 @@ export function computeRiderLandmarks(bike, setup, rider, hipSaddleOffsetY = 60)
     armRes = solveFor(dropR, dropL);
   }
 
-  const wristR = armRes.wR;
-  const wristL = armRes.wL;
+  // 届かないときは腕を引き伸ばさず、手を最大到達位置に描く。
+  const reachableGrip = (shoulder, target) => {
+    const delta = vecSub(target, shoulder);
+    const reach = rider.upperArmLength + rider.forearmLength;
+    return vecLen(delta) > reach ? vecAdd(shoulder, vecScale(vecNorm(delta), reach)) : target;
+  };
+  const gripR = reachableGrip(shoulderR, handR);
+  const gripL = reachableGrip(shoulderL, handL);
+  const wristR = vecAdd(gripR, { ...WRIST_OFFSET, z: 0 });
+  const wristL = vecAdd(gripL, { ...WRIST_OFFSET, z: 0 });
   const elbowIK_R = armRes.ikR;
   const elbowIK_L = armRes.ikL;
   const armOverreach = armRes.overreach;
@@ -296,6 +303,8 @@ export function computeRiderLandmarks(bike, setup, rider, hipSaddleOffsetY = 60)
     shoulderL,
     hoodR: handR,
     hoodL: handL,
+    gripR,
+    gripL,
     gripUsed,
     wristR,
     wristL,
@@ -429,8 +438,8 @@ export function evaluateJointFit(setup, rider, landmarks) {
       status: kneeMinDeg <= 55 ? 'red'
         : kneeMinDeg < 70 ? 'yellow'
           : 'green',
-      reason: kneeMinDeg <= 55 ? '膝の屈曲可動域の限界に近い'
-        : kneeMinDeg < 70 ? '上死点で膝が深く曲がる。クランクが長い可能性'
+      reason: kneeMinDeg <= 55 ? '膝の屈曲可動域の限界に近い。クランクが長すぎる可能性があります'
+        : kneeMinDeg < 70 ? '膝が深く曲がっています。クランクが長すぎる可能性があります'
           : '',
     },
     {

@@ -70,7 +70,7 @@ const state = {
     upperArmLength: 331,
     forearmLength: 260,
     torsoLength: 534,
-    torsoAngle: 43,
+    torsoAngle: 38,
     shoulderWidth: 400,
     crankAngle: 90,
     autoRotate: false,
@@ -644,8 +644,8 @@ function rebuildScene() {
   riderGroup.add(createLimb(shoulderL, sleeveEndL, 40, 31, torsoMat));
 
   // 手（ミトン型）
-  riderGroup.add(createHand(toVec3(landmarks.hoodR), 1, gloveMat, bodyLightMat));
-  riderGroup.add(createHand(toVec3(landmarks.hoodL), -1, gloveMat, bodyLightMat));
+  riderGroup.add(createHand(toVec3(landmarks.gripR), 1, gloveMat, bodyLightMat));
+  riderGroup.add(createHand(toVec3(landmarks.gripL), -1, gloveMat, bodyLightMat));
 
   // HUD静的値更新
   const dropMm = Math.round(Saddle.y - StemTip.y);
@@ -967,13 +967,6 @@ bindSlider('height', state.rider, 'height', ' mm', (h) => {
   state.rider.forearmLength = state.rider.armLength - state.rider.upperArmLength;
   state.rider.torsoLength = Math.round(h * 0.30);
   state.setup.saddleHeight = Math.round(state.rider.inseam * 0.885);
-  state.setup.crankLength =
-    h < 1650 ? 165 :
-      h < 1730 ? 167.5 :
-        h < 1800 ? 170 :
-          h < 1880 ? 172.5 : 175;
-  syncSliderUI('crankLength', state.setup.crankLength, ' mm');
-
   syncSliderUI('inseam', state.rider.inseam, ' mm');
   syncSliderUI('thighLength', state.rider.thighLength, ' mm');
   syncSliderUI('shinLength', state.rider.shinLength, ' mm');

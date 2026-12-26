@@ -67,6 +67,7 @@ const DICT = {
     hudReach: 'Saddle–Hood Reach',
     hudKneeMax: 'Max Knee Angle',
     hudKneeMin: 'Min Knee Angle (TDC)',
+    crankWarning: 'The cranks may be too long.',
     hudHipMin: 'Min Hip Angle',
     hudKnee: 'Current Knee Angle',
     hudElbow: 'Elbow Flexion',
@@ -125,6 +126,7 @@ const DICT = {
     hudReach: 'Distance selle–cocottes',
     hudKneeMax: 'Angle genou max',
     hudKneeMin: 'Angle genou min (PMH)',
+    crankWarning: 'Les manivelles sont peut-être trop longues.',
     hudHipMin: 'Angle hanche min',
     hudKnee: 'Angle genou actuel',
     hudElbow: 'Flexion du coude',
@@ -183,6 +185,7 @@ const DICT = {
     hudReach: 'Distanza sella–comandi',
     hudKneeMax: 'Angolo ginocchio max',
     hudKneeMin: 'Angolo ginocchio min',
+    crankWarning: 'Le pedivelle potrebbero essere troppo lunghe.',
     hudHipMin: 'Angolo anca min',
     hudKnee: 'Angolo ginocchio attuale',
     hudElbow: 'Flessione gomito',
@@ -241,6 +244,7 @@ const DICT = {
     hudReach: 'Alcance sillín–manetas',
     hudKneeMax: 'Ángulo rodilla máx',
     hudKneeMin: 'Ángulo rodilla mín',
+    crankWarning: 'Las bielas podrían ser demasiado largas.',
     hudHipMin: 'Ángulo cadera mín',
     hudKnee: 'Ángulo rodilla actual',
     hudElbow: 'Flexión de codo',
@@ -299,6 +303,7 @@ const DICT = {
     hudReach: 'Sattel–STI Abstand',
     hudKneeMax: 'Max. Kniewinkel',
     hudKneeMin: 'Min. Kniewinkel (OT)',
+    crankWarning: 'Die Kurbeln könnten zu lang sein.',
     hudHipMin: 'Min. Hüftwinkel',
     hudKnee: 'Aktueller Kniewinkel',
     hudElbow: 'Ellenbogenbeugung',
@@ -357,6 +362,7 @@ const DICT = {
     hudReach: 'Zadel–shifter bereik',
     hudKneeMax: 'Max. kniehoek',
     hudKneeMin: 'Min. kniehoek (BDP)',
+    crankWarning: 'De cranks zijn mogelijk te lang.',
     hudHipMin: 'Min. heuphoek',
     hudKnee: 'Huidige kniehoek',
     hudElbow: 'Elleboogbuiging',
@@ -415,6 +421,7 @@ const DICT = {
     hudReach: '坐垫-手变距离',
     hudKneeMax: '最大膝角',
     hudKneeMin: '最小膝角 (上止点)',
+    crankWarning: '曲柄可能过长。',
     hudHipMin: '最小髋角',
     hudKnee: '当前膝角',
     hudElbow: '肘部弯曲角',
@@ -473,6 +480,7 @@ const DICT = {
     hudReach: '坐墊-變把距離',
     hudKneeMax: '最大膝角',
     hudKneeMin: '最小膝角 (上死點)',
+    crankWarning: '曲柄可能過長。',
     hudHipMin: '最小髖角',
     hudKnee: '目前膝角',
     hudElbow: '手肘彎曲角',
@@ -531,6 +539,7 @@ const DICT = {
     hudReach: '안장-후드 거리',
     hudKneeMax: '최대 무릎 각도',
     hudKneeMin: '최소 무릎 각도 (상사점)',
+    crankWarning: '크랭크가 너무 길 수 있습니다.',
     hudHipMin: '최소 고관절 각도',
     hudKnee: '현재 무릎 각도',
     hudElbow: '팔꿈치 굽힘',
@@ -720,6 +729,9 @@ export function formatFitWarning(item) {
     item.targetMin !== undefined && item.targetMax !== undefined
       ? ` (${item.targetMin}–${item.targetMax}°)`
       : '';
+  if (item.key === 'kneeMin' && item.status !== 'green') {
+    return `${label}: ${deg} — ${t.crankWarning}`;
+  }
   return `${label}: ${deg}${range}`;
 }
 
