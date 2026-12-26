@@ -1,60 +1,71 @@
 # bIKe Fit Lab SL
 
-**IKマネキンで乗車姿勢をシミュレーションする、ロードバイク・フィッティングツール**
+**A road bike fitting simulator with a pedaling IK mannequin.**
 
-フレームのジオメトリとライダーの体型を入力すると、実寸（1 unit = 1 mm）の3DモデルとIKマネキンが表示されます。マネキンは実際にペダリングし、クランク1周の中で膝・股関節・肘の角度がどう変わるかを評価します。
+Enter a frame's geometry and a rider's body dimensions, and you get a real-scale (1 unit = 1 mm) 3D bike with an inverse-kinematics mannequin that actually pedals. Joint angles — knee, hip, elbow — are evaluated over a full crank revolution:
 
-- 🔴 **赤** — 物理的に無理な角度（届かない、関節の可動域を超える）
-- 🟡 **黄** — 乗れるが苦しくて維持できない角度
-- 🟢 **緑** — 自然に維持できる角度
+- 🔴 **Red** — physically impossible (cannot reach, beyond joint range of motion)
+- 🟡 **Yellow** — rideable, but painful or impossible to sustain
+- 🟢 **Green** — naturally maintainable
 
-ジオメトリの寸法比較だけでなく、「そのフレームに乗ったとき、自分の体がどうなるか」を確認できるのが特徴です。スペック表のジオメトリを入れて身長に合うフレームサイズを選んだり、今乗っているバイクとのフィッティング比較に使えます。
+Most geometry tools compare frame dimensions. This one shows what happens to *your body* on that frame: pick a size that fits your height from spec-sheet geometry, or compare a candidate bike against the one you already ride.
 
 > SL = Simulator Lab
 
-## 使い方
+**▶ Try it: https://ssugiya.github.io/bike-fit-lab-sl/**
 
-ブラウザで開くだけで使えます（インストール不要）。
+![bIKe Fit Lab SL](docs/screenshot.jpg)
 
-1. フレームモデルとサイズを選ぶ（有名メーカー42モデル・289サイズを収録）
-2. 身長などの体型を入力する
-3. サドル高・セットバック、ステム長・スペーサーなどのポジションを調整する
-4. HUDの関節角度と警告を確認する
+## Features
 
-ジオメトリの数値はスライダーで直接編集もできるので、収録されていないモデルはスペック表の値を入れてください。設定はURLで共有できます。
+- **42 models / 289 sizes** from major manufacturers (Trek, Giant, Specialized, Cannondale, Pinarello, Canyon, Scott, BMC, Colnago, Bianchi, Orbea, Cervélo), based on official geometry charts
+- Real-scale procedural 3D bike and IK mannequin (Three.js), orbit camera with axis gizmo
+- Joint-fit evaluation over the full pedal stroke: max/min knee angle, min hip angle, elbow flexion, with red/yellow/green status and reasons
+- Adjustable saddle height/setback, stem, spacers, handlebar, crank length, grip position (hoods / tops / drops)
+- Frame geometry editable by sliders — enter spec-sheet values for models not in the database
+- Shareable URL with your full setup, memory slots, frame color options, 10 languages
 
-## 収録データについて
+## How to use
 
-フレームジオメトリは各メーカーの公式ジオメトリ表に基づきます（出典URLは `frames.json` の各モデルに記載）。公式表に無い項目は推測で埋めず、必要に応じて一般的な値で補っています。
+Just open the link above — no install.
 
-## 免責事項
+1. Pick a frame model and size
+2. Enter your height and body dimensions
+3. Adjust saddle, stem, and cockpit position
+4. Check the joint angles and warnings in the HUD
 
-- 本ツールはフィッティングの目安を提供するもので、専門のフィッターによる診断の代替ではありません
-- ジオメトリの数値は購入前に必ずメーカー公式スペックで確認してください
-- 身体の痛みや不調がある場合は、医療機関や専門家に相談してください
-- 本プロジェクトは各自転車メーカーとは無関係です。ブランド名・モデル名は識別のために使用しています
+## Data sources
 
-## 開発
+Frame geometry comes from each manufacturer's official geometry table (source URL recorded per model in `frames.json`). Values not published officially are not guessed; where a value is required for rendering, a typical figure is used.
 
-Three.js製の静的Webアプリです。ビルド不要で、`index.html` を開くか、任意の静的サーバーで配信してください。
+## Disclaimer
+
+- This tool provides fitting guidance only; it does not replace a professional bike fit
+- Always verify geometry against the manufacturer's official specifications before purchasing
+- If you have pain or physical issues, consult a medical professional
+- This project is not affiliated with any bicycle manufacturer. Brand and model names are used for identification only
+
+## Development
+
+A static Three.js web app — no build step. Open `index.html` or serve the directory:
 
 ```bash
 python3 -m http.server 8000
-# http://localhost:8000 を開く
+# open http://localhost:8000
 ```
 
-- `app.js` — UIと3D描画
-- `kinematics.js` — ジオメトリ計算、IK、関節判定
-- `frames.json` — フレームジオメトリDB
+- `app.js` — UI and 3D rendering
+- `kinematics.js` — geometry math, IK, joint-fit evaluation
+- `frames.json` — frame geometry database
 
-## ライセンス
+## License
 
 [MIT License](LICENSE)
 
 ---
 
-## English summary
+## 日本語
 
-**bIKe Fit Lab SL** is a road bike fitting simulator with an IK mannequin. Enter frame geometry and rider body dimensions to see a real-scale 3D bike and a pedaling mannequin. Joint angles (knee, hip, elbow) are evaluated over a full crank revolution: red means physically impossible, yellow means painful to sustain, green means naturally maintainable. Includes geometry data for 42 models / 289 sizes from major manufacturers' official geometry charts.
+**bIKe Fit Lab SL** は、ペダリングするIKマネキンで乗車姿勢をシミュレーションするロードバイク・フィッティングツールです。フレームジオメトリと体型を入力すると実寸3Dモデルが表示され、クランク1周の中で膝・股関節・肘の角度を評価します（赤=物理的に無理、黄=苦しくて維持できない、緑=自然に維持できる）。有名メーカー42モデル・289サイズを収録。スペック表から身長に合うサイズを選んだり、今のバイクとのフィッティング比較に使えます。
 
-This tool provides fitting guidance only and does not replace a professional bike fit. Always verify geometry against the manufacturer's official specifications before purchasing. This project is not affiliated with any bicycle manufacturer.
+本ツールはフィッティングの目安であり、専門のフィッターによる診断の代替ではありません。購入前に必ずメーカー公式スペックで数値を確認してください。各メーカーとは無関係です。
