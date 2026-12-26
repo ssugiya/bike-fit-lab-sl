@@ -51,6 +51,7 @@ const state = {
     stemAngle: -6,
     handleReach: 80,
     handleAngle: 0,
+    seatstayJoinPct: 85,
     handleDrop: 125,
     handleWidth: 400,
     qFactor: 150,
@@ -345,7 +346,7 @@ function rebuildScene() {
   const rearStayEndR = RearHub.clone().add(new THREE.Vector3(0, 0, rearHalfWidth));
   const bbL = BB.clone().add(new THREE.Vector3(0, 0, -25));
   const bbR = BB.clone().add(new THREE.Vector3(0, 0, 25));
-  const stJoin = BB.clone().addScaledVector(dirST, f.seatTubeLength * 0.85);
+  const stJoin = BB.clone().addScaledVector(dirST, f.seatTubeLength * ((s.seatstayJoinPct ?? 85) / 100));
 
   bikeGroup.add(createTube(bbL, rearStayEndL, 10, frameMat));
   bikeGroup.add(createTube(bbR, rearStayEndR, 10, frameMat));
@@ -922,6 +923,7 @@ bindSlider('seatTubeAngle', state.frame, 'seatTubeAngle', '°', markCustom);
 bindSlider('bbDrop', state.frame, 'bbDrop', ' mm', markCustom);
 bindSlider('chainstayLength', state.frame, 'chainstayLength', ' mm', markCustom);
 bindSlider('forkOffset', state.frame, 'forkOffset', ' mm', markCustom);
+bindSlider('seatstayJoinPct', state.setup, 'seatstayJoinPct', '%');
 
 // ポジション・パーツ
 bindSlider('saddleHeight', state.setup, 'saddleHeight', ' mm');
