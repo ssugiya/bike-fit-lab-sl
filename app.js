@@ -1082,8 +1082,9 @@ async function loadFrames() {
       frameModelSelect.appendChild(opt);
     });
     if (frameModels.length > 0) {
-      frameModelSelect.value = frameModels[0].id;
-      populateFrameSizes(frameModels[0].id);
+      const initial = frameModels.find((m) => m.id === 'tarmac_sl8') || frameModels[0];
+      frameModelSelect.value = initial.id;
+      populateFrameSizes(initial.id, '54');
     }
   } catch (err) {
     console.warn('frames.json の読み込みに失敗しました:', err);

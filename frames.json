@@ -2349,36 +2349,14 @@
       "year": 2026,
       "source": "https://www.scott-sports.com/ae/en/product/scott-addict-40-bike",
       "sizes": {
-        "XXS/47": {
-          "stack": 522,
-          "reach": 372,
-          "headTubeAngle": 71.3,
-          "headTubeLength": 104,
-          "seatTubeAngle": 75.0,
-          "seatTubeLength": 435,
-          "bbDrop": 74,
-          "chainstayLength": 418,
-          "forkOffset": 47
-        },
-        "XS/49": {
-          "stack": 534,
-          "reach": 378,
-          "headTubeAngle": 71.8,
-          "headTubeLength": 115,
-          "seatTubeAngle": 75.0,
-          "seatTubeLength": 455,
-          "bbDrop": 74,
-          "chainstayLength": 418,
-          "forkOffset": 47
-        },
-        "S/52": {
-          "stack": 557,
-          "reach": 382,
-          "headTubeAngle": 72.0,
-          "headTubeLength": 139,
-          "seatTubeAngle": 74.5,
-          "seatTubeLength": 475,
-          "bbDrop": 73,
+        "L/56": {
+          "stack": 599,
+          "reach": 389,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 182,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 515,
+          "bbDrop": 72,
           "chainstayLength": 418,
           "forkOffset": 47
         },
@@ -2393,14 +2371,14 @@
           "chainstayLength": 418,
           "forkOffset": 47
         },
-        "L/56": {
-          "stack": 599,
-          "reach": 389,
-          "headTubeAngle": 72.5,
-          "headTubeLength": 182,
-          "seatTubeAngle": 73.5,
-          "seatTubeLength": 515,
-          "bbDrop": 72,
+        "S/52": {
+          "stack": 557,
+          "reach": 382,
+          "headTubeAngle": 72.0,
+          "headTubeLength": 139,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 475,
+          "bbDrop": 73,
           "chainstayLength": 418,
           "forkOffset": 47
         },
@@ -2415,6 +2393,17 @@
           "chainstayLength": 418,
           "forkOffset": 47
         },
+        "XS/49": {
+          "stack": 534,
+          "reach": 378,
+          "headTubeAngle": 71.8,
+          "headTubeLength": 115,
+          "seatTubeAngle": 75.0,
+          "seatTubeLength": 455,
+          "bbDrop": 74,
+          "chainstayLength": 418,
+          "forkOffset": 47
+        },
         "XXL/61": {
           "stack": 638,
           "reach": 402,
@@ -2423,6 +2412,17 @@
           "seatTubeAngle": 73.0,
           "seatTubeLength": 565,
           "bbDrop": 72,
+          "chainstayLength": 418,
+          "forkOffset": 47
+        },
+        "XXS/47": {
+          "stack": 522,
+          "reach": 372,
+          "headTubeAngle": 71.3,
+          "headTubeLength": 104,
+          "seatTubeAngle": 75.0,
+          "seatTubeLength": 435,
+          "bbDrop": 74,
           "chainstayLength": 418,
           "forkOffset": 47
         }
@@ -2435,38 +2435,16 @@
       "year": 2026,
       "source": "https://www.scott-sports.com/ae/en/product/scott-addict-rc-10-bike?article=4276058534002",
       "sizes": {
-        "XXS/47": {
-          "stack": 501.3,
-          "reach": 379.4,
-          "headTubeAngle": 71.3,
-          "headTubeLength": 90,
-          "seatTubeAngle": 74.5,
-          "seatTubeLength": 422.5,
-          "bbDrop": 74,
+        "L/56": {
+          "stack": 564.5,
+          "reach": 402.6,
+          "headTubeAngle": 73.4,
+          "headTubeLength": 150,
+          "seatTubeAngle": 73.3,
+          "seatTubeLength": 502.2,
+          "bbDrop": 72,
           "chainstayLength": 410,
-          "forkOffset": 47
-        },
-        "XS/49": {
-          "stack": 512.5,
-          "reach": 386.3,
-          "headTubeAngle": 71.8,
-          "headTubeLength": 100,
-          "seatTubeAngle": 74.5,
-          "seatTubeLength": 442.5,
-          "bbDrop": 74,
-          "chainstayLength": 410,
-          "forkOffset": 47
-        },
-        "S/52": {
-          "stack": 525.5,
-          "reach": 391.6,
-          "headTubeAngle": 72.3,
-          "headTubeLength": 113,
-          "seatTubeAngle": 74.0,
-          "seatTubeLength": 462.1,
-          "bbDrop": 73,
-          "chainstayLength": 410,
-          "forkOffset": 47
+          "forkOffset": 44
         },
         "M/54": {
           "stack": 543.3,
@@ -2479,16 +2457,16 @@
           "chainstayLength": 410,
           "forkOffset": 44
         },
-        "L/56": {
-          "stack": 564.5,
-          "reach": 402.6,
-          "headTubeAngle": 73.4,
-          "headTubeLength": 150,
-          "seatTubeAngle": 73.3,
-          "seatTubeLength": 502.2,
-          "bbDrop": 72,
+        "S/52": {
+          "stack": 525.5,
+          "reach": 391.6,
+          "headTubeAngle": 72.3,
+          "headTubeLength": 113,
+          "seatTubeAngle": 74.0,
+          "seatTubeLength": 462.1,
+          "bbDrop": 73,
           "chainstayLength": 410,
-          "forkOffset": 44
+          "forkOffset": 47
         },
         "XL/58": {
           "stack": 584.3,
@@ -2501,6 +2479,17 @@
           "chainstayLength": 410,
           "forkOffset": 44
         },
+        "XS/49": {
+          "stack": 512.5,
+          "reach": 386.3,
+          "headTubeAngle": 71.8,
+          "headTubeLength": 100,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 442.5,
+          "bbDrop": 74,
+          "chainstayLength": 410,
+          "forkOffset": 47
+        },
         "XXL/61": {
           "stack": 604.2,
           "reach": 411.3,
@@ -2511,6 +2500,17 @@
           "bbDrop": 72,
           "chainstayLength": 410,
           "forkOffset": 44
+        },
+        "XXS/47": {
+          "stack": 501.3,
+          "reach": 379.4,
+          "headTubeAngle": 71.3,
+          "headTubeLength": 90,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 422.5,
+          "bbDrop": 74,
+          "chainstayLength": 410,
+          "forkOffset": 47
         }
       }
     },
@@ -2521,35 +2521,13 @@
       "year": 2026,
       "source": "https://www.scott-sports.com/ae/en/product/scott-foil-rc-10-bike",
       "sizes": {
-        "XXS/47": {
-          "stack": 505,
-          "reach": 380,
-          "headTubeAngle": 70.5,
-          "headTubeLength": 103,
-          "seatTubeAngle": 74.5,
-          "seatTubeLength": 451.8,
-          "bbDrop": 70,
-          "chainstayLength": 412,
-          "forkOffset": 45
-        },
-        "XS/49": {
-          "stack": 511,
-          "reach": 388,
-          "headTubeAngle": 71.0,
-          "headTubeLength": 108,
-          "seatTubeAngle": 74.5,
-          "seatTubeLength": 481.9,
-          "bbDrop": 70,
-          "chainstayLength": 412,
-          "forkOffset": 45
-        },
-        "S/52": {
-          "stack": 527,
-          "reach": 389,
-          "headTubeAngle": 72.0,
-          "headTubeLength": 121,
-          "seatTubeAngle": 74.0,
-          "seatTubeLength": 502.4,
+        "L/56": {
+          "stack": 568,
+          "reach": 394.5,
+          "headTubeAngle": 73.0,
+          "headTubeLength": 161,
+          "seatTubeAngle": 73.3,
+          "seatTubeLength": 542.4,
           "bbDrop": 70,
           "chainstayLength": 412,
           "forkOffset": 45
@@ -2565,13 +2543,13 @@
           "chainstayLength": 412,
           "forkOffset": 45
         },
-        "L/56": {
-          "stack": 568,
-          "reach": 394.5,
-          "headTubeAngle": 73.0,
-          "headTubeLength": 161,
-          "seatTubeAngle": 73.3,
-          "seatTubeLength": 542.4,
+        "S/52": {
+          "stack": 527,
+          "reach": 389,
+          "headTubeAngle": 72.0,
+          "headTubeLength": 121,
+          "seatTubeAngle": 74.0,
+          "seatTubeLength": 502.4,
           "bbDrop": 70,
           "chainstayLength": 412,
           "forkOffset": 45
@@ -2587,6 +2565,17 @@
           "chainstayLength": 412,
           "forkOffset": 45
         },
+        "XS/49": {
+          "stack": 511,
+          "reach": 388,
+          "headTubeAngle": 71.0,
+          "headTubeLength": 108,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 481.9,
+          "bbDrop": 70,
+          "chainstayLength": 412,
+          "forkOffset": 45
+        },
         "XXL/61": {
           "stack": 606,
           "reach": 409,
@@ -2594,6 +2583,17 @@
           "headTubeLength": 199,
           "seatTubeAngle": 72.5,
           "seatTubeLength": 572.4,
+          "bbDrop": 70,
+          "chainstayLength": 412,
+          "forkOffset": 45
+        },
+        "XXS/47": {
+          "stack": 505,
+          "reach": 380,
+          "headTubeAngle": 70.5,
+          "headTubeLength": 103,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 451.8,
           "bbDrop": 70,
           "chainstayLength": 412,
           "forkOffset": 45
@@ -3271,16 +3271,27 @@
       "id": "madone_gen8",
       "name": "Madone Gen 8",
       "sizes": {
-        "L": {
-          "bbDrop": 68,
-          "chainstayLength": 411,
-          "forkOffset": 40,
-          "headTubeAngle": 73.8,
-          "headTubeLength": 172,
-          "reach": 394,
-          "seatTubeAngle": 73.4,
-          "seatTubeLength": 548,
-          "stack": 582
+        "XS": {
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 50,
+          "headTubeAngle": 71.6,
+          "headTubeLength": 100,
+          "reach": 370,
+          "seatTubeAngle": 73.8,
+          "seatTubeLength": 404,
+          "stack": 507
+        },
+        "S": {
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 45,
+          "headTubeAngle": 72.2,
+          "headTubeLength": 121,
+          "reach": 378,
+          "seatTubeAngle": 73.8,
+          "seatTubeLength": 440,
+          "stack": 530
         },
         "M": {
           "bbDrop": 70,
@@ -3304,16 +3315,16 @@
           "seatTubeLength": 512,
           "stack": 562
         },
-        "S": {
-          "bbDrop": 72,
-          "chainstayLength": 410,
-          "forkOffset": 45,
-          "headTubeAngle": 72.2,
-          "headTubeLength": 121,
-          "reach": 378,
-          "seatTubeAngle": 73.8,
-          "seatTubeLength": 440,
-          "stack": 530
+        "L": {
+          "bbDrop": 68,
+          "chainstayLength": 411,
+          "forkOffset": 40,
+          "headTubeAngle": 73.8,
+          "headTubeLength": 172,
+          "reach": 394,
+          "seatTubeAngle": 73.4,
+          "seatTubeLength": 548,
+          "stack": 582
         },
         "XL": {
           "bbDrop": 68,
@@ -3325,17 +3336,6 @@
           "seatTubeAngle": 73.4,
           "seatTubeLength": 609,
           "stack": 610
-        },
-        "XS": {
-          "bbDrop": 72,
-          "chainstayLength": 410,
-          "forkOffset": 50,
-          "headTubeAngle": 71.6,
-          "headTubeLength": 100,
-          "reach": 370,
-          "seatTubeAngle": 73.8,
-          "seatTubeLength": 404,
-          "stack": 507
         }
       },
       "source": "https://www.trekbikes.com/us/en_US/bikes/road-bikes/performance-road-bikes/madone/f/F213/madone-slr-7-gen-8/46687/5320259/",
