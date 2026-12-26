@@ -765,6 +765,12 @@ bindSlider('height', state.rider, 'height', ' mm', (h) => {
   state.rider.forearmLength = state.rider.armLength - state.rider.upperArmLength;
   state.rider.torsoLength = Math.round(h * 0.30);
   state.setup.saddleHeight = Math.round(state.rider.inseam * 0.885);
+  state.setup.crankLength =
+    h < 1650 ? 165 :
+    h < 1730 ? 167.5 :
+    h < 1800 ? 170 :
+    h < 1880 ? 172.5 : 175;
+  syncSliderUI('crankLength', state.setup.crankLength, ' mm');
 
   syncSliderUI('inseam', state.rider.inseam, ' mm');
   syncSliderUI('thighLength', state.rider.thighLength, ' mm');
@@ -925,6 +931,7 @@ bindSlider('stemLength', state.setup, 'stemLength', ' mm');
 bindSlider('stemAngle', state.setup, 'stemAngle', '°');
 bindSlider('handleWidth', state.setup, 'handleWidth', ' mm');
 bindSlider('handleAngle', state.setup, 'handleAngle', '°');
+bindSlider('crankLength', state.setup, 'crankLength', ' mm');
 bindSlider('rimHeight', state.setup, 'rimHeight', ' mm');
 
 // リサイズ対応
