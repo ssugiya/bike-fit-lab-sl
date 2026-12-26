@@ -40,7 +40,7 @@
             <span class="hud-value" id="hud-drop">-- mm</span>
           </div>
           <div class="hud-row">
-            <span class="hud-label">サドル〜ブラケット距離</span>
+            <span class="hud-label">サドル先端〜ブラケット距離</span>
             <span class="hud-value" id="hud-reach">-- mm</span>
           </div>
           <div class="hud-row">
@@ -173,6 +173,14 @@
                 <label>胴長 (股関節〜肩) <span class="val" id="val-torsoLength">530 mm</span></label>
                 <input type="range" id="inp-torsoLength" min="420" max="650" step="1" value="530" />
               </div>
+              <div class="control-group">
+                <label>股関節の高さ (座面から) <span class="val" id="val-hipHeight">60 mm</span></label>
+                <input type="range" id="inp-hipHeight" min="30" max="120" step="1" value="60" />
+              </div>
+              <div class="control-group">
+                <label>座る位置 (サドル中央から後ろ) <span class="val" id="val-hipSetback">30 mm</span></label>
+                <input type="range" id="inp-hipSetback" min="-40" max="80" step="1" value="30" />
+              </div>
             </div>
           </details>
         </section>
@@ -285,12 +293,16 @@
             <input type="range" id="inp-crankAngle" min="0" max="360" step="1" value="90" />
           </div>
           <div class="control-group">
-            <label>サドル高 (BB〜座面) <span class="val" id="val-saddleHeight">719 mm</span></label>
-            <input type="range" id="inp-saddleHeight" min="560" max="880" step="0.5" value="719" />
+            <label>サドル高 (BB〜座面) <span class="val" id="val-saddleHeight">710 mm</span></label>
+            <input type="range" id="inp-saddleHeight" min="560" max="880" step="0.5" value="710" />
           </div>
           <div class="control-group">
-            <label>サドル後退量 <span class="val" id="val-saddleSetback">50 mm</span></label>
-            <input type="range" id="inp-saddleSetback" min="-30" max="100" step="1" value="50" />
+            <label>サドル先端の後退量 (BBから) <span class="val" id="val-noseSetback">79 mm</span></label>
+            <input type="range" id="inp-noseSetback" min="-60" max="180" step="1" value="79" />
+          </div>
+          <div class="control-group">
+            <label>サドル長 <span class="val" id="val-saddleLength">270 mm</span></label>
+            <input type="range" id="inp-saddleLength" min="220" max="300" step="1" value="270" />
           </div>
           <div class="control-group">
             <label>コラムスペーサー厚 <span class="val" id="val-spacerHeight">20 mm</span></label>

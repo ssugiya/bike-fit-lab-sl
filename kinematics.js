@@ -145,11 +145,21 @@ export function computeBikeGeometry(frame, setup) {
       bbHeight,
       saddleHeight: setup.saddleHeight,
       saddleSetback: setup.saddleSetback,
+      noseSetback: -Saddle.x - setup.saddleLength / 2,
       saddleDrop: Saddle.y - StemTip.y,
-      saddleToHoodX: Hood.x - Saddle.x,
+      noseToHoodX: Hood.x - (Saddle.x + setup.saddleLength / 2), // サドル先端からブラケットの握りまでの水平距離
     },
     warnings,
   };
+}
+
+/**
+ * BBからサドル先端までの水平後退量 (実車で測る値) を、シートチューブ基準の saddleSetback に換算する
+ */
+export function saddleSetbackFromNose(frame, setup, noseSetback) {
+  const saddleBehindBB = noseSetback + setup.saddleLength / 2;
+  const saddleY = Math.sqrt(setup.saddleHeight ** 2 - saddleBehindBB ** 2);
+  return saddleBehindBB - saddleY / Math.tan(deg2rad(frame.seatTubeAngle));
 }
 
 /**
@@ -201,9 +211,9 @@ export const WRIST_OFFSET = { x: -50, y: 20 };
 /**
  * ライダー上半身・骨格ランドマーク・腕IKの算出
  */
-export function computeRiderLandmarks(bike, setup, rider, hipSaddleOffsetY = 60) {
+export function computeRiderLandmarks(bike, setup, rider) {
   const torsoRad = deg2rad(rider.torsoAngle);
-  const HipCenter = vecAdd(bike.Saddle, { x: 0, y: hipSaddleOffsetY, z: 0 });
+  const HipCenter = vecAdd(bike.Saddle, { x: -rider.hipSetback, y: rider.hipHeight, z: 0 });
   const ShoulderCenter = vecAdd(HipCenter, {
     x: Math.cos(torsoRad) * rider.torsoLength,
     y: Math.sin(torsoRad) * rider.torsoLength,
@@ -327,11 +337,11 @@ export function computeRiderLandmarks(bike, setup, rider, hipSaddleOffsetY = 60)
  * 範囲内に解がなければ、目標に最も近い角度を返す。
  */
 export const TARGET_ELBOW_FLEX_DEG = 25; // ASSUMPTION: 肘の緑判定 15〜35° の中央
-export function solveTorsoAngle(bike, setup, rider, hipSaddleOffsetY = 60, minDeg = 20, maxDeg = 65) {
+export function solveTorsoAngle(bike, setup, rider, minDeg = 20, maxDeg = 65) {
   // 肘の角度を固定すると下ハンへの切替条件が成立しないため、グリップ「自動」はブラケット扱い
   const gripSetup = setup.gripMode === 'auto' ? { ...setup, gripMode: 'hoods' } : setup;
   const flexAt = (torsoAngle) =>
-    computeRiderLandmarks(bike, gripSetup, { ...rider, torsoAngle }, hipSaddleOffsetY).elbowFlexionDeg;
+    computeRiderLandmarks(bike, gripSetup, { ...rider, torsoAngle }).elbowFlexionDeg;
 
   let best = maxDeg;
   let bestFlex = flexAt(maxDeg);

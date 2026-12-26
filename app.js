@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   deg2rad,
   computeBikeGeometry,
+  saddleSetbackFromNose,
   computeRiderLandmarks,
   solveTorsoAngle,
   computePedalingFrame,
@@ -17,12 +18,11 @@ import {
   DEFAULT_FRAME,
   DEFAULT_SETUP,
   DEFAULT_RIDER,
-  HIP_SADDLE_OFFSET_Y,
   UPPER_ARM_SHARE,
   deriveFromHeight,
   changeCrankLength,
 } from './defaults.js';
-import { encodeShareParams, applyShareParams } from './share.js';
+import { encodeShareParams, applyShareParams, LEGACY_RIDER } from './share.js';
 
 const toVec3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
@@ -125,7 +125,7 @@ function createTube(p1, p2, radius, material) {
  * 断面ロフトでつなぐ。上面中央には浅い溝を付け、座面らしく見せる。
  * 原点は座面トップ中央付近、X+ が前方、単位は mm。
  */
-function createSaddle(material) {
+function createSaddle(material, length) {
   // [x, 半幅, 上面Y, 下面Y] 後端 → ノーズ先端
   const sections = [
     [-132, 46, -2, -16],
@@ -209,7 +209,9 @@ function createSaddle(material) {
   const [x0, , y0] = sections[i - 1];
   const [x1, , y1] = sections[i];
   const topY = THREE.MathUtils.lerp(y0, y1, (centerX - x0) / (x1 - x0));
-  group.position.set(-centerX, -topY, 0);
+  const modelLength = sections[sections.length - 1][0] - sections[0][0];
+  group.scale.x = length / modelLength;
+  group.position.set(-centerX * group.scale.x, -topY, 0);
   return group;
 }
 
@@ -346,6 +348,7 @@ function rebuildScene() {
 
   // --- 座標計算 (BB = 0, 0, 0) ---
   const bike = computeBikeGeometry(f, s);
+  syncSliderUI('noseSetback', Math.round(bike.metrics.noseSetback), ' mm');
   const BB = toVec3(bike.BB);
   const HT_top = toVec3(bike.HT_top);
   const HT_bottom = toVec3(bike.HT_bottom);
@@ -468,7 +471,7 @@ function rebuildScene() {
   // シートポスト & サドル（シートポストはシートチューブ延長線上に固定し、サドルのみ前後オフセット）
   const seatpostTop = toVec3(bike.seatpostTop);
   bikeGroup.add(createTube(ST_top, seatpostTop, 13, darkMetalMat));
-  const saddleMesh = createSaddle(saddleMat);
+  const saddleMesh = createSaddle(saddleMat, s.saddleLength);
   saddleMesh.position.add(Saddle);
   bikeGroup.add(saddleMesh);
 
@@ -556,12 +559,12 @@ function rebuildScene() {
   // 5. ライダー簡易3Dモデル（上半身・腕IK）
   // ==========================================
   if (r.torsoMode === 'auto') {
-    r.torsoAngle = solveTorsoAngle(bike, s, r, HIP_SADDLE_OFFSET_Y);
+    r.torsoAngle = solveTorsoAngle(bike, s, r);
     syncSliderUI('torsoAngle', r.torsoAngle, '°');
   }
   document.getElementById('inp-torsoAuto').checked = r.torsoMode === 'auto';
   document.getElementById('hud-torso').textContent = `${Math.round(r.torsoAngle)}°`;
-  const landmarks = computeRiderLandmarks(bike, s, r, HIP_SADDLE_OFFSET_Y);
+  const landmarks = computeRiderLandmarks(bike, s, r);
   const HipCenter = toVec3(landmarks.HipCenter);
   const ShoulderCenter = toVec3(landmarks.ShoulderCenter);
   const pedalOffsetZ = landmarks.pedalOffsetZ;
@@ -662,7 +665,7 @@ function rebuildScene() {
 
   // HUD静的値更新
   const dropMm = Math.round(Saddle.y - StemTip.y);
-  const reachMm = Math.round(Hood.x - Saddle.x);
+  const reachMm = Math.round(bike.metrics.noseToHoodX);
   const elbowFlexDeg = Math.round(armFlexionDeg);
 
   document.getElementById('hud-drop').textContent = `${dropMm} mm`;
@@ -1007,6 +1010,8 @@ bindSlider('forearmLength', state.rider, 'forearmLength', ' mm', (v) => {
   syncSliderUI('armLength', state.rider.armLength, ' mm');
 });
 bindSlider('torsoLength', state.rider, 'torsoLength', ' mm');
+bindSlider('hipHeight', state.rider, 'hipHeight', ' mm');
+bindSlider('hipSetback', state.rider, 'hipSetback', ' mm');
 bindSlider('torsoAngle', state.rider, 'torsoAngle', '°', () => {
   state.rider.torsoMode = 'manual';
 });
@@ -1169,7 +1174,14 @@ bindSlider('seatstayJoinPct', state.setup, 'seatstayJoinPct', '%');
 
 // ポジション・パーツ
 bindSlider('saddleHeight', state.setup, 'saddleHeight', ' mm');
-bindSlider('saddleSetback', state.setup, 'saddleSetback', ' mm');
+// 実車で測れる先端の後退量で入力し、シートチューブ基準の値に換算して持つ。
+// フレームを替えたときは、シートポストごと付け替えた位置になる。
+document.getElementById('inp-noseSetback').addEventListener('input', (e) => {
+  const setback = saddleSetbackFromNose(state.frame, state.setup, parseFloat(e.target.value));
+  state.setup.saddleSetback = Math.round(setback * 10) / 10;
+  rebuildScene();
+});
+bindSlider('saddleLength', state.setup, 'saddleLength', ' mm');
 bindSlider('spacerHeight', state.setup, 'spacerHeight', ' mm');
 bindSlider('stemLength', state.setup, 'stemLength', ' mm');
 bindSlider('stemAngle', state.setup, 'stemAngle', '°');
@@ -1296,8 +1308,8 @@ function loadMemorySlot(slot) {
   if (saved.logoColor) state.logoColor = saved.logoColor;
   if (saved.barTapeColor) state.barTapeColor = saved.barTapeColor;
   Object.assign(state.frame, saved.frame);
-  // モードを持たない以前の保存データは、保存時の前傾角を維持する
-  Object.assign(state.rider, { torsoMode: 'manual' }, saved.rider);
+  // 項目を持たない以前の保存データは、保存時の姿勢を維持する
+  Object.assign(state.rider, LEGACY_RIDER, saved.rider);
 
   const frameColorInp = document.getElementById('inp-frameColor');
   const frameColorVal = document.getElementById('val-frameColor');
@@ -1339,7 +1351,7 @@ function loadMemorySlot(slot) {
   }
 
   // 完成車の初期値より保存したクランク長を優先する。
-  Object.assign(state.setup, saved.setup);
+  Object.assign(state.setup, { saddleLength: DEFAULT_SETUP.saddleLength }, saved.setup);
   syncAllSlidersFromState();
   rebuildScene();
   updateMemoryButtonsUI(slot);

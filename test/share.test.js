@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { encodeShareParams, applyShareParams } from '../share.js';
+import { encodeShareParams, applyShareParams, LEGACY_RIDER } from '../share.js';
 import { DEFAULT_FRAME, DEFAULT_SETUP, DEFAULT_RIDER } from '../defaults.js';
 
 const newState = () => ({
@@ -18,12 +18,12 @@ const editedState = () => {
   const s = newState();
   Object.assign(s, { frameColor: '#ff0000', frameColor2: '#00ff00', frameColorMode: 'vertical', logoColor: '#0000ff', barTapeColor: '#ffffff' });
   Object.assign(s.setup, {
-    saddleHeight: 701, saddleSetback: -5, spacerHeight: 0, stemLength: 120, stemAngle: -17, handleWidth: 380,
+    saddleHeight: 701, saddleSetback: -5, saddleLength: 245, spacerHeight: 0, stemLength: 120, stemAngle: -17, handleWidth: 380,
     handleReach: 72, handleDrop: 118, handleAngle: 3, crankLength: 167.5, rimHeight: 35, seatstayJoinPct: 70, gripMode: 'drops',
   });
   Object.assign(s.rider, {
     height: 1700, inseam: 780, thighLength: 420, shinLength: 415, armLength: 610, upperArmLength: 315,
-    forearmLength: 295, torsoLength: 505, torsoAngle: 41.3, torsoMode: 'manual',
+    forearmLength: 295, torsoLength: 505, hipHeight: 72, hipSetback: 15, torsoAngle: 41.3, torsoMode: 'manual',
   });
   return s;
 };
@@ -64,6 +64,14 @@ test('モードがない以前のURLは、手動として前傾角を維持す�
   // リーチとドロップがない以前のURLは初期値のまま
   assert.equal(state.setup.handleReach, DEFAULT_SETUP.handleReach);
   assert.equal(state.setup.handleDrop, DEFAULT_SETUP.handleDrop);
+});
+
+test('股関節の位置がない以前のURLは、当時の固定値で開く', () => {
+  const state = newState();
+  applyShareParams(new URLSearchParams('sh=719&sb=50'), state);
+  assert.equal(state.setup.saddleSetback, 50);
+  assert.equal(state.rider.hipSetback, LEGACY_RIDER.hipSetback);
+  assert.equal(state.rider.hipHeight, LEGACY_RIDER.hipHeight);
 });
 
 test('不正な値と未指定の項目は無視する', () => {

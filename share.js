@@ -5,6 +5,7 @@
 const URL_SETUP_KEYS = {
   sh: 'saddleHeight',
   sb: 'saddleSetback',
+  sln: 'saddleLength',
   sp: 'spacerHeight',
   sl: 'stemLength',
   sa: 'stemAngle',
@@ -25,6 +26,8 @@ const URL_RIDER_KEYS = {
   ua: 'upperArmLength',
   fa: 'forearmLength',
   tl: 'torsoLength',
+  hh: 'hipHeight',
+  hb: 'hipSetback',
   ta: 'torsoAngle',
 };
 const URL_FRAME_KEYS = {
@@ -43,6 +46,9 @@ const URL_COLOR_KEYS = {
   lc: 'logoColor',
   bc: 'barTapeColor',
 };
+
+// 前傾角のモードと股関節の位置を保存していなかった頃の値。以前のURLとメモリーの姿勢を保つために使う
+export const LEGACY_RIDER = { torsoMode: 'manual', hipHeight: 60, hipSetback: 0 };
 
 const writeNumbers = (params, keys, source) => {
   Object.entries(keys).forEach(([shortKey, key]) => {
@@ -85,6 +91,11 @@ export function applyShareParams(params, state) {
   if (['hoods', 'drops', 'auto'].includes(params.get('gm'))) state.setup.gripMode = params.get('gm');
   if (params.get('sz') === 'custom') readNumbers(params, URL_FRAME_KEYS, state.frame);
   readNumbers(params, URL_SETUP_KEYS, state.setup);
+  // 股関節の位置がない以前の共有URLは、当時の固定値で開く
+  if (params.has('sb') && !params.has('hb')) {
+    state.rider.hipHeight = LEGACY_RIDER.hipHeight;
+    state.rider.hipSetback = LEGACY_RIDER.hipSetback;
+  }
   readNumbers(params, URL_RIDER_KEYS, state.rider);
   // tm がない以前の共有URLは、共有時の前傾角を維持する
   if (params.has('ta')) state.rider.torsoMode = params.get('tm') === 'auto' ? 'auto' : 'manual';

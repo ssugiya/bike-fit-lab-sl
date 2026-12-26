@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { solve2LinkIK3D, TARGET_ELBOW_FLEX_DEG } from '../kinematics.js';
-import { DEFAULT_SETUP, changeCrankLength } from '../defaults.js';
+import { solve2LinkIK3D, saddleSetbackFromNose, TARGET_ELBOW_FLEX_DEG } from '../kinematics.js';
+import { DEFAULT_FRAME, DEFAULT_SETUP, changeCrankLength } from '../defaults.js';
 import { simulate, simulateHeight, distance, assertClose } from './helpers.js';
 
 const close = (...args) => assertClose(assert, ...args);
@@ -110,7 +110,7 @@ test('手動の前傾角は計算で上書きされない', () => {
 test('初期設定の関節角度が変わっていない', () => {
   const { fit, rider } = simulate();
   close(rider.torsoAngle, 44.5, 0.2, '前傾角');
-  close(fit.kneeMaxDeg, 141.8, 0.2, '膝最大');
+  close(fit.kneeMaxDeg, 142.1, 0.2, '膝最大');
   close(fit.kneeMinDeg, 70.4, 0.2, '膝最小');
   close(fit.hipMinDeg, 61.2, 0.2, '股関節最小');
   assert.equal(fit.worst, 'green');
@@ -165,4 +165,31 @@ test('リーチが長いほどブラケットで、ドロップが深いほど�
   assert.ok(angle({ handleReach: 100 }) < angle({ handleReach: 70 }));
   assert.ok(angle({ gripMode: 'drops', handleDrop: 145 }) < angle({ gripMode: 'drops', handleDrop: 110 }));
   assert.equal(angle({ handleDrop: 145 }), angle({ handleDrop: 110 }));
+});
+
+test('実車で測ったサドル高と先端の後退量が、そのまま再現される', () => {
+  for (const seatTubeAngle of [72, 74, 76]) {
+    for (const [saddleHeight, saddleLength, nose] of [[650, 240, 20], [710, 270, 75], [800, 280, 120], [700, 250, -20]]) {
+      const frame = { ...DEFAULT_FRAME, seatTubeAngle };
+      const setup = { ...DEFAULT_SETUP, saddleHeight, saddleLength };
+      setup.saddleSetback = saddleSetbackFromNose(frame, setup, nose);
+      const { bike } = simulate({ frame, setup });
+      close(bike.metrics.noseSetback, nose, 0.01, '先端の後退量');
+      close(-(bike.Saddle.x + saddleLength / 2), nose, 0.01, '座標上の先端');
+      close(distance(bike.BB, bike.Saddle), saddleHeight, 0.01, 'サドル高');
+    }
+  }
+});
+
+test('股関節は、座る位置と高さの設定どおりに置かれる', () => {
+  const { bike, landmarks } = simulate({ rider: { hipHeight: 80, hipSetback: 45 } });
+  close(bike.Saddle.x - landmarks.HipCenter.x, 45, 0.01, '後ろ');
+  close(landmarks.HipCenter.y - bike.Saddle.y, 80, 0.01, '高さ');
+});
+
+test('サドル先端〜ブラケット距離は、先端の後退量とハンドル位置の合計と一致する', () => {
+  for (const saddleLength of [240, 270]) {
+    const { bike } = simulate({ setup: { saddleLength } });
+    close(bike.metrics.noseToHoodX, bike.metrics.noseSetback + bike.Hood.x, 0.01, `サドル長${saddleLength}`);
+  }
 });

@@ -21,8 +21,9 @@ export const DEFAULT_SETUP = {
   rimOuterRadius: 311,   // 700C標準
   rimHeight: 50,
   crankLength: 172.5, // DEFAULT_FRAME (サイズ54) の完成車の標準値
-  saddleHeight: 719,
-  saddleSetback: 50, // シートチューブ延長線から後方へのオフセット (mm)
+  saddleHeight: 710, // BBから座面中央までの直線距離
+  saddleSetback: 20, // シートチューブ延長線から座面中央まで、後方への水平距離。画面では先端の後退量に換算する
+  saddleLength: 270,
   spacerHeight: 20,
   stemLength: 100,
   stemAngle: -6,
@@ -44,15 +45,14 @@ export const DEFAULT_RIDER = {
   upperArmLength: 331,
   forearmLength: 313,
   torsoLength: 534,
+  hipHeight: 60, // ASSUMPTION: 座面中央から股関節中心までの高さ。実測して調整
+  hipSetback: 30, // ASSUMPTION: 座面中央から股関節中心まで、後方への距離。実測して調整
   torsoAngle: 45,
   torsoMode: 'auto', // 'auto' = 肘の角度から前傾角を逆算 / 'manual' = スライダーの値
   shoulderWidth: 400,
   crankAngle: 90,
   autoRotate: false,
 };
-
-// 解剖学的オフセット定数（調整可能）
-export const HIP_SADDLE_OFFSET_Y = 60;
 
 // 身長に対する腕の長さの比率。前腕は「肘〜手首」+「手首〜握り」で、入力定義の「肘〜握り」に合わせる。
 const UPPER_ARM_RATIO = 0.186;
@@ -62,8 +62,8 @@ const FOREARM_RATIO = ELBOW_TO_WRIST_RATIO + WRIST_TO_GRIP_RATIO;
 export const UPPER_ARM_SHARE = UPPER_ARM_RATIO / (UPPER_ARM_RATIO + FOREARM_RATIO);
 
 // ペダル軸 (クランク最下点) からサドルまでの距離の、股下に対する比率。
-// ASSUMPTION: 股下の109%とする Hamley 法に近い値。膝の角度が身長によって偏らないことを計算で確認
-const SADDLE_TO_PEDAL_RATIO = 1.10;
+// 股下の109%とする Hamley 法の値。膝の角度が身長によって偏らないことを計算で確認
+const SADDLE_TO_PEDAL_RATIO = 1.09;
 
 /**
  * 身長から体型とサドル高の初期値を求める。

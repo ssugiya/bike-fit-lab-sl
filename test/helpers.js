@@ -10,7 +10,6 @@ import {
   DEFAULT_FRAME,
   DEFAULT_SETUP,
   DEFAULT_RIDER,
-  HIP_SADDLE_OFFSET_Y,
   deriveFromHeight,
 } from '../defaults.js';
 
@@ -28,8 +27,8 @@ export function simulate({ frame = {}, setup = {}, rider = {} } = {}) {
   const s = { ...DEFAULT_SETUP, ...setup };
   const r = { ...DEFAULT_RIDER, ...rider };
   const bike = computeBikeGeometry(f, s);
-  if (r.torsoMode === 'auto') r.torsoAngle = solveTorsoAngle(bike, s, r, HIP_SADDLE_OFFSET_Y);
-  const landmarks = computeRiderLandmarks(bike, s, r, HIP_SADDLE_OFFSET_Y);
+  if (r.torsoMode === 'auto') r.torsoAngle = solveTorsoAngle(bike, s, r);
+  const landmarks = computeRiderLandmarks(bike, s, r);
   return {
     bike,
     landmarks,
