@@ -50,6 +50,7 @@ const state = {
     stemLength: 100,
     stemAngle: -6,
     handleReach: 80,
+    handleAngle: 0,
     handleDrop: 125,
     handleWidth: 400,
     qFactor: 150,
@@ -770,6 +771,7 @@ bindSlider('crankAngle', state.rider, 'crankAngle', '°');
 
 document.getElementById('inp-autoRotate').addEventListener('change', (e) => {
   state.rider.autoRotate = e.target.checked;
+  try { localStorage.setItem('bikeFitAutoRotate_v1', String(state.rider.autoRotate)); } catch {}
 });
 
 window.addEventListener('keydown', (e) => {
@@ -780,6 +782,7 @@ window.addEventListener('keydown', (e) => {
   state.rider.autoRotate = !state.rider.autoRotate;
   const chk = document.getElementById('inp-autoRotate');
   if (chk) chk.checked = state.rider.autoRotate;
+  try { localStorage.setItem('bikeFitAutoRotate_v1', String(state.rider.autoRotate)); } catch {}
 });
 
 // フレーム（frames.json からモデル・サイズを読み込み）
@@ -889,6 +892,7 @@ bindSlider('spacerHeight', state.setup, 'spacerHeight', ' mm');
 bindSlider('stemLength', state.setup, 'stemLength', ' mm');
 bindSlider('stemAngle', state.setup, 'stemAngle', '°');
 bindSlider('handleWidth', state.setup, 'handleWidth', ' mm');
+bindSlider('handleAngle', state.setup, 'handleAngle', '°');
 bindSlider('rimHeight', state.setup, 'rimHeight', ' mm');
 
 // リサイズ対応
@@ -942,6 +946,101 @@ function syncAllSlidersFromState() {
   });
 }
 
+// 比較メモリー (M1 / M2 / M3) - localStorage に永続化
+const MEMORY_STORAGE_KEY = 'bikeFitMemorySlots_v1';
+let memorySlots = {};
+try {
+  memorySlots = JSON.parse(localStorage.getItem(MEMORY_STORAGE_KEY) || '{}') || {};
+} catch {
+  memorySlots = {};
+}
+
+function updateMemoryButtonsUI(activeSlot = null) {
+  document.querySelectorAll('.mem-load-btn').forEach((btn) => {
+    const slot = btn.dataset.slot;
+    const saved = memorySlots[slot];
+    btn.disabled = !saved;
+    btn.title = saved ? `${saved.label || '保存済み'} を呼び出す` : '未保存';
+    btn.classList.toggle('active', activeSlot === slot);
+  });
+}
+
+function saveMemorySlot(slot) {
+  memorySlots[slot] = {
+    label: state.frame.name || `M${slot}`,
+    frameColor: state.frameColor,
+    logoColor: state.logoColor,
+    frameModel: frameModelSelect?.value || '',
+    frameSize: frameSizeSelect?.value || '',
+    frame: { ...state.frame },
+    setup: { ...state.setup },
+    rider: { ...state.rider },
+  };
+  try {
+    localStorage.setItem(MEMORY_STORAGE_KEY, JSON.stringify(memorySlots));
+  } catch {
+    // storage が使えない環境でもメモリ上では動作させる
+  }
+  updateMemoryButtonsUI(slot);
+}
+
+function loadMemorySlot(slot) {
+  const saved = memorySlots[slot];
+  if (!saved) return;
+  if (saved.frameColor) state.frameColor = saved.frameColor;
+  if (saved.logoColor) state.logoColor = saved.logoColor;
+  Object.assign(state.frame, saved.frame);
+  Object.assign(state.setup, saved.setup);
+  Object.assign(state.rider, saved.rider);
+
+  const frameColorInp = document.getElementById('inp-frameColor');
+  const frameColorVal = document.getElementById('val-frameColor');
+  if (frameColorInp) frameColorInp.value = state.frameColor;
+  if (frameColorVal) frameColorVal.textContent = state.frameColor;
+
+  const logoColorInp = document.getElementById('inp-logoColor');
+  const logoColorVal = document.getElementById('val-logoColor');
+  if (logoColorInp) logoColorInp.value = state.logoColor;
+  if (logoColorVal) logoColorVal.textContent = state.logoColor;
+
+  const autoChk = document.getElementById('inp-autoRotate');
+  if (autoChk) autoChk.checked = Boolean(state.rider.autoRotate);
+
+  if (saved.frameModel && frameModelSelect) {
+    const modelExists = frameModels.some((m) => m.id === saved.frameModel);
+    if (modelExists) {
+      frameModelSelect.value = saved.frameModel;
+      populateFrameSizes(saved.frameModel, saved.frameSize);
+      // スライダーで調整済みの値を上書きしないよう saved.frame を再適用
+      Object.assign(state.frame, saved.frame);
+      if (saved.frameSize && [...frameSizeSelect.options].some((o) => o.value === saved.frameSize)) {
+        frameSizeSelect.value = saved.frameSize;
+      }
+    }
+  }
+
+  syncAllSlidersFromState();
+  rebuildScene();
+  updateMemoryButtonsUI(slot);
+}
+
+document.querySelectorAll('.mem-save-btn').forEach((btn) => {
+  btn.addEventListener('click', () => saveMemorySlot(btn.dataset.slot));
+});
+document.querySelectorAll('.mem-load-btn').forEach((btn) => {
+  btn.addEventListener('click', () => loadMemorySlot(btn.dataset.slot));
+});
+
+try {
+  const savedAuto = localStorage.getItem('bikeFitAutoRotate_v1');
+  if (savedAuto !== null) {
+    state.rider.autoRotate = savedAuto === 'true';
+    const autoChk = document.getElementById('inp-autoRotate');
+    if (autoChk) autoChk.checked = state.rider.autoRotate;
+  }
+} catch {}
+
+updateMemoryButtonsUI();
 syncAllSlidersFromState();
 rebuildScene();
 animate();

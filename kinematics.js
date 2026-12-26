@@ -109,7 +109,14 @@ export function computeBikeGeometry(frame, setup) {
   const stemGroundAngleRad = deg2rad(90 - frame.headTubeAngle + setup.stemAngle);
   const dirStem = { x: Math.cos(stemGroundAngleRad), y: Math.sin(stemGroundAngleRad), z: 0 };
   const StemTip = vecAdd(StemBase, vecScale(dirStem, setup.stemLength));
-  const Hood = vecAdd(StemTip, { x: setup.handleReach, y: 15, z: 0 });
+  const barAngleRad = deg2rad((setup.handleAngle || 0) + 6);
+  const hx = setup.handleReach;
+  const hy = 15;
+  const Hood = vecAdd(StemTip, {
+    x: hx * Math.cos(barAngleRad) - hy * Math.sin(barAngleRad),
+    y: hx * Math.sin(barAngleRad) + hy * Math.cos(barAngleRad),
+    z: 0,
+  });
 
   if (warnings.length > 0) {
     console.warn('[BikeGeometry Warning]', warnings.join(' / '));

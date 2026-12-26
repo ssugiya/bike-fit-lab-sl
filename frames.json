@@ -1300,57 +1300,529 @@
       }
     },
     {
+      "id": "contend_2026",
       "brand": "Giant",
-      "id": "tcr_advanced_2027",
-      "name": "TCR Advanced 1 KOM",
+      "name": "Contend 1",
+      "year": 2026,
+      "source": "https://static.giant-bicycles.com/pdf/giant-contend-1-sl-si-4059.pdf",
       "sizes": {
-        "M": {
-          "bbDrop": 70,
-          "chainstayLength": 405,
-          "forkOffset": 45,
-          "headTubeAngle": 73.0,
-          "headTubeLength": 145,
-          "reach": 388,
-          "seatTubeAngle": 73.5,
-          "seatTubeLength": 470,
-          "stack": 545
-        },
-        "ML": {
-          "bbDrop": 67,
-          "chainstayLength": 405,
-          "forkOffset": 45,
-          "headTubeAngle": 73.0,
-          "headTubeLength": 165,
-          "reach": 393,
-          "seatTubeAngle": 73.0,
-          "seatTubeLength": 500,
-          "stack": 562
+        "XS": {
+          "stack": 524,
+          "reach": 372,
+          "headTubeAngle": 71.0,
+          "headTubeLength": 123,
+          "seatTubeAngle": 74.8,
+          "seatTubeLength": 430,
+          "bbDrop": 75,
+          "chainstayLength": 412,
+          "forkOffset": 50
         },
         "S": {
+          "stack": 541,
+          "reach": 375,
+          "headTubeAngle": 71.8,
+          "headTubeLength": 138,
+          "seatTubeAngle": 74.0,
+          "seatTubeLength": 465,
+          "bbDrop": 75,
+          "chainstayLength": 412,
+          "forkOffset": 50
+        },
+        "M": {
+          "stack": 563,
+          "reach": 378,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 158,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 500,
+          "bbDrop": 75,
+          "chainstayLength": 412,
+          "forkOffset": 50
+        },
+        "ML": {
+          "stack": 577,
+          "reach": 384,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 178,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 535,
           "bbDrop": 70,
-          "chainstayLength": 405,
-          "forkOffset": 45,
-          "headTubeAngle": 72.3,
-          "headTubeLength": 130,
+          "chainstayLength": 412,
+          "forkOffset": 50
+        },
+        "L": {
+          "stack": 596,
+          "reach": 393,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 198,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 555,
+          "bbDrop": 70,
+          "chainstayLength": 412,
+          "forkOffset": 50
+        },
+        "XL": {
+          "stack": 615,
+          "reach": 401,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 218,
+          "seatTubeAngle": 72.5,
+          "seatTubeLength": 585,
+          "bbDrop": 70,
+          "chainstayLength": 412,
+          "forkOffset": 50
+        }
+      }
+    },
+    {
+      "id": "contend_ar_2026",
+      "brand": "Giant",
+      "name": "Contend AR 1",
+      "year": 2026,
+      "source": "https://static.giant-bicycles.com/pdf/giant-contend-ar-1-en-ca-4061.pdf",
+      "sizes": {
+        "XS": {
+          "stack": 539,
+          "reach": 371,
+          "headTubeAngle": 71.5,
+          "headTubeLength": 115,
+          "seatTubeAngle": 75.0,
+          "seatTubeLength": 430,
+          "bbDrop": 80,
+          "chainstayLength": 422,
+          "forkOffset": 53
+        },
+        "S": {
+          "stack": 559,
+          "reach": 375,
+          "headTubeAngle": 71.8,
+          "headTubeLength": 135,
+          "seatTubeAngle": 74.0,
+          "seatTubeLength": 465,
+          "bbDrop": 80,
+          "chainstayLength": 422,
+          "forkOffset": 53
+        },
+        "M": {
+          "stack": 574,
+          "reach": 380,
+          "headTubeAngle": 72.0,
+          "headTubeLength": 150,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 500,
+          "bbDrop": 80,
+          "chainstayLength": 422,
+          "forkOffset": 53
+        },
+        "ML": {
+          "stack": 595,
           "reach": 383,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 170,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 535,
+          "bbDrop": 80,
+          "chainstayLength": 422,
+          "forkOffset": 53
+        },
+        "L": {
+          "stack": 614,
+          "reach": 392,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 190,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 555,
+          "bbDrop": 80,
+          "chainstayLength": 422,
+          "forkOffset": 53
+        },
+        "XL": {
+          "stack": 638,
+          "reach": 400,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 215,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 585,
+          "bbDrop": 80,
+          "chainstayLength": 422,
+          "forkOffset": 53
+        }
+      }
+    },
+    {
+      "id": "defy_advanced_2027",
+      "brand": "Giant",
+      "name": "Defy Advanced 0",
+      "year": 2027,
+      "source": "https://static.giant-bicycles.com/pdf/giant-defy-advanced-0-et-ee-4443.pdf",
+      "sizes": {
+        "XS": {
+          "stack": 527,
+          "reach": 369,
+          "headTubeAngle": 70.5,
+          "headTubeLength": 125,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 410,
+          "bbDrop": 75,
+          "chainstayLength": 420,
+          "forkOffset": 50
+        },
+        "S": {
+          "stack": 541,
+          "reach": 375,
+          "headTubeAngle": 71.8,
+          "headTubeLength": 135,
           "seatTubeAngle": 74.0,
           "seatTubeLength": 445,
-          "stack": 528
+          "bbDrop": 75,
+          "chainstayLength": 420,
+          "forkOffset": 50
         },
+        "M": {
+          "stack": 558,
+          "reach": 380,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 150,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 480,
+          "bbDrop": 75,
+          "chainstayLength": 420,
+          "forkOffset": 50
+        },
+        "ML": {
+          "stack": 577,
+          "reach": 384,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 175,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 515,
+          "bbDrop": 70,
+          "chainstayLength": 420,
+          "forkOffset": 50
+        },
+        "L": {
+          "stack": 596,
+          "reach": 393,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 195,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 535,
+          "bbDrop": 70,
+          "chainstayLength": 420,
+          "forkOffset": 50
+        },
+        "XL": {
+          "stack": 615,
+          "reach": 402,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 215,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 565,
+          "bbDrop": 70,
+          "chainstayLength": 420,
+          "forkOffset": 50
+        }
+      }
+    },
+    {
+      "id": "propel_advanced_2027",
+      "brand": "Giant",
+      "name": "Propel Advanced 1",
+      "year": 2027,
+      "source": "https://static.giant-bicycles.com/pdf/giant-propel-advanced-1-en-gb-4319.pdf",
+      "sizes": {
         "XS": {
+          "stack": 515,
+          "reach": 377,
+          "headTubeAngle": 71.5,
+          "headTubeLength": 115,
+          "seatTubeAngle": 74.5,
+          "seatTubeLength": 484,
           "bbDrop": 72,
           "chainstayLength": 405,
-          "forkOffset": 45,
+          "forkOffset": 45
+        },
+        "S": {
+          "stack": 530,
+          "reach": 383,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 127,
+          "seatTubeAngle": 74.0,
+          "seatTubeLength": 505,
+          "bbDrop": 72,
+          "chainstayLength": 405,
+          "forkOffset": 45
+        },
+        "M": {
+          "stack": 546,
+          "reach": 388,
+          "headTubeAngle": 73.0,
+          "headTubeLength": 145,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 528.5,
+          "bbDrop": 69.5,
+          "chainstayLength": 405,
+          "forkOffset": 45
+        },
+        "M/L": {
+          "stack": 565,
+          "reach": 392,
+          "headTubeAngle": 73.0,
+          "headTubeLength": 165,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 554,
+          "bbDrop": 69.5,
+          "chainstayLength": 405,
+          "forkOffset": 45
+        },
+        "L": {
+          "stack": 582,
+          "reach": 402,
+          "headTubeAngle": 73.0,
+          "headTubeLength": 185,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 576,
+          "bbDrop": 67,
+          "chainstayLength": 405,
+          "forkOffset": 45
+        },
+        "XL": {
+          "stack": 596,
+          "reach": 412,
+          "headTubeAngle": 73.0,
+          "headTubeLength": 200,
+          "seatTubeAngle": 72.5,
+          "seatTubeLength": 595,
+          "bbDrop": 67,
+          "chainstayLength": 405,
+          "forkOffset": 45
+        }
+      }
+    },
+    {
+      "id": "revolt_2025",
+      "brand": "Giant",
+      "name": "Revolt 0",
+      "year": 2025,
+      "source": "https://static.giant-bicycles.com/pdf/giant-revolt-0-is-is-3797.pdf",
+      "sizes": {
+        "XS": {
+          "stack": 556,
+          "reach": 381,
+          "headTubeAngle": 70.0,
+          "headTubeLength": 125,
+          "seatTubeAngle": 74.0,
+          "seatTubeLength": 430,
+          "bbDrop": 80,
+          "chainstayLength": 430,
+          "forkOffset": 50
+        },
+        "S": {
+          "stack": 570,
+          "reach": 381,
+          "headTubeAngle": 71.0,
+          "headTubeLength": 135,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 450,
+          "bbDrop": 80,
+          "chainstayLength": 430,
+          "forkOffset": 50
+        },
+        "M": {
+          "stack": 586,
+          "reach": 387,
+          "headTubeAngle": 71.5,
+          "headTubeLength": 150,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 470,
+          "bbDrop": 80,
+          "chainstayLength": 430,
+          "forkOffset": 50
+        },
+        "ML": {
+          "stack": 602,
+          "reach": 391,
+          "headTubeAngle": 72.0,
+          "headTubeLength": 165,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 490,
+          "bbDrop": 80,
+          "chainstayLength": 430,
+          "forkOffset": 50
+        },
+        "L": {
+          "stack": 616,
+          "reach": 397,
+          "headTubeAngle": 72.0,
+          "headTubeLength": 180,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 510,
+          "bbDrop": 80,
+          "chainstayLength": 430,
+          "forkOffset": 50
+        },
+        "XL": {
+          "stack": 630,
+          "reach": 407,
+          "headTubeAngle": 72.0,
+          "headTubeLength": 195,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 530,
+          "bbDrop": 80,
+          "chainstayLength": 430,
+          "forkOffset": 50
+        }
+      }
+    },
+    {
+      "id": "revolt_advanced_2026",
+      "brand": "Giant",
+      "name": "Revolt Advanced 1",
+      "year": 2026,
+      "source": "https://www.giant-bicycles.com/us/revolt-advanced-1",
+      "sizes": {
+        "XS": {
+          "stack": 556,
+          "reach": 381,
+          "headTubeAngle": 70.0,
+          "headTubeLength": 125,
+          "seatTubeAngle": 74.0,
+          "seatTubeLength": 430,
+          "bbDrop": 80,
+          "chainstayLength": 425,
+          "forkOffset": 50
+        },
+        "S": {
+          "stack": 570,
+          "reach": 381,
+          "headTubeAngle": 71.0,
+          "headTubeLength": 135,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 450,
+          "bbDrop": 80,
+          "chainstayLength": 425,
+          "forkOffset": 50
+        },
+        "M": {
+          "stack": 586,
+          "reach": 387,
+          "headTubeAngle": 71.5,
+          "headTubeLength": 150,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 470,
+          "bbDrop": 80,
+          "chainstayLength": 425,
+          "forkOffset": 50
+        },
+        "ML": {
+          "stack": 602,
+          "reach": 391,
+          "headTubeAngle": 72.0,
+          "headTubeLength": 165,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 490,
+          "bbDrop": 80,
+          "chainstayLength": 425,
+          "forkOffset": 50
+        },
+        "L": {
+          "stack": 616,
+          "reach": 397,
+          "headTubeAngle": 72.0,
+          "headTubeLength": 180,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 510,
+          "bbDrop": 80,
+          "chainstayLength": 425,
+          "forkOffset": 50
+        },
+        "XL": {
+          "stack": 630,
+          "reach": 407,
+          "headTubeAngle": 72.0,
+          "headTubeLength": 195,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 530,
+          "bbDrop": 80,
+          "chainstayLength": 425,
+          "forkOffset": 50
+        }
+      }
+    },
+    {
+      "id": "tcr_advanced_2027",
+      "brand": "Giant",
+      "name": "TCR Advanced 1 KOM",
+      "year": 2027,
+      "source": "https://www.giant-bicycles.com/jp/tcr-advanced-1-kom-2027",
+      "sizes": {
+        "XS": {
+          "stack": 517,
+          "reach": 376,
           "headTubeAngle": 71.0,
           "headTubeLength": 120,
-          "reach": 376,
           "seatTubeAngle": 74.5,
           "seatTubeLength": 425,
-          "stack": 517
+          "bbDrop": 72,
+          "chainstayLength": 405,
+          "forkOffset": 45
+        },
+        "S": {
+          "stack": 528,
+          "reach": 383,
+          "headTubeAngle": 72.3,
+          "headTubeLength": 130,
+          "seatTubeAngle": 74.0,
+          "seatTubeLength": 445,
+          "bbDrop": 70,
+          "chainstayLength": 405,
+          "forkOffset": 45
+        },
+        "M": {
+          "stack": 545,
+          "reach": 388,
+          "headTubeAngle": 73.0,
+          "headTubeLength": 145,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 470,
+          "bbDrop": 70,
+          "chainstayLength": 405,
+          "forkOffset": 45
+        },
+        "ML": {
+          "stack": 562,
+          "reach": 393,
+          "headTubeAngle": 73.0,
+          "headTubeLength": 165,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 500,
+          "bbDrop": 67,
+          "chainstayLength": 405,
+          "forkOffset": 45
+        },
+        "L": {
+          "stack": 581,
+          "reach": 402,
+          "headTubeAngle": 73.0,
+          "headTubeLength": 185,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 530,
+          "bbDrop": 67,
+          "chainstayLength": 405,
+          "forkOffset": 45
+        },
+        "XL": {
+          "stack": 596,
+          "reach": 412,
+          "headTubeAngle": 73.0,
+          "headTubeLength": 200,
+          "seatTubeAngle": 72.5,
+          "seatTubeLength": 560,
+          "bbDrop": 67,
+          "chainstayLength": 405,
+          "forkOffset": 45
         }
-      },
-      "source": "https://www.giant-bicycles.com/jp/tcr-advanced-1-kom-2027",
-      "year": 2027
+      }
     },
     {
       "id": "orbea_orca",
@@ -2387,6 +2859,414 @@
       }
     },
     {
+      "id": "checkpoint_alr_gen3",
+      "brand": "Trek",
+      "name": "Checkpoint ALR Gen 3",
+      "year": 2025,
+      "source": "https://www.trekbikes.com/gb/en_GB/bikes/bikepacking-and-touring-bikes/checkpoint/checkpoint-alr/f/F224-2/checkpoint-alr-4-gen-3/49973/5332845/",
+      "sizes": {
+        "XS": {
+          "stack": 545,
+          "reach": 380,
+          "headTubeAngle": 71.2,
+          "headTubeLength": 96,
+          "seatTubeAngle": 74.1,
+          "seatTubeLength": 445,
+          "bbDrop": 78,
+          "chainstayLength": 435,
+          "forkOffset": 49
+        },
+        "S": {
+          "stack": 566,
+          "reach": 385,
+          "headTubeAngle": 71.6,
+          "headTubeLength": 117,
+          "seatTubeAngle": 73.7,
+          "seatTubeLength": 480,
+          "bbDrop": 78,
+          "chainstayLength": 435,
+          "forkOffset": 49
+        },
+        "M": {
+          "stack": 589,
+          "reach": 391,
+          "headTubeAngle": 71.8,
+          "headTubeLength": 140,
+          "seatTubeAngle": 73.2,
+          "seatTubeLength": 505,
+          "bbDrop": 76,
+          "chainstayLength": 435,
+          "forkOffset": 49
+        },
+        "ML": {
+          "stack": 611,
+          "reach": 397,
+          "headTubeAngle": 72.2,
+          "headTubeLength": 162,
+          "seatTubeAngle": 72.8,
+          "seatTubeLength": 530,
+          "bbDrop": 76,
+          "chainstayLength": 435,
+          "forkOffset": 49
+        },
+        "L": {
+          "stack": 630,
+          "reach": 402,
+          "headTubeAngle": 72.3,
+          "headTubeLength": 181,
+          "seatTubeAngle": 72.5,
+          "seatTubeLength": 550,
+          "bbDrop": 74,
+          "chainstayLength": 435,
+          "forkOffset": 49
+        },
+        "XL": {
+          "stack": 650,
+          "reach": 408,
+          "headTubeAngle": 72.6,
+          "headTubeLength": 201,
+          "seatTubeAngle": 72.1,
+          "seatTubeLength": 575,
+          "bbDrop": 74,
+          "chainstayLength": 435,
+          "forkOffset": 49
+        }
+      }
+    },
+    {
+      "id": "checkpoint_sl_gen3",
+      "brand": "Trek",
+      "name": "Checkpoint SL Gen 3",
+      "year": 2025,
+      "source": "https://www.trekbikes.com/us/en_US/bikes/bikepacking-touring-bikes/checkpoint/checkpoint-sl/f/F224-1/checkpoint-sl-7-axs-gen-3/55097/",
+      "sizes": {
+        "XS": {
+          "stack": 535,
+          "reach": 380,
+          "headTubeAngle": 71.0,
+          "headTubeLength": 86,
+          "seatTubeAngle": 74.0,
+          "seatTubeLength": 445,
+          "bbDrop": 76,
+          "chainstayLength": 430,
+          "forkOffset": 49
+        },
+        "S": {
+          "stack": 556,
+          "reach": 386,
+          "headTubeAngle": 71.4,
+          "headTubeLength": 106,
+          "seatTubeAngle": 74.0,
+          "seatTubeLength": 480,
+          "bbDrop": 76,
+          "chainstayLength": 430,
+          "forkOffset": 49
+        },
+        "M": {
+          "stack": 579,
+          "reach": 391,
+          "headTubeAngle": 71.6,
+          "headTubeLength": 130,
+          "seatTubeAngle": 73.3,
+          "seatTubeLength": 505,
+          "bbDrop": 76,
+          "chainstayLength": 430,
+          "forkOffset": 49
+        },
+        "ML": {
+          "stack": 601,
+          "reach": 397,
+          "headTubeAngle": 72.0,
+          "headTubeLength": 151,
+          "seatTubeAngle": 73.3,
+          "seatTubeLength": 530,
+          "bbDrop": 76,
+          "chainstayLength": 430,
+          "forkOffset": 49
+        },
+        "L": {
+          "stack": 620,
+          "reach": 402,
+          "headTubeAngle": 72.1,
+          "headTubeLength": 171,
+          "seatTubeAngle": 73.3,
+          "seatTubeLength": 550,
+          "bbDrop": 76,
+          "chainstayLength": 430,
+          "forkOffset": 49
+        },
+        "XL": {
+          "stack": 640,
+          "reach": 408,
+          "headTubeAngle": 72.4,
+          "headTubeLength": 191,
+          "seatTubeAngle": 73.3,
+          "seatTubeLength": 575,
+          "bbDrop": 76,
+          "chainstayLength": 430,
+          "forkOffset": 49
+        }
+      }
+    },
+    {
+      "id": "domane_al_gen4",
+      "brand": "Trek",
+      "name": "Domane AL Gen 4",
+      "year": 2025,
+      "source": "https://www.trekbikes.com/us/en_US/bikes/road-bikes/performance-road-bikes/domane/domane-al/f/F221-5/domane-al-4-gen-4/41607/5301517/",
+      "sizes": {
+        "44": {
+          "stack": 510,
+          "reach": 360,
+          "headTubeAngle": 70.3,
+          "headTubeLength": 95,
+          "seatTubeAngle": 74.6,
+          "seatTubeLength": 390,
+          "bbDrop": 80,
+          "chainstayLength": 420,
+          "forkOffset": 53
+        },
+        "49": {
+          "stack": 540,
+          "reach": 368,
+          "headTubeAngle": 70.8,
+          "headTubeLength": 123,
+          "seatTubeAngle": 74.6,
+          "seatTubeLength": 440,
+          "bbDrop": 80,
+          "chainstayLength": 425,
+          "forkOffset": 53
+        },
+        "52": {
+          "stack": 561,
+          "reach": 371,
+          "headTubeAngle": 71.3,
+          "headTubeLength": 145,
+          "seatTubeAngle": 74.2,
+          "seatTubeLength": 475,
+          "bbDrop": 80,
+          "chainstayLength": 420,
+          "forkOffset": 53
+        },
+        "54": {
+          "stack": 575,
+          "reach": 374,
+          "headTubeAngle": 71.3,
+          "headTubeLength": 160,
+          "seatTubeAngle": 73.7,
+          "seatTubeLength": 500,
+          "bbDrop": 80,
+          "chainstayLength": 420,
+          "forkOffset": 53
+        },
+        "56": {
+          "stack": 591,
+          "reach": 377,
+          "headTubeAngle": 71.9,
+          "headTubeLength": 175,
+          "seatTubeAngle": 73.3,
+          "seatTubeLength": 525,
+          "bbDrop": 78,
+          "chainstayLength": 420,
+          "forkOffset": 48
+        },
+        "58": {
+          "stack": 611,
+          "reach": 380,
+          "headTubeAngle": 72.0,
+          "headTubeLength": 195,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 548,
+          "bbDrop": 78,
+          "chainstayLength": 425,
+          "forkOffset": 48
+        },
+        "61": {
+          "stack": 646,
+          "reach": 385,
+          "headTubeAngle": 72.1,
+          "headTubeLength": 235,
+          "seatTubeAngle": 72.7,
+          "seatTubeLength": 576,
+          "bbDrop": 75,
+          "chainstayLength": 425,
+          "forkOffset": 48
+        }
+      }
+    },
+    {
+      "id": "domane_gen5",
+      "brand": "Trek",
+      "name": "Domane Gen 5 (SLR/SL)",
+      "year": 2027,
+      "source": "https://www.trekbikes.com/us/en_US/bikes/road-bikes/performance-road-bikes/domane/f/F221/domane-sl-4/79845/",
+      "sizes": {
+        "XS": {
+          "stack": 524,
+          "reach": 368,
+          "headTubeAngle": 71.3,
+          "headTubeLength": 106,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 444,
+          "bbDrop": 80,
+          "chainstayLength": 420,
+          "forkOffset": 53
+        },
+        "S": {
+          "stack": 555,
+          "reach": 371,
+          "headTubeAngle": 71.1,
+          "headTubeLength": 139,
+          "seatTubeAngle": 73.7,
+          "seatTubeLength": 476,
+          "bbDrop": 80,
+          "chainstayLength": 420,
+          "forkOffset": 53
+        },
+        "M": {
+          "stack": 575,
+          "reach": 374,
+          "headTubeAngle": 71.2,
+          "headTubeLength": 159,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 500,
+          "bbDrop": 80,
+          "chainstayLength": 420,
+          "forkOffset": 53
+        },
+        "ML": {
+          "stack": 596,
+          "reach": 377,
+          "headTubeAngle": 71.9,
+          "headTubeLength": 170,
+          "seatTubeAngle": 73.3,
+          "seatTubeLength": 533,
+          "bbDrop": 78,
+          "chainstayLength": 420,
+          "forkOffset": 48
+        },
+        "L": {
+          "stack": 618,
+          "reach": 380,
+          "headTubeAngle": 72.0,
+          "headTubeLength": 192,
+          "seatTubeAngle": 73.3,
+          "seatTubeLength": 553,
+          "bbDrop": 78,
+          "chainstayLength": 420,
+          "forkOffset": 48
+        },
+        "XL": {
+          "stack": 648,
+          "reach": 384,
+          "headTubeAngle": 72.1,
+          "headTubeLength": 226,
+          "seatTubeAngle": 73.3,
+          "seatTubeLength": 593,
+          "bbDrop": 75,
+          "chainstayLength": 420,
+          "forkOffset": 48
+        }
+      }
+    },
+    {
+      "id": "domane_slr_gen4",
+      "brand": "Trek",
+      "name": "Domane SLR Gen 4 (SL Gen 4共通)",
+      "year": 2025,
+      "source": "https://www.trekbikes.com/us/en_US/bikes/road-bikes/performance-road-bikes/domane/domane-slr/domane-slr-7-gen-4/p/57892/",
+      "sizes": {
+        "47": {
+          "stack": 527,
+          "reach": 364,
+          "headTubeAngle": 71.0,
+          "headTubeLength": 110,
+          "seatTubeAngle": 74.6,
+          "seatTubeLength": 420,
+          "bbDrop": 80,
+          "chainstayLength": 420,
+          "forkOffset": 53
+        },
+        "50": {
+          "stack": 546,
+          "reach": 368,
+          "headTubeAngle": 71.1,
+          "headTubeLength": 130,
+          "seatTubeAngle": 74.6,
+          "seatTubeLength": 450,
+          "bbDrop": 80,
+          "chainstayLength": 420,
+          "forkOffset": 53
+        },
+        "52": {
+          "stack": 561,
+          "reach": 371,
+          "headTubeAngle": 71.3,
+          "headTubeLength": 145,
+          "seatTubeAngle": 74.2,
+          "seatTubeLength": 475,
+          "bbDrop": 80,
+          "chainstayLength": 420,
+          "forkOffset": 53
+        },
+        "54": {
+          "stack": 575,
+          "reach": 374,
+          "headTubeAngle": 71.3,
+          "headTubeLength": 160,
+          "seatTubeAngle": 73.7,
+          "seatTubeLength": 500,
+          "bbDrop": 80,
+          "chainstayLength": 420,
+          "forkOffset": 53
+        },
+        "56": {
+          "stack": 591,
+          "reach": 377,
+          "headTubeAngle": 71.9,
+          "headTubeLength": 175,
+          "seatTubeAngle": 73.3,
+          "seatTubeLength": 525,
+          "bbDrop": 78,
+          "chainstayLength": 420,
+          "forkOffset": 48
+        },
+        "58": {
+          "stack": 611,
+          "reach": 380,
+          "headTubeAngle": 72.0,
+          "headTubeLength": 195,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 548,
+          "bbDrop": 78,
+          "chainstayLength": 425,
+          "forkOffset": 48
+        },
+        "60": {
+          "stack": 632,
+          "reach": 383,
+          "headTubeAngle": 72.1,
+          "headTubeLength": 220,
+          "seatTubeAngle": 72.8,
+          "seatTubeLength": 567,
+          "bbDrop": 75,
+          "chainstayLength": 425,
+          "forkOffset": 48
+        },
+        "62": {
+          "stack": 656,
+          "reach": 386,
+          "headTubeAngle": 72.1,
+          "headTubeLength": 245,
+          "seatTubeAngle": 72.5,
+          "seatTubeLength": 586,
+          "bbDrop": 75,
+          "chainstayLength": 425,
+          "forkOffset": 48
+        }
+      }
+    },
+    {
       "brand": "Trek",
       "id": "madone_gen8",
       "name": "Madone Gen 8",
@@ -2460,6 +3340,222 @@
       },
       "source": "https://www.trekbikes.com/us/en_US/bikes/road-bikes/performance-road-bikes/madone/f/F213/madone-slr-7-gen-8/46687/5320259/",
       "year": 2025
+    },
+    {
+      "id": "emonda_sl",
+      "brand": "Trek",
+      "name": "Émonda SL",
+      "year": 2024,
+      "source": "https://www.trekbikes.com/international/en_IN_TL/bikes/road-bikes/performance-road-bikes/%C3%A9monda/%C3%A9monda-sl/%C3%A9monda-sl-6/a/17430/",
+      "sizes": {
+        "44": {
+          "stack": 499,
+          "reach": 362,
+          "headTubeAngle": 70.4,
+          "headTubeLength": 100,
+          "seatTubeAngle": 74.6,
+          "seatTubeLength": 408,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 50
+        },
+        "47": {
+          "stack": 522,
+          "reach": 369,
+          "headTubeAngle": 71.2,
+          "headTubeLength": 115,
+          "seatTubeAngle": 74.6,
+          "seatTubeLength": 444,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        },
+        "50": {
+          "stack": 535,
+          "reach": 374,
+          "headTubeAngle": 72.1,
+          "headTubeLength": 130,
+          "seatTubeAngle": 74.6,
+          "seatTubeLength": 476,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        },
+        "52": {
+          "stack": 547,
+          "reach": 379,
+          "headTubeAngle": 72.8,
+          "headTubeLength": 140,
+          "seatTubeAngle": 74.2,
+          "seatTubeLength": 493,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        },
+        "54": {
+          "stack": 555,
+          "reach": 381,
+          "headTubeAngle": 73.0,
+          "headTubeLength": 155,
+          "seatTubeAngle": 73.7,
+          "seatTubeLength": 506,
+          "bbDrop": 70,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        },
+        "56": {
+          "stack": 577,
+          "reach": 387,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 170,
+          "seatTubeAngle": 73.3,
+          "seatTubeLength": 533,
+          "bbDrop": 70,
+          "chainstayLength": 410,
+          "forkOffset": 40
+        },
+        "58": {
+          "stack": 596,
+          "reach": 391,
+          "headTubeAngle": 73.8,
+          "headTubeLength": 190,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 553,
+          "bbDrop": 68,
+          "chainstayLength": 411,
+          "forkOffset": 40
+        },
+        "60": {
+          "stack": 615,
+          "reach": 395,
+          "headTubeAngle": 73.9,
+          "headTubeLength": 210,
+          "seatTubeAngle": 72.8,
+          "seatTubeLength": 573,
+          "bbDrop": 68,
+          "chainstayLength": 411,
+          "forkOffset": 40
+        },
+        "62": {
+          "stack": 634,
+          "reach": 398,
+          "headTubeAngle": 73.9,
+          "headTubeLength": 230,
+          "seatTubeAngle": 72.5,
+          "seatTubeLength": 593,
+          "bbDrop": 68,
+          "chainstayLength": 412,
+          "forkOffset": 40
+        },
+        "64": {
+          "stack": 654,
+          "reach": 401,
+          "headTubeAngle": 74.0,
+          "headTubeLength": 250,
+          "seatTubeAngle": 72.3,
+          "seatTubeLength": 613,
+          "bbDrop": 68,
+          "chainstayLength": 413,
+          "forkOffset": 40
+        }
+      }
+    },
+    {
+      "id": "emonda_slr",
+      "brand": "Trek",
+      "name": "Émonda SLR",
+      "year": 2024,
+      "source": "https://www.trekbikes.com/us/en_US/bikes/road-bikes/performance-road-bikes/%C3%A9monda/%C3%A9monda-slr/%C3%A9monda-slr-9-axs/a/5282356/",
+      "sizes": {
+        "47": {
+          "stack": 507,
+          "reach": 373,
+          "headTubeAngle": 72.1,
+          "headTubeLength": 100,
+          "seatTubeAngle": 74.6,
+          "seatTubeLength": 424,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        },
+        "50": {
+          "stack": 521,
+          "reach": 378,
+          "headTubeAngle": 72.1,
+          "headTubeLength": 111,
+          "seatTubeAngle": 74.6,
+          "seatTubeLength": 453,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        },
+        "52": {
+          "stack": 533,
+          "reach": 383,
+          "headTubeAngle": 72.8,
+          "headTubeLength": 121,
+          "seatTubeAngle": 74.2,
+          "seatTubeLength": 483,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        },
+        "54": {
+          "stack": 541,
+          "reach": 386,
+          "headTubeAngle": 73.0,
+          "headTubeLength": 131,
+          "seatTubeAngle": 73.7,
+          "seatTubeLength": 496,
+          "bbDrop": 70,
+          "chainstayLength": 410,
+          "forkOffset": 45
+        },
+        "56": {
+          "stack": 563,
+          "reach": 391,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 151,
+          "seatTubeAngle": 73.3,
+          "seatTubeLength": 525,
+          "bbDrop": 70,
+          "chainstayLength": 410,
+          "forkOffset": 40
+        },
+        "58": {
+          "stack": 581,
+          "reach": 396,
+          "headTubeAngle": 73.8,
+          "headTubeLength": 171,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 553,
+          "bbDrop": 68,
+          "chainstayLength": 411,
+          "forkOffset": 40
+        },
+        "60": {
+          "stack": 601,
+          "reach": 399,
+          "headTubeAngle": 73.9,
+          "headTubeLength": 191,
+          "seatTubeAngle": 72.8,
+          "seatTubeLength": 573,
+          "bbDrop": 68,
+          "chainstayLength": 411,
+          "forkOffset": 40
+        },
+        "62": {
+          "stack": 620,
+          "reach": 403,
+          "headTubeAngle": 73.9,
+          "headTubeLength": 211,
+          "seatTubeAngle": 72.5,
+          "seatTubeLength": 593,
+          "bbDrop": 68,
+          "chainstayLength": 412,
+          "forkOffset": 40
+        }
+      }
     }
   ]
 }

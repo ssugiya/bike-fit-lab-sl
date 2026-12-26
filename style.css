@@ -252,3 +252,57 @@ body {
   gap: 8px;
   cursor: pointer;
 }
+
+/* 比較メモリーバー */
+.memory-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 8px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.memory-slot {
+  display: flex;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.mem-load-btn,
+.mem-save-btn {
+  border: none;
+  font-size: 12px;
+  padding: 5px 6px;
+  cursor: pointer;
+  color: #e2e8f0;
+  background: rgba(30, 41, 59, 0.9);
+  transition: background 0.15s ease;
+}
+
+.mem-load-btn {
+  flex: 1;
+  font-weight: 600;
+}
+
+.mem-load-btn:disabled {
+  color: #64748b;
+  cursor: not-allowed;
+}
+
+.mem-load-btn:not(:disabled):hover,
+.mem-save-btn:hover {
+  background: rgba(59, 130, 246, 0.35);
+}
+
+.mem-load-btn.active {
+  background: #3b82f6;
+  color: #fff;
+}
+
+.mem-save-btn {
+  font-size: 10px;
+  color: #94a3b8;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+}

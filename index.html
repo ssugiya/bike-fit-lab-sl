@@ -75,6 +75,21 @@
         <p class="subtitle">実寸ジオメトリ &amp; IKシミュレーター</p>
       </header>
 
+      <div class="memory-bar" aria-label="比較メモリー">
+        <div class="memory-slot" data-slot="1">
+          <button type="button" class="mem-load-btn" data-slot="1" disabled>M1</button>
+          <button type="button" class="mem-save-btn" data-slot="1" title="現在の設定を M1 に保存">保存</button>
+        </div>
+        <div class="memory-slot" data-slot="2">
+          <button type="button" class="mem-load-btn" data-slot="2" disabled>M2</button>
+          <button type="button" class="mem-save-btn" data-slot="2" title="現在の設定を M2 に保存">保存</button>
+        </div>
+        <div class="memory-slot" data-slot="3">
+          <button type="button" class="mem-load-btn" data-slot="3" disabled>M3</button>
+          <button type="button" class="mem-save-btn" data-slot="3" title="現在の設定を M3 に保存">保存</button>
+        </div>
+      </div>
+
       <nav class="tabs">
         <button class="tab-btn active" data-tab="rider">ライダー体型</button>
         <button class="tab-btn" data-tab="frame">フレーム</button>
@@ -209,6 +224,10 @@
           <div class="control-group">
             <label>ハンドル幅 <span class="val" id="val-handleWidth">400 mm</span></label>
             <input type="range" id="inp-handleWidth" min="340" max="460" step="10" value="400" />
+          </div>
+          <div class="control-group">
+            <label>ハンドル角（送り/しゃくり） <span class="val" id="val-handleAngle">0°</span></label>
+            <input type="range" id="inp-handleAngle" min="-15" max="15" step="1" value="0" />
           </div>
           <div class="control-group">
             <label>リムハイト <span class="val" id="val-rimHeight">50 mm</span></label>
