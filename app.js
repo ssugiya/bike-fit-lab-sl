@@ -33,7 +33,6 @@ const DEFAULT_FRAME = {
 };
 
 // 解剖学的オフセット定数（調整可能）
-const ANKLE_OFFSET = { x: -120, y: 90, z: 0 };
 const HIP_SADDLE_OFFSET_Y = 60;
 
 const state = {
@@ -239,6 +238,13 @@ function createSaddle(material) {
     group.add(createTube(mid, front, 3.2, material));
   });
 
+  // 前後の中央で座面の上縁を測る。中央のくぼみは測定に含めない。
+  const centerX = (sections[0][0] + sections[sections.length - 1][0]) / 2;
+  const i = sections.findIndex(([x]) => x >= centerX);
+  const [x0, , y0] = sections[i - 1];
+  const [x1, , y1] = sections[i];
+  const topY = THREE.MathUtils.lerp(y0, y1, (centerX - x0) / (x1 - x0));
+  group.position.set(-centerX, -topY, 0);
   return group;
 }
 
@@ -437,12 +443,10 @@ function rebuildScene() {
   bikeGroup.add(createFork(HT_bottom, HT_top, FrontHub, forkMat));
 
   // シートポスト & サドル（シートポストはシートチューブ延長線上に固定し、サドルのみ前後オフセット）
-  const seatpostTop = BB.clone()
-    .addScaledVector(dirST, s.saddleHeight)
-    .add(new THREE.Vector3(0, -18, 0));
+  const seatpostTop = toVec3(bike.seatpostTop);
   bikeGroup.add(createTube(ST_top, seatpostTop, 13, darkMetalMat));
   const saddleMesh = createSaddle(saddleMat);
-  saddleMesh.position.copy(Saddle).add(new THREE.Vector3(15, -2, 0));
+  saddleMesh.position.add(Saddle);
   bikeGroup.add(saddleMesh);
 
   // スペーサー & ステム & ハンドル
@@ -747,7 +751,7 @@ function updatePedaling() {
   crankLegGroup.add(createTube(crankEndR, PedalR, 8, crankMat));
   crankLegGroup.add(createTube(crankEndL, PedalL, 8, crankMat));
 
-  // 足首位置（ペダル軸 + ANKLE_OFFSET）
+  // 脚が届かないときは足首と靴がペダルから離れる。
   const ankleR = toVec3(pedaling.ankleR);
   const ankleL = toVec3(pedaling.ankleL);
 
@@ -772,10 +776,10 @@ function updatePedaling() {
 
   // サイクリングシューズ
   [
-    { ankle: ankleR, pedal: PedalR },
-    { ankle: ankleL, pedal: PedalL },
-  ].forEach(({ ankle, pedal }) => {
-    crankLegGroup.add(createShoe(ankle, pedal, shoeMat, gloveMat));
+    { ankle: ankleR, shoeOrigin: toVec3(pedaling.shoeOriginR) },
+    { ankle: ankleL, shoeOrigin: toVec3(pedaling.shoeOriginL) },
+  ].forEach(({ ankle, shoeOrigin }) => {
+    crankLegGroup.add(createShoe(ankle, shoeOrigin, shoeMat, gloveMat));
     // 足首〜履き口の接続
     const collar = new THREE.Vector3(ankle.x, ankle.y - 25, ankle.z);
     crankLegGroup.add(createLimb(ankle, collar, 28, 30, shoeMat));

@@ -92,14 +92,17 @@ export function computeBikeGeometry(frame, setup) {
 
   // 5. サドル位置 & シートポスト上端
   // saddleSetback: シートチューブ延長線上の基準点から後方への水平オフセット (mm)
-  // saddleHeight: BB中心からシートチューブ延長線上のサドル基準点までの距離 (mm)
-  const saddleOnSeatTube = vecScale(dirST, setup.saddleHeight);
+  // BB中心から座面中央までの直線距離を保つ。水平移動した軸と半径saddleHeightの円の上側の交点。
+  const perpendicular = setup.saddleSetback * dirST.y;
+  const axisLength = Math.sqrt(setup.saddleHeight ** 2 - perpendicular ** 2)
+    + setup.saddleSetback * dirST.x;
+  const saddleOnSeatTube = vecScale(dirST, axisLength);
   const Saddle = vecAdd(BB, {
     x: saddleOnSeatTube.x - setup.saddleSetback,
     y: saddleOnSeatTube.y,
     z: saddleOnSeatTube.z,
   });
-  const seatpostTop = vecAdd(BB, vecScale(dirST, setup.saddleHeight - 18));
+  const seatpostTop = vecAdd(BB, vecScale(dirST, axisLength - 18));
 
   // 6. ステム・ハンドル・ブラケット（スペーサー + ヘッドセット上蓋 + ステムクランプ半高）
   const HEADSET_CAP_HEIGHT = 10; // ASSUMPTION: ヘッドセット上蓋厚 (mm)
@@ -152,11 +155,11 @@ export function computeBikeGeometry(frame, setup) {
 /**
  * 3D 2リンク逆運動学ソルバー（骨格長L1, L2を厳密維持）
  */
-export function solve2LinkIK3D(A, B, L1, L2, bendRefDir) {
+export function solve2LinkIK3D(A, B, L1, L2, bendRefDir, extensionMargin = 0.5) {
   const AB = vecSub(B, A);
   const d = vecLen(AB);
 
-  if (d >= L1 + L2 - 0.5) {
+  if (d >= L1 + L2 - extensionMargin) {
     const dir = vecNorm(AB);
     const C = vecAdd(A, vecScale(dir, L1));
     return { C, overreach: true, tooClose: false, interiorAngleDeg: 180 };
@@ -338,22 +341,25 @@ export function computePedalingFrame(setup, rider, landmarks, crankAngleDeg) {
   // 足長・クリート位置・クランク角に応じた動的足首角度から足首位置を算出
   const footLen = rider.footLength || 270;
   const heelToCleat = footLen * 0.45; // ASSUMPTION: クリートはつま先から約30%位置
-  const footPitchRad = deg2rad(12 + 8 * Math.sin(crankRad)); // ASSUMPTION: ペダリング中の自然な足首角度変化
-  const ankleR = vecAdd(PedalR, {
-    x: -Math.cos(footPitchRad) * heelToCleat,
-    y: Math.sin(footPitchRad) * heelToCleat + 65,
-    z: 0,
-  });
-  const footPitchRadL = deg2rad(12 + 8 * Math.sin(crankRad + Math.PI));
-  const ankleL = vecAdd(PedalL, {
-    x: -Math.cos(footPitchRadL) * heelToCleat,
-    y: Math.sin(footPitchRadL) * heelToCleat + 65,
-    z: 0,
-  });
-
   const kneeBendDir = { x: 1, y: 0, z: 0 };
-  const kneeIK_R = solve2LinkIK3D(hipR, ankleR, rider.thighLength, rider.shinLength, kneeBendDir);
-  const kneeIK_L = solve2LinkIK3D(hipL, ankleL, rider.thighLength, rider.shinLength, kneeBendDir);
+  const solveLeg = (hip, pedal, phase) => {
+    const pitch = deg2rad(12 + 8 * Math.sin(phase));
+    const target = vecAdd(pedal, {
+      x: -Math.cos(pitch) * heelToCleat,
+      y: Math.sin(pitch) * heelToCleat + 65,
+      z: 0,
+    });
+    // 伸び切る直前まで膝を曲げ、脚長を超えた分だけ靴全体を股関節側に戻す。
+    const knee = solve2LinkIK3D(hip, target, rider.thighLength, rider.shinLength, kneeBendDir, 0);
+    if (!knee.overreach) return { knee, ankle: target, shoeOrigin: pedal };
+
+    const direction = vecNorm(vecSub(target, hip));
+    const ankle = vecAdd(knee.C, vecScale(direction, rider.shinLength));
+    const shoeOrigin = vecAdd(pedal, vecSub(ankle, target));
+    return { knee, ankle, shoeOrigin };
+  };
+  const { knee: kneeIK_R, ankle: ankleR, shoeOrigin: shoeOriginR } = solveLeg(hipR, PedalR, crankRad);
+  const { knee: kneeIK_L, ankle: ankleL, shoeOrigin: shoeOriginL } = solveLeg(hipL, PedalL, crankRad + Math.PI);
 
   const legOverreach = kneeIK_R.overreach || kneeIK_L.overreach;
   const kneeInteriorDeg = kneeIK_R.interiorAngleDeg;
@@ -364,12 +370,14 @@ export function computePedalingFrame(setup, rider, landmarks, crankAngleDeg) {
   const hipAngleDeg = angleBetweenDeg(torsoVec, thighVecR);
 
   const shinVecR = vecSub(kneeIK_R.C, ankleR);
-  const footVecR = vecSub(PedalR, ankleR);
+  const footVecR = vecSub(shoeOriginR, ankleR);
   const ankleAngleDeg = angleBetweenDeg(shinVecR, footVecR);
 
   return {
     PedalR,
     PedalL,
+    shoeOriginR,
+    shoeOriginL,
     ankleR,
     ankleL,
     kneeIK_R,
