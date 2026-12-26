@@ -266,6 +266,12 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.control-note {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
 .control-group input[type="range"] {
   width: 100%;
   accent-color: var(--accent);

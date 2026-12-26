@@ -43,7 +43,7 @@ export function simulate({ frame = {}, setup = {}, rider = {} } = {}) {
 /** 身長スライダーを動かして、フレームを選んだ状態 */
 export function simulateHeight(height, id, size) {
   const { crankLength = DEFAULT_SETUP.crankLength, ...frame } = frameOf(id, size);
-  const derived = deriveFromHeight(height);
+  const derived = deriveFromHeight(height, crankLength);
   return simulate({ frame, setup: { ...derived.setup, crankLength }, rider: derived.rider });
 }
 

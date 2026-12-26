@@ -466,53 +466,57 @@ export function evaluateJointFit(setup, rider, landmarks) {
   const elbowFlexDeg = landmarks.elbowFlexionDeg;
   const armOverreach = landmarks.armOverreach;
 
+  // 画面に出る整数の角度で判定し、同じ表示なのに色が違う状態を防ぐ
+  const [kneeMax, kneeMin, hipMin, elbowFlex] =
+    [kneeMaxDeg, kneeMinDeg, hipMinDeg, elbowFlexDeg].map(Math.round);
+
   const items = [
     {
       key: 'kneeMax',
       label: '膝 最大伸展 (下死点)',
       valueDeg: kneeMaxDeg,
-      status: legOverreach || kneeMaxDeg >= 168 ? 'red'
-        : kneeMaxDeg > 155 || kneeMaxDeg < 132 ? 'yellow'
+      status: legOverreach || kneeMax >= 168 ? 'red'
+        : kneeMax > 155 || kneeMax < 132 ? 'yellow'
           : 'green',
       reason: legOverreach ? 'ペダルに届かない'
-        : kneeMaxDeg >= 168 ? '膝が伸び切り、骨盤が左右に揺れる'
-          : kneeMaxDeg > 155 ? 'サドルが高い。膝裏・ハムストリングに負担'
-            : kneeMaxDeg < 132 ? 'サドルが低い。膝前面に負担、パワーが出ない'
+        : kneeMax >= 168 ? '膝が伸び切り、骨盤が左右に揺れる'
+          : kneeMax > 155 ? 'サドルが高い。膝裏・ハムストリングに負担'
+            : kneeMax < 132 ? 'サドルが低い。膝前面に負担、パワーが出ない'
               : '',
     },
     {
       key: 'kneeMin',
       label: '膝 最大屈曲 (上死点)',
       valueDeg: kneeMinDeg,
-      status: kneeMinDeg <= 55 ? 'red'
-        : kneeMinDeg < 70 ? 'yellow'
+      status: kneeMin <= 55 ? 'red'
+        : kneeMin < 70 ? 'yellow'
           : 'green',
-      reason: kneeMinDeg <= 55 ? '膝の屈曲可動域の限界に近い。クランクが長すぎる可能性があります'
-        : kneeMinDeg < 70 ? '膝が深く曲がっています。クランクが長すぎる可能性があります'
+      reason: kneeMin <= 55 ? '膝の屈曲可動域の限界に近い。クランクが長すぎる可能性があります'
+        : kneeMin < 70 ? '膝が深く曲がっています。クランクが長すぎる可能性があります'
           : '',
     },
     {
       key: 'hipMin',
       label: '股関節 最小角 (上死点)',
       valueDeg: hipMinDeg,
-      status: hipMinDeg <= 35 ? 'red'
-        : hipMinDeg < 48 ? 'yellow'
+      status: hipMin <= 35 ? 'red'
+        : hipMin < 48 ? 'yellow'
           : 'green',
-      reason: hipMinDeg <= 35 ? '股関節が詰まり、脚が上がらない'
-        : hipMinDeg < 48 ? '股関節が詰まり気味。呼吸・ペダリングに影響'
+      reason: hipMin <= 35 ? '股関節が詰まり、脚が上がらない'
+        : hipMin < 48 ? '股関節が詰まり気味。呼吸・ペダリングに影響'
           : '',
     },
     {
       key: 'elbow',
       label: '肘 屈曲角',
       valueDeg: elbowFlexDeg,
-      status: armOverreach || elbowFlexDeg <= 3 ? 'red'
-        : elbowFlexDeg < 15 || elbowFlexDeg > 35 ? 'yellow'
+      status: armOverreach || elbowFlex <= 3 ? 'red'
+        : elbowFlex < 15 || elbowFlex > 35 ? 'yellow'
           : 'green',
       reason: armOverreach ? '手がブラケットに届かない'
-        : elbowFlexDeg <= 3 ? '肘が伸び切り、衝撃が肩・首に抜ける'
-          : elbowFlexDeg < 15 ? '肘の余裕が少ない。上体を倒すか、ハンドルを近く・高く'
-            : elbowFlexDeg > 35 ? '肘が曲がり気味。上体を起こすか、ハンドルを遠く・低く'
+        : elbowFlex <= 3 ? '肘が伸び切り、衝撃が肩・首に抜ける'
+          : elbowFlex < 15 ? '肘の余裕が少ない。上体を倒すか、ハンドルを近く・高く'
+            : elbowFlex > 35 ? '肘が曲がり気味。上体を起こすか、ハンドルを遠く・低く'
               : '',
     },
   ];

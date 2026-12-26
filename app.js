@@ -20,6 +20,7 @@ import {
   HIP_SADDLE_OFFSET_Y,
   UPPER_ARM_SHARE,
   deriveFromHeight,
+  changeCrankLength,
 } from './defaults.js';
 import { encodeShareParams, applyShareParams } from './share.js';
 
@@ -334,6 +335,7 @@ function updateRoadDashes(groundY = null) {
 // 4. ジオメトリ計算 & 3Dモデル再構築
 // ==========================================
 function rebuildScene() {
+  updateCrankNote();
   disposeGroup(bikeGroup);
   disposeGroup(riderGroup);
   disposeGroup(groundGroup);
@@ -970,7 +972,7 @@ function syncSliderUI(id, value, unit) {
 
 // ライダー体型
 bindSlider('height', state.rider, 'height', ' mm', (h) => {
-  const derived = deriveFromHeight(h);
+  const derived = deriveFromHeight(h, state.setup.crankLength);
   Object.assign(state.rider, derived.rider);
   Object.assign(state.setup, derived.setup);
   syncSliderUI('inseam', state.rider.inseam, ' mm');
@@ -1034,6 +1036,20 @@ window.addEventListener('keydown', (e) => {
 const frameModelSelect = document.getElementById('inp-frameModel');
 const frameSizeSelect = document.getElementById('inp-frameSize');
 
+// クランク長を変えるのは、フレームサイズの選択とクランクのスライダーだけ。身長では変えない。
+function setCrankLength(crankLength) {
+  Object.assign(state.setup, changeCrankLength(state.setup, crankLength));
+  syncSliderUI('crankLength', state.setup.crankLength, ' mm');
+  syncSliderUI('saddleHeight', state.setup.saddleHeight, ' mm');
+}
+
+// 選んだサイズに完成車のクランク長がなく、直前の値を引き継いでいることを知らせる
+function updateCrankNote() {
+  const model = frameModels.find((m) => m.id === frameModelSelect.value);
+  const geom = model?.sizes?.[frameSizeSelect.value];
+  document.getElementById('crank-note').hidden = !geom || Number.isFinite(geom.crankLength);
+}
+
 function applyFrameGeometry(model, sizeKey) {
   const geom = model?.sizes?.[sizeKey];
   if (!geom) return;
@@ -1041,8 +1057,7 @@ function applyFrameGeometry(model, sizeKey) {
   Object.assign(state.frame, frame, { name: `${model.brand} ${model.name} (${sizeKey})` });
   // 完成車の公表値があるサイズだけ反映。未掲載なら現在の設定を維持する。
   if (Number.isFinite(crankLength)) {
-    state.setup.crankLength = crankLength;
-    syncSliderUI('crankLength', crankLength, ' mm');
+    setCrankLength(crankLength);
   }
   ['stack', 'reach', 'headTubeAngle', 'headTubeLength', 'seatTubeAngle', 'bbDrop', 'chainstayLength', 'forkOffset'].forEach((k) => {
     const inp = document.getElementById(`inp-${k}`);
@@ -1167,7 +1182,10 @@ if (gripModeSel) {
     rebuildScene();
   });
 }
-bindSlider('crankLength', state.setup, 'crankLength', ' mm');
+document.getElementById('inp-crankLength').addEventListener('input', (e) => {
+  setCrankLength(parseFloat(e.target.value));
+  rebuildScene();
+});
 bindSlider('rimHeight', state.setup, 'rimHeight', ' mm');
 
 // リサイズ対応

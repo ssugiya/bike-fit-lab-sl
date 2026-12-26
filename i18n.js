@@ -14,6 +14,7 @@ const DICT = {
     hudElbow: '肘の余裕 (曲げ角)',
     hudWarning: '⚠️ リーチオーバー / 関節の伸び切りを検出',
     save: '保存',
+    crankNote: 'このサイズの標準クランク長は情報なし',
     tabRider: 'ライダー体型',
     tabFrame: 'フレーム',
     tabParts: 'ポジション・パーツ',
@@ -74,6 +75,7 @@ const DICT = {
     hudElbow: 'Elbow Flexion',
     hudWarning: '⚠️ Overreach / full extension detected',
     save: 'Save',
+    crankNote: 'No standard crank length data for this size',
     tabRider: 'Rider',
     tabFrame: 'Frame',
     tabParts: 'Position & Parts',
@@ -134,6 +136,7 @@ const DICT = {
     hudElbow: 'Flexion du coude',
     hudWarning: '⚠️ Extension excessive détectée',
     save: 'Sauv.',
+    crankNote: 'Longueur de manivelle standard inconnue pour cette taille',
     tabRider: 'Cycliste',
     tabFrame: 'Cadre',
     tabParts: 'Position & Pièces',
@@ -194,6 +197,7 @@ const DICT = {
     hudElbow: 'Flessione gomito',
     hudWarning: '⚠️ Estensione eccessiva rilevata',
     save: 'Salva',
+    crankNote: 'Lunghezza pedivella standard non disponibile per questa taglia',
     tabRider: 'Ciclista',
     tabFrame: 'Telaio',
     tabParts: 'Posizione & Parti',
@@ -254,6 +258,7 @@ const DICT = {
     hudElbow: 'Flexión de codo',
     hudWarning: '⚠️ Extensión excesiva detectada',
     save: 'Guardar',
+    crankNote: 'Sin datos de la biela estándar para esta talla',
     tabRider: 'Ciclista',
     tabFrame: 'Cuadro',
     tabParts: 'Posición y Partes',
@@ -314,6 +319,7 @@ const DICT = {
     hudElbow: 'Ellenbogenbeugung',
     hudWarning: '⚠️ Überstreckung erkannt',
     save: 'Speich.',
+    crankNote: 'Keine Angabe zur Standard-Kurbellänge für diese Größe',
     tabRider: 'Fahrer',
     tabFrame: 'Rahmen',
     tabParts: 'Position & Teile',
@@ -374,6 +380,7 @@ const DICT = {
     hudElbow: 'Elleboogbuiging',
     hudWarning: '⚠️ Overstrekking gedetecteerd',
     save: 'Opsl.',
+    crankNote: 'Geen gegevens over standaard cranklengte voor deze maat',
     tabRider: 'Renner',
     tabFrame: 'Frame',
     tabParts: 'Positie & Delen',
@@ -434,6 +441,7 @@ const DICT = {
     hudElbow: '肘部弯曲角',
     hudWarning: '⚠️ 检测到过度伸展',
     save: '保存',
+    crankNote: '该尺寸无标准曲柄长度数据',
     tabRider: '骑手体型',
     tabFrame: '车架',
     tabParts: '设定与配件',
@@ -494,6 +502,7 @@ const DICT = {
     hudElbow: '手肘彎曲角',
     hudWarning: '⚠️ 偵測到過度伸展',
     save: '儲存',
+    crankNote: '此尺寸無標準曲柄長度資料',
     tabRider: '騎士體型',
     tabFrame: '車架',
     tabParts: '設定與零件',
@@ -554,6 +563,7 @@ const DICT = {
     hudElbow: '팔꿈치 굽힘',
     hudWarning: '⚠️ 과신전 / 도달 초과 감지',
     save: '저장',
+    crankNote: '이 사이즈의 표준 크랭크 길이 정보 없음',
     tabRider: '라이더',
     tabFrame: '프레임',
     tabParts: '포지션 & 파츠',
@@ -640,6 +650,7 @@ export function applyLanguage(lang) {
   setText('#btn-share-url', t.shareUrl);
   setText('.hud-title', t.hudTitle);
   setText('#hud-warning', t.hudWarning);
+  setText('#crank-note', t.crankNote);
 
   const hudLabels = document.querySelectorAll('.hud-row .hud-label');
   const hudKeys = ['hudDrop', 'hudReach', 'hudTorso', 'hudKneeMax', 'hudKneeMin', 'hudHipMin', 'hudKnee', 'hudElbow'];

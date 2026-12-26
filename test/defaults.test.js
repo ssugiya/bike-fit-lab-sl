@@ -1,16 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_RIDER, deriveFromHeight } from '../defaults.js';
+import { DEFAULT_RIDER, DEFAULT_SETUP, deriveFromHeight, changeCrankLength } from '../defaults.js';
 
-test('初期体型は、身長1780mmからの自動計算と一致する', () => {
-  for (const [key, value] of Object.entries(deriveFromHeight(1780).rider)) {
-    assert.equal(DEFAULT_RIDER[key], value, key);
-  }
+test('初期体型とサドル高は、身長1780mmからの自動計算と一致する', () => {
+  const { rider, setup } = deriveFromHeight(1780, DEFAULT_SETUP.crankLength);
+  for (const [key, value] of Object.entries(rider)) assert.equal(DEFAULT_RIDER[key], value, key);
+  assert.equal(DEFAULT_SETUP.saddleHeight, setup.saddleHeight);
 });
 
 test('腕長は上腕と前腕の合計と一致する', () => {
   for (let height = 1500; height <= 1950; height += 5) {
-    const { rider } = deriveFromHeight(height);
+    const { rider } = deriveFromHeight(height, 170);
     assert.equal(rider.armLength, rider.upperArmLength + rider.forearmLength, `${height}mm`);
   }
+});
+
+test('身長を変えてもクランク長は変わらず、サドル高はクランク長に応じて決まる', () => {
+  const short = deriveFromHeight(1550, 165);
+  assert.equal('crankLength' in short.setup, false);
+  assert.equal(deriveFromHeight(1550, 160).setup.saddleHeight, short.setup.saddleHeight + 5);
+});
+
+test('クランク長を変えて戻すと、手で調整したサドル高も元に戻る', () => {
+  const setup = { crankLength: 172.5, saddleHeight: 731 };
+  const shorter = changeCrankLength(setup, 165);
+  assert.deepEqual(shorter, { crankLength: 165, saddleHeight: 738.5 });
+  assert.deepEqual(changeCrankLength(shorter, 172.5), setup);
 });

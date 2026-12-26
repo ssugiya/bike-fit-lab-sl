@@ -20,8 +20,8 @@ export const DEFAULT_SETUP = {
   wheelOuterRadius: 339, // 700x28C (タイヤ幅28mm)
   rimOuterRadius: 311,   // 700C標準
   rimHeight: 50,
-  crankLength: 170,
-  saddleHeight: 720,
+  crankLength: 172.5, // DEFAULT_FRAME (サイズ54) の完成車の標準値
+  saddleHeight: 719,
   saddleSetback: 50, // シートチューブ延長線から後方へのオフセット (mm)
   spacerHeight: 20,
   stemLength: 100,
@@ -61,10 +61,15 @@ const WRIST_TO_GRIP_RATIO = 0.030; // ASSUMPTION: 身長1780mmで約54mm (WRIST_
 const FOREARM_RATIO = ELBOW_TO_WRIST_RATIO + WRIST_TO_GRIP_RATIO;
 export const UPPER_ARM_SHARE = UPPER_ARM_RATIO / (UPPER_ARM_RATIO + FOREARM_RATIO);
 
+// ペダル軸 (クランク最下点) からサドルまでの距離の、股下に対する比率。
+// ASSUMPTION: 股下の109%とする Hamley 法に近い値。膝の角度が身長によって偏らないことを計算で確認
+const SADDLE_TO_PEDAL_RATIO = 1.10;
+
 /**
- * 身長から体型とサドル高の初期値を求める
+ * 身長から体型とサドル高の初期値を求める。
+ * クランク長は身長で変えない。フレームサイズの標準値か、利用者が選んだ値を受け取る。
  */
-export function deriveFromHeight(height) {
+export function deriveFromHeight(height, crankLength) {
   const inseam = Math.round(height * 0.455);
   const upperArmLength = Math.round(height * UPPER_ARM_RATIO);
   const forearmLength = Math.round(height * FOREARM_RATIO);
@@ -79,6 +84,16 @@ export function deriveFromHeight(height) {
       forearmLength,
       torsoLength: Math.round(height * 0.30),
     },
-    setup: { saddleHeight: Math.round(inseam * 0.885) },
+    setup: { saddleHeight: Math.round(inseam * SADDLE_TO_PEDAL_RATIO - crankLength) },
+  };
+}
+
+/**
+ * クランク長を変え、ペダルからサドルまでの距離が保たれるようにサドル高を補正した値を返す
+ */
+export function changeCrankLength(setup, crankLength) {
+  return {
+    crankLength,
+    saddleHeight: setup.saddleHeight + setup.crankLength - crankLength,
   };
 }

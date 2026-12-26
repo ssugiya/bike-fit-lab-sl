@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { solve2LinkIK3D, TARGET_ELBOW_FLEX_DEG } from '../kinematics.js';
-import { DEFAULT_SETUP } from '../defaults.js';
+import { DEFAULT_SETUP, changeCrankLength } from '../defaults.js';
 import { simulate, simulateHeight, distance, assertClose } from './helpers.js';
 
 const close = (...args) => assertClose(assert, ...args);
@@ -108,15 +108,43 @@ test('手動の前傾角は計算で上書きされない', () => {
 
 // モデルの係数を意図して変えたときは、差を確認してからこの期待値を更新する
 test('初期設定の関節角度が変わっていない', () => {
-  const { fit, rider } = simulateHeightDefault();
+  const { fit, rider } = simulate();
   close(rider.torsoAngle, 44.5, 0.2, '前傾角');
-  close(fit.kneeMaxDeg, 142.2, 0.2, '膝最大');
-  close(fit.kneeMinDeg, 70.6, 0.2, '膝最小');
+  close(fit.kneeMaxDeg, 141.8, 0.2, '膝最大');
+  close(fit.kneeMinDeg, 70.4, 0.2, '膝最小');
   close(fit.hipMinDeg, 61.2, 0.2, '股関節最小');
   assert.equal(fit.worst, 'green');
 });
 
-// 起動直後の画面と同じ状態 (サイズ54の完成車クランク長が反映される)
-function simulateHeightDefault() {
-  return simulate({ setup: { crankLength: 172.5 } });
-}
+test('身長に合わせた初期設定では、膝最大が身長によって偏らない', () => {
+  const knees = BODIES.map(({ sim }) => sim.fit.kneeMaxDeg);
+  const spread = Math.max(...knees) - Math.min(...knees);
+  assert.ok(spread < 3, `膝最大の差 ${spread.toFixed(1)}°: ${knees.map((k) => k.toFixed(1)).join(', ')}`);
+});
+
+test('クランク長を変えても、膝最大はほぼ保たれる', () => {
+  const base = simulate().fit.kneeMaxDeg;
+  for (const crankLength of [150, 160, 180]) {
+    const { fit } = simulate({ setup: changeCrankLength(DEFAULT_SETUP, crankLength) });
+    close(fit.kneeMaxDeg, base, 1, `クランク${crankLength}mm`);
+  }
+});
+
+test('同じ整数で表示される角度は、同じ色で判定される', () => {
+  const statusByAngle = new Map();
+  for (let saddleHeight = 640; saddleHeight <= 790; saddleHeight += 0.5) {
+    for (const torsoAngle of [30, 38, 45]) {
+      const { fit } = simulate({ setup: { saddleHeight }, rider: { torsoMode: 'manual', torsoAngle } });
+      if (fit.legOverreach || fit.armOverreach) continue; // 到達不可は角度によらず赤
+      for (const { key, valueDeg, status } of fit.items) {
+        const shown = `${key} ${Math.round(valueDeg)}°`;
+        assert.equal(status, statusByAngle.get(shown) ?? status, shown);
+        statusByAngle.set(shown, status);
+      }
+    }
+  }
+  assert.equal(statusByAngle.get('kneeMin 70°'), 'green');
+  assert.equal(statusByAngle.get('kneeMin 69°'), 'yellow');
+  assert.equal(statusByAngle.get('kneeMax 155°'), 'green');
+  assert.equal(statusByAngle.get('kneeMax 156°'), 'yellow');
+});
