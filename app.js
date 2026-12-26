@@ -35,6 +35,13 @@ const DEFAULT_FRAME = {
 // 解剖学的オフセット定数（調整可能）
 const HIP_SADDLE_OFFSET_Y = 60;
 
+// 身長に対する腕の長さの比率。前腕は「肘〜手首」+「手首〜握り」で、入力定義の「肘〜握り」に合わせる。
+const UPPER_ARM_RATIO = 0.186;
+const ELBOW_TO_WRIST_RATIO = 0.146;
+const WRIST_TO_GRIP_RATIO = 0.030; // ASSUMPTION: 身長1780mmで約54mm (WRIST_OFFSET の長さ)。実測して調整
+const FOREARM_RATIO = ELBOW_TO_WRIST_RATIO + WRIST_TO_GRIP_RATIO;
+const UPPER_ARM_SHARE = UPPER_ARM_RATIO / (UPPER_ARM_RATIO + FOREARM_RATIO);
+
 const state = {
   frameColor: '#ffea00',
   frameColor2: '#111827',
@@ -65,11 +72,11 @@ const state = {
     inseam: 810,
     thighLength: 437,
     shinLength: 437,
-    armLength: 591,
+    armLength: 644,
     upperArmLength: 331,
-    forearmLength: 260,
+    forearmLength: 313,
     torsoLength: 534,
-    torsoAngle: 38,
+    torsoAngle: 45,
     shoulderWidth: 400,
     crankAngle: 90,
     autoRotate: false,
@@ -966,9 +973,9 @@ bindSlider('height', state.rider, 'height', ' mm', (h) => {
   state.rider.inseam = Math.round(h * 0.455);
   state.rider.thighLength = Math.round(state.rider.inseam * 0.54);
   state.rider.shinLength = Math.round(state.rider.inseam * 0.54);
-  state.rider.armLength = Math.round(h * 0.332);
-  state.rider.upperArmLength = Math.round(state.rider.armLength * 0.56);
-  state.rider.forearmLength = state.rider.armLength - state.rider.upperArmLength;
+  state.rider.upperArmLength = Math.round(h * UPPER_ARM_RATIO);
+  state.rider.forearmLength = Math.round(h * FOREARM_RATIO);
+  state.rider.armLength = state.rider.upperArmLength + state.rider.forearmLength;
   state.rider.torsoLength = Math.round(h * 0.30);
   state.setup.saddleHeight = Math.round(state.rider.inseam * 0.885);
   syncSliderUI('inseam', state.rider.inseam, ' mm');
@@ -989,7 +996,7 @@ bindSlider('inseam', state.rider, 'inseam', ' mm', (v) => {
 bindSlider('thighLength', state.rider, 'thighLength', ' mm');
 bindSlider('shinLength', state.rider, 'shinLength', ' mm');
 bindSlider('armLength', state.rider, 'armLength', ' mm', (v) => {
-  state.rider.upperArmLength = Math.round(v * 0.56);
+  state.rider.upperArmLength = Math.round(v * UPPER_ARM_SHARE);
   state.rider.forearmLength = v - state.rider.upperArmLength;
   syncSliderUI('upperArmLength', state.rider.upperArmLength, ' mm');
   syncSliderUI('forearmLength', state.rider.forearmLength, ' mm');
