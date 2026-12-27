@@ -189,6 +189,7 @@ body {
 .color-editor,
 .garage-strip,
 .stage-garage,
+.fan-end,
 .joint-label,
 .mobile-dock {
   display: none;
@@ -950,7 +951,7 @@ body {
     background: var(--accent-hover);
   }
 
-  .stage-stats div {
+  .stage-stats div:not([hidden]) {
     display: flex;
     align-items: baseline;
     gap: 6px;
@@ -1073,6 +1074,21 @@ body {
     pointer-events: none;
   }
 
+  .fan-end:not([hidden]) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: block;
+    padding: 1px 8px;
+    border-radius: 9px;
+    background: rgba(24, 27, 36, 0.8);
+    color: #dbeafe;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
   .joint-label[data-status="green"] { color: #4ade80; }
   .joint-label[data-status="yellow"] { color: #facc15; }
   .joint-label[data-status="red"] { color: #f87171; }
@@ -1137,6 +1153,23 @@ body {
 }
 
 @media (max-width: 380px) {
+  /* 上端のボタンが6つ並んでも、左右の組がぶつからないようにする */
+  .stage-actions {
+    gap: 4px;
+  }
+
+  .stage-btn {
+    min-width: 40px;
+    height: 40px;
+    padding: 0 6px;
+    font-size: 12px;
+  }
+
+  .stage-garage {
+    left: 54px;
+    font-size: 20px;
+  }
+
   .mobile-dock .dock-targets button {
     padding: 0 5px;
     font-size: 12px;

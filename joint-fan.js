@@ -28,6 +28,20 @@ export const ELBOW_FAN = {
   inner: 120, outer: 190, labelDeg: 104, labelRadius: 215, zones: zones(120, 180 - elbow.high, 180 - elbow.low, 180 - elbow.locked),
 };
 
+// 背中の角度は良し悪しではなく好みなので、判定の色を使わず、青の濃淡だけで向きを示す
+const TORSO_RANGE = [25, 65];
+const TORSO_STEPS = 16;
+const torsoDeg = (i) => TORSO_RANGE[0] + ((TORSO_RANGE[1] - TORSO_RANGE[0]) * i) / TORSO_STEPS;
+const torsoColor = (t) => new THREE.Color(0x1d4ed8).lerp(new THREE.Color(0xbae6fd), t).getHex();
+export const TORSO_FAN = {
+  showRoot: true,
+  inner: 300,
+  outer: 365,
+  labelDeg: 92,
+  labelRadius: 500,
+  zones: Array.from({ length: TORSO_STEPS }, (_, i) => [torsoDeg(i), torsoDeg(i + 1), torsoColor(i / (TORSO_STEPS - 1))]),
+};
+
 // 脚や車体に隠れないよう、奥行きを無視して最後に描く
 export const overlayMat = (color, opacity) => new THREE.MeshBasicMaterial({
   color, opacity, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
@@ -47,9 +61,10 @@ export function createJointFan({ inner, outer, labelDeg, labelRadius, showRoot =
   backing.renderOrder = 9;
   group.add(backing);
 
+  // 範囲の色は、判定の名前か、色そのもの
   ranges.forEach(([from, to, status]) => {
     const geometry = new THREE.RingGeometry(inner, outer, 24, 1, deg2rad(from), deg2rad(to - from));
-    const mesh = new THREE.Mesh(geometry, overlayMat(COLORS[status], status === 'green' ? 1 : 0.75));
+    const mesh = new THREE.Mesh(geometry, overlayMat(COLORS[status] ?? status, status in COLORS && status !== 'green' ? 0.75 : 1));
     mesh.renderOrder = 10;
     group.add(mesh);
   });
@@ -91,9 +106,8 @@ export function createJointFan({ inner, outer, labelDeg, labelRadius, showRoot =
     });
   }
 
-  // 数値を置く場所。扇の端より少し外で、体や車体に重なりにくい側
-  const labelLocal = new THREE.Vector3(Math.cos(deg2rad(labelDeg)), Math.sin(deg2rad(labelDeg)), 0)
-    .multiplyScalar(labelRadius);
+  const positionAt = (deg, radius) =>
+    new THREE.Vector3(Math.cos(deg2rad(deg)), Math.sin(deg2rad(deg)), 0).multiplyScalar(radius).applyMatrix4(group.matrix);
 
   return {
     group,
@@ -118,6 +132,9 @@ export function createJointFan({ inner, outer, labelDeg, labelRadius, showRoot =
       guide.visible = strength > 0;
       guide.traverse(({ material }) => { if (material) material.opacity = strength; });
     },
-    labelPosition: () => labelLocal.clone().applyMatrix4(group.matrix),
+    /** 数値を置く場所。扇の端より少し外で、体や車体に重なりにくい側 */
+    labelPosition: () => positionAt(labelDeg, labelRadius),
+    /** 扇の両端の言葉を置く場所 */
+    endPositions: () => [first - 7, last + 7].map((deg) => positionAt(deg, (inner + outer) / 2)),
   };
 }

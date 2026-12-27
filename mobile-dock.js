@@ -140,14 +140,14 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     };
   }
 
-  /** 肘に余裕があれば前傾の変化を、なければ肘の状態を伝える */
+  /** 肘に余裕があれば背中の変化の向きを、なければ肘の状態を伝える */
   function describeReach({ torso, elbowFlex, elbowStatus }, text) {
     if (elbowStatus !== 'green') {
       return { note: elbowFlex > ELBOW_LIMITS.high ? text.elbowBent : text.elbowStraight, status: elbowStatus };
     }
+    // 角度と差は背中の扇に出るので、ここでは向きだけを言葉で伝える
     const change = Math.round(torso.change * 10) / 10;
-    const suffix = change === 0 ? '' : ` (${formatSigned(change, 1)}°)`;
-    return { note: `${text.torso} ${torso.angle.toFixed(1)}°${suffix}`, status: 'green' };
+    return { note: change === 0 ? '' : `→ ${change < 0 ? text.racy : text.relaxed}` };
   }
 
   function listBrands(models) {
@@ -220,6 +220,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
 
     byId('stage-drop-label').textContent = text.drop;
     showStat('stage-drop', `${view.drop} mm`, view.drop - (view.previous?.drop ?? view.drop));
+    byId('stage-torso').parentElement.hidden = view.torso.onFan; // 扇に小数つきで出ている間は、二重に出さない
     byId('stage-torso-label').textContent = text.torso;
     showStat('stage-torso', `${view.torsoAngle}°`, view.torsoAngle - (view.previous?.torsoAngle ?? view.torsoAngle));
     shareBtn.textContent = text.share;

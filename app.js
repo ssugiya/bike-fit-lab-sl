@@ -17,7 +17,7 @@ import { createCockpit, tapeMat } from './cockpit.js';
 import { createHand, createDropsHand } from './hands.js';
 import { createShoe } from './shoe.js';
 import { createHelmet, shellMat } from './helmet.js';
-import { initLanguageSwitcher, formatFitWarning, getUnreachableText } from './i18n.js';
+import { initLanguageSwitcher, getDockText, formatFitWarning, getUnreachableText } from './i18n.js';
 import { createFork } from './fork.js';
 import { createWheel } from './wheel.js';
 import { frameTubes, frameDrums, logoQuads, stemRings, octagonRing, sectionAxes } from './shapes.js';
@@ -39,7 +39,7 @@ import { findSlot, freeSlot, nextSlot } from './garage.js';
 import { createGhost } from './ghost.js';
 import { createHistory } from './history.js';
 import { createMobileDock, formatSigned } from './mobile-dock.js';
-import { createJointFan, KNEE_MAX_FAN, KNEE_MIN_FAN, ELBOW_FAN } from './joint-fan.js';
+import { createJointFan, KNEE_MAX_FAN, KNEE_MIN_FAN, ELBOW_FAN, TORSO_FAN } from './joint-fan.js';
 import { createPlumbLine } from './plumb-line.js';
 
 const toVec3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
@@ -503,7 +503,8 @@ function morphTo(change, { handsFirst = false } = {}) {
 
 function animateChange(change, handsFirst = false) {
   const from = shownPose;
-  if (from && !activeFocus()) showGhost();
+  // ハンドルでは、上体が合わせ終わるまで影を残す
+  if (from && (!activeFocus() || activeFocus() === 'bar')) showGhost(handsFirst ? HAND_MS + PAUSE_MS + LEAN_MS : 0);
   change();
   rebuildScene();
   if (!from || reducedMotion.matches) return;
@@ -536,7 +537,7 @@ function takeHistorySnapshot() {
 function recordHistory() {
   if (mergeChanges || !fitOfState) return;
   history.record(takeHistorySnapshot());
-  previousValues = { kneeMax: fitOfState.kneeMaxDeg, kneeMin: fitOfState.kneeMinDeg, elbow: fitOfState.elbowFlexDeg, ...summary };
+  previousValues = { kneeMax: fitOfState.kneeMaxDeg, kneeMin: fitOfState.kneeMinDeg, elbow: fitOfState.elbowFlexDeg, torso: state.rider.torsoAngle, ...summary };
 }
 
 function undo() {
@@ -552,13 +553,13 @@ function undo() {
   dock.refresh();
 }
 
-/** 全身を見ているとき、変える直前の姿を影に残す。長押しの間は、押し始めた姿を残し続ける */
-function showGhost() {
+/** 変える直前の姿を影に残す。長押しの間は、押し始めた姿を残し続ける */
+function showGhost(delay = 0) {
   if (!mergeChanges || !ghost.isVisible) {
     if (morph) rebuildScene(); // 変形の途中なら、途中の形ではなく行き着く先の姿を写す
     ghost.capture([bikeGroup, riderGroup]);
   }
-  ghost.restart(performance.now());
+  ghost.restart(performance.now() + delay);
 }
 
 function updateMorph(now) {
@@ -584,10 +585,6 @@ function holdTorso(pose, heldAngle) {
   return { frame, setup, rider: { ...rider, torsoAngle } };
 }
 
-/**
- * pose の姿を描く。省略すると state を描き、判定と画面の数値も更新する。
- * 変形の途中では、判定と数値は行き先のものを保つ。
- */
 const PAINT_TARGETS = {
   frameColor: [frameMat.color, forkMat.color],
   frameColor2: [twoTone.uColor2.value],
@@ -623,6 +620,10 @@ function updateFlash(now) {
   invalidate();
 }
 
+/**
+ * pose の姿を描く。省略すると state を描き、判定と画面の数値も更新する。
+ * 変形の途中では、判定と数値は行き先のものを保つ。
+ */
 function rebuildScene(pose = state) {
   const isFinal = pose === state;
   if (isFinal) {
@@ -945,18 +946,24 @@ const KNEE_TARGETS = {
   pedal: { fan: createJointFan(KNEE_MIN_FAN), side: 'min', key: 'kneeMin' },
 };
 const elbowFan = createJointFan(ELBOW_FAN);
+const torsoFan = createJointFan(TORSO_FAN);
+const fanEnds = ['fan-end-low', 'fan-end-high'].map((id) => document.getElementById(id));
 const plumbLine = createPlumbLine();
-const jointFans = [kneeMaxTarget.fan, KNEE_TARGETS.pedal.fan, elbowFan];
+const jointFans = [kneeMaxTarget.fan, KNEE_TARGETS.pedal.fan, elbowFan, torsoFan];
 scene.add(plumbLine.group, ...jointFans.map((fan) => fan.group));
 
 /** 注目している関節の扇と数字を、描いた姿に合わせる */
 function updateJointFan(landmarks, fit, s, r) {
   const current = activeFocus();
   const target = KNEE_TARGETS[current];
-  const shown = target?.fan ?? (current === 'bar' ? elbowFan : null);
+  // 前傾角が自動なら、ハンドルの影響は肘ではなく背中に出る。上体で合わせきれないときは肘を見せる
+  const elbowMatters = r.torsoMode === 'manual' || fit.items.find((i) => i.key === 'elbow').status !== 'green';
+  const barFan = elbowMatters ? elbowFan : torsoFan;
+  const shown = target?.fan ?? (current === 'bar' ? barFan : null);
   jointFans.forEach((fan) => { fan.group.visible = fan === shown; });
   plumbLine.group.visible = current === 'setback';
   jointLabel.hidden = !shown;
+  fanEnds.forEach((el) => { el.hidden = shown !== torsoFan; });
   kneeGuides = [];
   if (!shown) return;
 
@@ -979,6 +986,19 @@ function updateJointFan(landmarks, fit, s, r) {
     return;
   }
 
+  if (shown === torsoFan) {
+    const hip = toVec3(landmarks.HipCenter);
+    shown.update(hip.clone().add(new THREE.Vector3(1, 0, 0)), hip, toVec3(landmarks.ShoulderCenter), r.torsoAngle);
+    // 差は、上体が合わせ終わってから出す。途中の角度と比べると、数字が行ったり来たりして見える
+    const isSettled = Math.abs(r.torsoAngle - state.rider.torsoAngle) < 0.05;
+    showJointAngle(shown, r.torsoAngle, isSettled ? previousValues?.torso : null, (deg) => deg, 1);
+    jointLabel.dataset.status = '';
+    jointLabelPoint.copy(shown.labelPosition());
+    const text = getDockText();
+    [text.racy, text.relaxed].forEach((word, i) => { fanEnds[i].textContent = word; });
+    return;
+  }
+
   const { shoulderR, gripR, elbowIK_R, elbowFlexionDeg, armOverreach } = landmarks;
   shown.update(toVec3(shoulderR), toVec3(elbowIK_R.C), toVec3(gripR), elbowIK_R.interiorAngleDeg);
   // 上体が合わせる途中の揺れに惑わされないよう、最後の角度が前と違うときだけ印を出す
@@ -989,13 +1009,14 @@ function updateJointFan(landmarks, fit, s, r) {
 }
 
 /** 関節の角度と、直前からの差を出す。toFan は、表示する角度を扇の上の角度に直す */
-function showJointAngle(fan, deg, previousDeg, toFan) {
-  const change = Number.isFinite(previousDeg) ? Math.round(deg) - Math.round(previousDeg) : 0;
+function showJointAngle(fan, deg, previousDeg, toFan, digits = 0) {
+  const round = (value) => Number(value.toFixed(digits));
+  const change = Number.isFinite(previousDeg) ? round(round(deg) - round(previousDeg)) : 0;
   fan.setMark(change ? toFan(previousDeg) : null);
-  jointLabel.textContent = `${Math.round(deg)}°`;
+  jointLabel.textContent = `${deg.toFixed(digits)}°`;
   if (change) {
     const small = document.createElement('small');
-    small.textContent = `${formatSigned(change)}°`;
+    small.textContent = `${formatSigned(change, digits)}°`;
     jointLabel.append(small);
   }
 }
@@ -1003,11 +1024,17 @@ function showJointAngle(fan, deg, previousDeg, toFan) {
 /** 関節の角度の数字を、扇の横に置く */
 function placeJointLabel() {
   if (jointLabel.hidden) return;
-  const p = jointLabelPoint.clone().project(camera);
-  const maxX = container.clientWidth - jointLabel.offsetWidth - 6; // 右端で切れないようにする
-  const x = Math.min(maxX, ((p.x + 1) / 2) * container.clientWidth);
+  placeAt(jointLabel, jointLabelPoint);
+  if (!fanEnds[0].hidden) torsoFan.endPositions().forEach((point, i) => placeAt(fanEnds[i], point));
+}
+
+/** 3Dの点の横に文字を置く。画面の左右で切れないようにする */
+function placeAt(el, point) {
+  const p = point.clone().project(camera);
+  const maxX = container.clientWidth - el.offsetWidth - 6;
+  const x = Math.max(6, Math.min(maxX, ((p.x + 1) / 2) * container.clientWidth));
   const y = ((1 - p.y) / 2) * container.clientHeight;
-  jointLabel.style.transform = `translate(${x}px, ${y}px) translateY(-50%)`;
+  el.style.transform = `translate(${x}px, ${y}px) translateY(-50%)`;
 }
 
 /** 止めたときに、膝の扇の計測位置まであと何度回すか。扇を出していなければ、その場で止まる */
@@ -1886,7 +1913,7 @@ dock = createMobileDock({
       kneeOffsetChange,
       kneeMin: fitOfState.items.find((i) => i.key === 'kneeMin'),
       barRanges,
-      torso: { angle: state.rider.torsoAngle, change: torsoChange },
+      torso: { angle: state.rider.torsoAngle, change: torsoChange, onFan: !fanEnds[0].hidden },
       elbowFlex: Math.round(fitOfState.elbowFlexDeg),
       elbowStatus: fitOfState.items.find((i) => i.key === 'elbow').status,
       kneeDeg: Math.round(fitOfState.kneeMaxDeg),
