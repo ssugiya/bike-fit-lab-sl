@@ -10,12 +10,12 @@ import { nextSwatch } from './palettes.js';
 import { KNEE_MAX_LIMITS, ELBOW_LIMITS } from './kinematics.js';
 
 // 1つの対象に部品がいくつかあるときの内訳。3D表示の下端で切り替える
-const PARTS = { bike: ['model', 'size', 'wheel', 'stay'], saddle: ['saddleHeight', 'setback'], bar: ['stemLength', 'spacerHeight'] };
+const PARTS = { rider: ['height', 'lean', 'hands'], bike: ['model', 'size', 'wheel', 'stay'], saddle: ['saddleHeight', 'setback'], bar: ['stemLength', 'spacerHeight'] };
 const REPEAT_DELAY_MS = 380;
 const REPEAT_INTERVAL_MS = 130;
 const TOAST_MS = 1800;
 const DETAILS_STORAGE_KEY = 'bikeFitDetailsOpen_v1';
-const CLOSE_UP_TARGETS = ['saddle', 'bar', 'pedal']; // カメラが寄る項目
+const CLOSE_UPS = ['saddle', 'setback', 'bar', 'pedal', 'lean', 'hands']; // カメラが寄る項目
 
 /** 符号つきの数。マイナスは数字と幅のそろう記号を使う */
 export const formatSigned = (value, digits = 0) =>
@@ -30,10 +30,10 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   const shareBtn = byId('stage-share');
   const detailsBtn = byId('stage-details');
   const partsEl = byId('stage-parts');
-  let target = 'height';
-  const chosenPart = { bike: 'model', saddle: 'saddleHeight', bar: 'stemLength' };
+  let target = 'rider';
+  const chosenPart = { rider: 'height', bike: 'model', saddle: 'saddleHeight', bar: 'stemLength' };
   const activeStep = () => chosenPart[target] ?? target;
-  const focusKey = () => (activeStep() === 'setback' ? 'setback' : target);
+  const focusKey = () => (['setback', 'lean', 'hands'].includes(activeStep()) ? activeStep() : target);
   let listedModels = null;
   let targetBeforeGarage = target;
   const garageBtn = byId('stage-garage');
@@ -57,8 +57,31 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
 
   function describe(view, text) {
     const { height, heightRange, model, modelIndex, models, sizeKey, sizeKeys } = view;
-    if (target === 'height') {
+    if (activeStep() === 'height') {
       return { value: `${height / 10} cm`, note: getHeightInFeet(height), atStart: height <= heightRange.min, atEnd: height >= heightRange.max };
+    }
+    if (activeStep() === 'lean') {
+      const { lean: { angle, isAuto, autoAngle }, leanRange, elbowFlex, elbowStatus } = view;
+      const isTense = elbowStatus !== 'green';
+      return {
+        value: `${Number(angle.toFixed(1))}°`,
+        note: isTense ? (elbowFlex > ELBOW_LIMITS.high ? text.armsBent : text.armsStraight)
+          : isAuto ? text.leanAuto : text.leanManual.replace('{n}', Number(autoAngle.toFixed(1))),
+        status: isTense ? elbowStatus : isAuto ? 'green' : '',
+        hints: [text.leanDown, text.leanUp],
+        atStart: angle <= leanRange.min,
+        atEnd: angle >= leanRange.max,
+      };
+    }
+    if (activeStep() === 'hands') {
+      const isDrops = view.grip === 'drops';
+      return {
+        value: isDrops ? text.drops : text.hoods,
+        ...describeReach(view, text),
+        dots: [!isDrops, isDrops],
+        atStart: !isDrops,
+        atEnd: isDrops,
+      };
     }
     if (activeStep() === 'setback') {
       const { noseSetback, setbackRange, kneeOffset, kneeOffsetChange } = view;
@@ -275,7 +298,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     byId('stage-undo').setAttribute('aria-label', text.undo);
     // 印だけのボタンは、マウスを乗せると説明を出す
     for (const btn of [saveBtn, byId('stage-play'), byId('stage-undo')]) btn.title = btn.getAttribute('aria-label');
-    byId('stage-reset-label').textContent = CLOSE_UP_TARGETS.includes(target) ? text.viewClose : text.viewSide;
+    byId('stage-reset-label').textContent = CLOSE_UPS.includes(focusKey()) ? text.viewClose : text.viewSide;
     detailsBtn.setAttribute('aria-label', isDetailsOpen() ? text.close : text.details);
   }
 

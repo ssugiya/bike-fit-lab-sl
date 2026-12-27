@@ -25,6 +25,16 @@ export function neighborSizeKey(model, sizeKey, direction, frame) {
 }
 
 /** step の倍数にそろえながら1段階進める。1785 から +10 なら 1790 */
+/**
+ * 前傾角を1段変える。ハンドルに合わせた角度 (autoAngle) に届くか、またぐときは、そこで止めて自動に戻す。
+ * 自動のときの autoAngle は今の角度なので、そこからは手動で離れていく。
+ */
+export function stepLean({ angle, isAuto, autoAngle }, direction, range) {
+  const next = stepValue(angle, direction, range);
+  const reachesAuto = !isAuto && (autoAngle - angle) * direction > 0 && (next - autoAngle) * direction >= 0;
+  return reachesAuto ? { angle: autoAngle, isAuto: true } : { angle: next, isAuto: false };
+}
+
 export function stepValue(value, direction, { step, min, max }) {
   const next = direction > 0
     ? (Math.floor(value / step) + 1) * step

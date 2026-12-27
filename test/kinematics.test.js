@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { solve2LinkIK3D, saddleSetbackFromNose, findKneeExtremes, kneeOverPedal, slideSaddle, heldTorsoAngle, computeRiderLandmarks, TARGET_ELBOW_FLEX_DEG } from '../kinematics.js';
-import { DEFAULT_FRAME, DEFAULT_SETUP, changeCrankLength } from '../defaults.js';
+import { DEFAULT_FRAME, DEFAULT_SETUP, changeCrankLength, deriveFromHeight } from '../defaults.js';
 import { simulate, simulateHeight, distance, assertClose } from './helpers.js';
 
 const close = (...args) => assertClose(assert, ...args);
@@ -143,8 +143,8 @@ test('同じ整数で表示される角度は、同じ色で判定される', ()
       }
     }
   }
-  assert.equal(statusByAngle.get('kneeMin 70°'), 'green');
-  assert.equal(statusByAngle.get('kneeMin 69°'), 'yellow');
+  assert.equal(statusByAngle.get('kneeMin 67°'), 'green');
+  assert.equal(statusByAngle.get('kneeMin 66°'), 'yellow');
   assert.equal(statusByAngle.get('kneeMax 155°'), 'green');
   assert.equal(statusByAngle.get('kneeMax 156°'), 'yellow');
 });
@@ -260,4 +260,13 @@ test('サドルを前後にずらしても座面の高さは変わらず、後�
   const noses = Array.from({ length: 12 }, (_, i) => startNose + 5 * (i < 6 ? i + 1 : 11 - i));
   for (const nose of noses) setup = { ...setup, ...slideSaddle(DEFAULT_FRAME, setup, nose) };
   close(setup.saddleHeight, base.setup.saddleHeight, 0.3, '往復後のサドル高');
+});
+
+test('身長の1/10の長さのクランクでは、膝の曲がりに警告を出さない', () => {
+  for (let height = 1500; height <= 1900; height += 50) {
+    const crankLength = height / 10;
+    const derived = deriveFromHeight(height, crankLength);
+    const { fit } = simulate({ setup: { ...derived.setup, crankLength }, rider: derived.rider });
+    assert.equal(fit.items.find((i) => i.key === 'kneeMin').status, 'green', `${height}mm: ${fit.kneeMinDeg}`);
+  }
 });

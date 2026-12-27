@@ -33,10 +33,10 @@ import {
   changeCrankLength,
 } from './defaults.js';
 import { encodeShareParams, applyShareParams, LEGACY_RIDER } from './share.js';
-import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepValue, shiftValue, lerpPose, WHEELS, nextWheel, wheelIndex } from './selection.js';
+import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepLean, stepValue, shiftValue, lerpPose, WHEELS, nextWheel, wheelIndex } from './selection.js';
 import { PALETTES, describePalette, luminance, randomColors } from './palettes.js';
 import { cleanName, findSlot, freeSlot, nextSlot, usedSlots } from './garage.js';
-import { createGhost } from './ghost.js';
+import { BRIEF_GHOST, createGhost } from './ghost.js';
 import { createHistory } from './history.js';
 import { createMobileDock, formatSigned } from './mobile-dock.js';
 import { createJointFan, KNEE_MAX_FAN, KNEE_MIN_FAN, ELBOW_FAN, TORSO_FAN } from './joint-fan.js';
@@ -93,8 +93,8 @@ const WIDE_CLOSENESS = 0.5;
 const VIEW_MS = 350;
 let viewMoved = false;
 let viewMove = null; // カメラの移動中の { from, to, start }
-let focus = null;    // 注目している調整。'saddle' 'pedal' 'setback' は膝、'bar' は肘に寄り、扇や線を重ねる
-const FOCUS_VIEWS = { saddle: SADDLE_VIEW, setback: SADDLE_VIEW, bar: ARM_VIEW, pedal: LEG_VIEW };
+let focus = null;    // 注目している調整。'saddle' 'pedal' 'setback' は膝、'bar' 'lean' 'hands' は上体に寄り、扇や線を重ねる
+const FOCUS_VIEWS = { saddle: SADDLE_VIEW, setback: SADDLE_VIEW, bar: ARM_VIEW, lean: ARM_VIEW, hands: ARM_VIEW, pedal: LEG_VIEW };
 const activeFocus = () => (focus in FOCUS_VIEWS ? focus : null);
 const isKneeFocus = () => ['saddle', 'pedal', 'setback'].includes(activeFocus());
 
@@ -513,6 +513,7 @@ let shownPose = null;   // いま画面に出ている姿
 let morph = null;       // 変形中の { from, to, held, start }。held は上体だけ元の角度に残した途中の姿
 let spinRemaining = 0;  // 止めた後、計測位置まで回す残りの角度
 let fitOfState = null;  // state に対する判定
+let gripOfState = 'hoods'; // state で実際に握っている位置。「自動」では、届かないときだけ下ハンドルになる
 let summary = { drop: 0, torsoAngle: 0, noseSetback: 0, kneeOffset: 0, post: 0 };
 let dock = null;
 
@@ -522,15 +523,15 @@ const easeOut = (t) => 1 - (1 - t) ** 3;
  * state を変え、いま見えている姿から新しい姿へなめらかに変形させる。
  * handsFirst なら、上体を残して手だけ先に動かし、その後で上体を合わせる。
  */
-function morphTo(change, { handsFirst = false } = {}) {
+function morphTo(change, options) {
   recordHistory();
-  animateChange(change, handsFirst);
+  animateChange(change, options);
 }
 
-function animateChange(change, handsFirst = false) {
+function animateChange(change, { handsFirst = false, ghostTiming } = {}) {
   const from = shownPose;
   // ハンドルでは、上体が合わせ終わるまで影を残す
-  if (from && (!activeFocus() || activeFocus() === 'bar')) showGhost(handsFirst ? HAND_MS + PAUSE_MS + LEAN_MS : 0);
+  if (from && !isKneeFocus()) showGhost(handsFirst ? HAND_MS + PAUSE_MS + LEAN_MS : 0, ghostTiming);
   change();
   rebuildScene();
   if (!from || reducedMotion.matches) return;
@@ -579,12 +580,12 @@ function undo() {
 }
 
 /** 変える直前の姿を影に残す。長押しの間は、押し始めた姿を残し続ける */
-function showGhost(delay = 0) {
+function showGhost(delay = 0, timing) {
   if (!mergeChanges || !ghost.isVisible) {
     if (morph) rebuildScene(); // 変形の途中なら、途中の形ではなく行き着く先の姿を写す
     ghost.capture([bikeGroup, riderGroup]);
   }
-  ghost.restart(performance.now() + delay);
+  ghost.restart(performance.now() + delay, timing);
 }
 
 function updateMorph(now) {
@@ -739,7 +740,10 @@ function rebuildScene(pose = state) {
   const elbowIK_L = { ...landmarks.elbowIK_L, C: toVec3(landmarks.elbowIK_L.C) };
   const wristR = toVec3(landmarks.wristR);
   const wristL = toVec3(landmarks.wristL);
-  if (isFinal) fitOfState = evaluateJointFit(s, r, landmarks);
+  if (isFinal) {
+    fitOfState = evaluateJointFit(s, r, landmarks);
+    gripOfState = landmarks.gripUsed;
+  }
   const fit = fitOfState;
   const armWarning = fit.items.find((i) => i.key === 'elbow').status === 'red';
 
@@ -986,7 +990,7 @@ function updateJointFan(landmarks, fit, s, r) {
   // 前傾角が自動なら、ハンドルの影響は肘ではなく背中に出る。上体で合わせきれないときは肘を見せる
   const elbowMatters = r.torsoMode === 'manual' || fit.items.find((i) => i.key === 'elbow').status !== 'green';
   const barFan = elbowMatters ? elbowFan : torsoFan;
-  const shown = target?.fan ?? (current === 'bar' ? barFan : null);
+  const shown = target?.fan ?? (current === 'lean' ? torsoFan : current === 'bar' || current === 'hands' ? barFan : null);
   jointFans.forEach((fan) => { fan.group.visible = fan === shown; });
   plumbLine.group.visible = current === 'setback';
   jointLabel.hidden = !shown;
@@ -1442,7 +1446,7 @@ function selectModel(modelId) {
     // 標準のクランク長が未掲載なら、途中で見たモデルの値ではなく、見始めたときの値に戻す
     if (!Number.isFinite(model.sizes[sizeKey].crankLength)) setCrankLength(anchor.crankLength);
     populateFrameSizes(modelId, sizeKey);
-  });
+  }, { ghostTiming: BRIEF_GHOST });
   sizeAnchor = anchor;
 }
 
@@ -1503,6 +1507,37 @@ function setBarPart(key, value) {
   }, { handsFirst: state.rider.torsoMode === 'auto' });
   torsoChange = state.rider.torsoAngle - before;
   dock.refresh();
+}
+
+/** 手の位置を変える。前の角度のままだと手が届かないことがあるので、前傾角は自動に戻し、上体を合わせる */
+function setGripMode(gripMode) {
+  const before = state.rider.torsoAngle;
+  morphTo(() => {
+    state.setup.gripMode = gripMode;
+    gripModeSel.value = gripMode;
+    state.rider.torsoMode = 'auto';
+  }, { handsFirst: true });
+  torsoChange = state.rider.torsoAngle - before;
+  dock.refresh();
+}
+
+/** 前傾角と、ハンドルに合わせた（肘に余裕の残る）角度 */
+function describeLean() {
+  const { frame, setup, rider } = state;
+  const isAuto = rider.torsoMode === 'auto';
+  return {
+    angle: rider.torsoAngle,
+    isAuto,
+    autoAngle: isAuto ? rider.torsoAngle : solveTorsoAngle(computeBikeGeometry(frame, setup), setup, rider),
+  };
+}
+
+function setLean({ angle, isAuto }) {
+  morphTo(() => {
+    state.rider.torsoMode = isAuto ? 'auto' : 'manual';
+    state.rider.torsoAngle = angle;
+    syncSliderUI('torsoAngle', angle, '°');
+  });
 }
 
 frameModelSelect.addEventListener('change', (e) => selectModel(e.target.value));
@@ -1920,6 +1955,7 @@ const heightRange = sliderRange('height', 10);
 const saddleRange = sliderRange('saddleHeight', 5);
 const setbackRange = sliderRange('noseSetback', 5);
 const crankRange = sliderRange('crankLength', 2.5);
+const leanRange = sliderRange('torsoAngle', 1);
 const stayRange = sliderRange('seatstayJoinPct', 5);
 const barRanges = { stemLength: sliderRange('stemLength', 10), spacerHeight: sliderRange('spacerHeight', 5) };
 const stepBarPart = (key) => (direction) => {
@@ -1957,6 +1993,9 @@ dock = createMobileDock({
       kneeMin: fitOfState.items.find((i) => i.key === 'kneeMin'),
       barRanges,
       torso: { angle: state.rider.torsoAngle, change: torsoChange, onFan: !fanEnds[0].hidden },
+      lean: describeLean(),
+      leanRange,
+      grip: gripOfState,
       elbowFlex: Math.round(fitOfState.elbowFlexDeg),
       elbowStatus: fitOfState.items.find((i) => i.key === 'elbow').status,
       kneeDeg: Math.round(fitOfState.kneeMaxDeg),
@@ -1982,6 +2021,15 @@ dock = createMobileDock({
     height(direction) {
       const next = stepValue(state.rider.height, direction, heightRange);
       if (next !== state.rider.height) setHeight(next);
+    },
+    lean(direction) {
+      const lean = describeLean();
+      const next = stepLean(lean, direction, leanRange);
+      if (next.angle !== lean.angle) setLean(next);
+    },
+    hands(direction) {
+      const next = direction > 0 ? 'drops' : 'hoods';
+      if (next !== gripOfState) setGripMode(next);
     },
     model(direction) {
       const index = frameModels.indexOf(currentModel());

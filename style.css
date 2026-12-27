@@ -1426,7 +1426,7 @@ body:not(.view-moved) #stage-reset {
   }
 
   .mobile-dock .dock-targets button {
-    padding: 0 5px;
+    padding: 0 3px;
     font-size: 12px;
   }
 

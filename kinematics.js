@@ -498,9 +498,11 @@ export const KNEE_MAX_LIMITS = { low: 132, high: 155, locked: 168 };
 
 /**
  * 膝が一番曲がったときの角度の境目。low 以上が緑、locked 以下が赤。
- * ASSUMPTION: 経験値。上死点の膝角度の推奨範囲を示す文献は見つかっていない (docs/accuracy-issues.md 課題5)
+ * low は、Retül の目安とされる膝の屈曲 110°±3° (内角で 67〜73°) の下限。
+ * ASSUMPTION: 出典は BikeRadar の2010年のレビュー記事で、計測位置の記載はない。値の大きさから最大屈曲とみなした。
+ * 身長の1/10の長さのクランクでは、身長によらず約69°になる。locked は経験値
  */
-export const KNEE_MIN_LIMITS = { locked: 55, low: 70 };
+export const KNEE_MIN_LIMITS = { locked: 55, low: 67 };
 
 // 膝の伸びがこれより小さいときは、膝の曲がりすぎをクランクよりサドルの低さのせいと見る。
 // ASSUMPTION: 身長から求めたサドル高では約142°になるので、それより少し低い値

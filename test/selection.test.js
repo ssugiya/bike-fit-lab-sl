@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { models } from './helpers.js';
-import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepValue, shiftValue, lerpPose, WHEELS, nextWheel, wheelIndex } from '../selection.js';
+import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepLean, stepValue, shiftValue, lerpPose, WHEELS, nextWheel, wheelIndex } from '../selection.js';
 
 const tarmac = models.find((m) => m.id === 'tarmac_sl8');
 
@@ -77,4 +77,16 @@ test('段階にない深さからは、向きに沿って一番近い段階へ�
   assert.equal(nextWheel({ rimHeight: 45, rearDisc: 0 }, -1).rimHeight, 35);
   assert.equal(wheelIndex({ rimHeight: 45, rearDisc: 0 }), -1);
   assert.equal(wheelIndex({ rimHeight: 60, rearDisc: 1 }), WHEELS.length - 1); // 前輪の深さを変えてもディスクのまま
+});
+
+test('前傾角は、ハンドルに合わせた角度に届くと自動に戻る', () => {
+  const range = { step: 1, min: 20, max: 65 };
+  const auto = { angle: 45.3, isAuto: true, autoAngle: 45.3 };
+  assert.deepEqual(stepLean(auto, 1, range), { angle: 46, isAuto: false });
+  assert.deepEqual(stepLean(auto, -1, range), { angle: 45, isAuto: false });
+  assert.deepEqual(stepLean({ angle: 46, isAuto: false, autoAngle: 45.3 }, -1, range), { angle: 45.3, isAuto: true });
+  assert.deepEqual(stepLean({ angle: 45, isAuto: false, autoAngle: 45.3 }, 1, range), { angle: 45.3, isAuto: true });
+  assert.deepEqual(stepLean({ angle: 44, isAuto: false, autoAngle: 45 }, 1, range), { angle: 45, isAuto: true });
+  assert.deepEqual(stepLean({ angle: 46, isAuto: false, autoAngle: 45.3 }, 1, range), { angle: 47, isAuto: false });
+  assert.deepEqual(stepLean({ angle: 20, isAuto: false, autoAngle: 45.3 }, -1, range), { angle: 20, isAuto: false });
 });
