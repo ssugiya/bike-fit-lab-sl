@@ -10,7 +10,7 @@ import { nextSwatch } from './palettes.js';
 import { KNEE_MAX_LIMITS, ELBOW_LIMITS } from './kinematics.js';
 
 // 1つの対象に部品がいくつかあるときの内訳。3D表示の下端で切り替える
-const PARTS = { rider: ['height', 'lean', 'hands', 'cadence'], bike: ['model', 'size', 'wheel', 'stay'], saddle: ['saddleHeight', 'setback'], bar: ['stemLength', 'spacerHeight', 'handleWidth'] };
+const PARTS = { rider: ['height', 'lean', 'hands', 'stance', 'cadence'], bike: ['model', 'size', 'wheel', 'stay'], saddle: ['saddleHeight', 'setback'], bar: ['stemLength', 'spacerHeight', 'handleWidth'] };
 const BAR_HINTS = { stemLength: ['closer', 'farther'], spacerHeight: ['lower', 'higher'], handleWidth: ['narrower', 'wider'] };
 const REPEAT_DELAY_MS = 380;
 const REPEAT_INTERVAL_MS = 130;
@@ -38,6 +38,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   let target = 'rider';
   const chosenPart = { rider: 'height', bike: 'model', saddle: 'saddleHeight', bar: 'stemLength' };
   const activeStep = () => chosenPart[target] ?? target;
+  const focusesClose = () => CLOSE_UPS.includes(focusKey()); // カメラが寄る間は、立ち漕ぎを選んでいても座る
   const focusKey = () => (['setback', 'lean', 'hands', 'handleWidth'].includes(activeStep()) ? activeStep() : target);
   let listedModels = null;
   let targetBeforeGarage = target;
@@ -86,6 +87,15 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
         dots: [!isDrops, isDrops],
         atStart: !isDrops,
         atEnd: isDrops,
+      };
+    }
+    if (activeStep() === 'stance') {
+      const { stance, stances } = view;
+      return {
+        value: text[stance],
+        dots: stances.map((each) => each === stance),
+        atStart: stance === stances[0],
+        atEnd: stance === stances.at(-1),
       };
     }
     if (activeStep() === 'cadence') {
@@ -300,6 +310,10 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
       btn.textContent = text[btn.dataset.part];
       btn.setAttribute('aria-pressed', String(btn.dataset.part === chosenPart[target]));
     });
+    // 狭い画面では入りきらず横に送るので、選んだものを見える所へ
+    if (partsEl.scrollWidth > partsEl.clientWidth) {
+      partsEl.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
 
     listBrands(view.models);
     brandSelect.hidden = activeStep() !== 'model';
@@ -308,7 +322,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
 
     byId('stage-drop-label').textContent = text.drop;
     showStat('stage-drop', `${view.drop} mm`, view.drop - (view.previous?.drop ?? view.drop));
-    byId('stage-torso').parentElement.hidden = view.torso.onFan || target === 'bike'; // 扇に小数つきで出ている間は、二重に出さない
+    byId('stage-torso').parentElement.hidden = view.torso.onFan || target === 'bike' || (view.stance !== 'seated' && !focusesClose()); // 扇に小数つきで出ている間は、二重に出さない
     // 自転車を選ぶ間は、寸法表に載っていないシートポストの出しろを見せる
     byId('stage-post').parentElement.hidden = target !== 'bike';
     byId('stage-post-label').textContent = text.post;

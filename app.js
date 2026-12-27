@@ -20,6 +20,7 @@ import { createHand, createDropsHand } from './hands.js';
 import { createShoe } from './shoe.js';
 import { createHelmet, shellMat } from './helmet.js';
 import { CADENCE_RANGE, degPerSecond, parseCadence } from './cadence.js';
+import { DANCE_STYLES, danceMotion, mixPoses, mixStyles, rollAbout, standingPose } from './dance.js';
 import { HEAD_FOLLOW, ROLL_SHARE, fadeSway, shoulderSway } from './sway.js';
 import { initLanguageSwitcher, getDockText, formatFitWarning, getUnreachableText } from './i18n.js';
 import { createFork } from './fork.js';
@@ -764,14 +765,13 @@ function rebuildScene(pose = state) {
   pelvisGeo.scale(0.95, 1, 1.45);
   const pelvisMesh = new THREE.Mesh(pelvisGeo, MATS.shorts);
   pelvisMesh.position.copy(HipCenter);
-  riderGroup.add(pelvisMesh);
 
   // 胴体（前傾が深いほど背中が丸まる。見た目だけで、股関節・肩の位置は変えない）
   const spine = createSpineSections(HipCenter, ShoulderCenter, r.torsoAngle, r.shoulderWidth / 2);
   pelvisMesh.rotation.z = Math.atan2(spine[0].dir.y, spine[0].dir.x) - Math.PI / 2;
   const torso = new THREE.Group();
   torso.matrixAutoUpdate = false; // 揺らすときに、行列を直接入れる
-  torso.add(createTorsoLoft(spine.slice(0, 2), MATS.shorts), createTorsoLoft(spine.slice(1), MATS.jersey));
+  torso.add(pelvisMesh, createTorsoLoft(spine.slice(0, 2), MATS.shorts), createTorsoLoft(spine.slice(1), MATS.jersey));
   riderGroup.add(torso);
 
   // 首の付け根と上端
@@ -815,12 +815,12 @@ function rebuildScene(pose = state) {
   upperBody = {
     torso, head: headGroup, headRest: headGroup.position.clone(), neck, arms,
     hip: HipCenter, shoulderCenter: ShoulderCenter, rider: r, canSway: !landmarks.armOverreach,
+    groundY: groundGroup.position.y, standing: null, // standing は、立ったときに初めて求める
   };
 
   updateJointFan(landmarks, fit, s, r);
   buildCrankAndLegs(landmarks, fit, s, r);
   updatePedaling();
-  if (swayAmount > 0) placeUpperBody();
   shownPose = copyPose(pose);
   if (isFinal) updateHud(bike, fit, Math.round(kneeOverPedal(s, r, landmarks).offset));
 }
@@ -929,7 +929,7 @@ function buildCrankAndLegs(landmarks, fit, s, r) {
   crankLegGroup.add(crankset);
 
   const footLength = computePedalingFrame(s, r, landmarks, state.rider.crankAngle).footLength;
-  const legs = [landmarks.hipR, landmarks.hipL].map((hip) => {
+  const legs = [1, -1].map(() => {
     const meshes = {
       shorts: new THREE.Mesh(LIMBS.shorts, MATS.shorts),
       lowerThigh: new THREE.Mesh(LIMBS.lowerThigh, MATS.skin),
@@ -940,7 +940,7 @@ function buildCrankAndLegs(landmarks, fit, s, r) {
       shoe: createShoe(new THREE.Vector3(), 0, MATS.shoe, footLength),
     };
     crankLegGroup.add(...Object.values(meshes));
-    return { hip: toVec3(hip), ...meshes };
+    return meshes;
   });
 
   pedalingContext = { landmarks, fit, crankset, legs, setup: s, rider: r };
@@ -953,9 +953,11 @@ function updatePedaling() {
   if (!pedalingContext) return;
   invalidate();
 
-  const { landmarks, fit, crankset, legs, setup, rider } = pedalingContext;
+  const { landmarks: seated, fit, crankset, legs, setup, rider } = pedalingContext;
+  crankset.rotation.z = -deg2rad(state.rider.crankAngle);
+  const toBody = placeUpperBody();
+  const landmarks = toBody ? { ...seated, hipR: toBody(seated.hipR), hipL: toBody(seated.hipL) } : seated;
   const pedaling = computePedalingFrame(setup, rider, landmarks, state.rider.crankAngle);
-  crankset.rotation.z = Math.atan2(pedaling.PedalR.y, pedaling.PedalR.x);
 
   const legWarning = pedaling.legOverreach || fit.items.some(
     (i) => (i.key === 'kneeMax' || i.key === 'kneeMin' || i.key === 'hipMin') && i.status === 'red'
@@ -967,10 +969,11 @@ function updatePedaling() {
     [pedaling.kneeIK_L.C, pedaling.ankleL, pedaling.shoeOriginL, pedaling.footPitchL],
   ].forEach(([kneePoint, anklePoint, shoeOrigin, footPitch], i) => {
     const leg = legs[i];
+    const hip = toVec3([landmarks.hipR, landmarks.hipL][i]);
     const knee = toVec3(kneePoint);
     const ankle = toVec3(anklePoint);
-    placeLimb(leg.shorts, leg.hip, knee);
-    placeLimb(leg.lowerThigh, leg.hip, knee);
+    placeLimb(leg.shorts, hip, knee);
+    placeLimb(leg.lowerThigh, hip, knee);
     leg.knee.position.copy(knee);
     placeLimb(leg.shin, knee, ankle);
     placeLimb(leg.sock, knee, ankle);
@@ -991,16 +994,31 @@ let swayAmount = 0; // 上半身の揺れの強さ (0〜1)
 // 前傾や腕に扇を出す項目。扇と体がずれないように、揺らさない
 const STILL_FOCUS = ['bar', 'lean', 'hands', 'handleWidth'];
 
-/** 上半身を、クランクの角度に合わせて揺らした位置に置く。手はハンドルに、股関節はサドルの上に残す */
+const STANCES = ['seated', 'standing', 'attack'];
+let stance = 'seated'; // 漕ぐ姿勢。設定ではないので、ガレージや共有には含めない
+let danceAmount = 0;   // 立ち上がり具合 (0〜1)
+let attackAmount = 0;  // 立った姿勢のうち、アタックの形に近い割合 (0〜1)
+const STAND_UP_MS = 600;
+
+/**
+ * 上半身を、クランクの角度に合わせて動かす。手はハンドルに残す。
+ * 座っている間は股関節をサドルの上に残し、立っている間は、股関節を移す関数を返す
+ */
 function placeUpperBody() {
-  if (!upperBody.canSway) return; // 腕が届かない姿勢では、手がハンドルから離れて見えてしまう
-  const { torso, head, headRest, neck, arms, hip, shoulderCenter, rider } = upperBody;
-  const { lateral, bob } = shoulderSway(pedalingContext.crankset.rotation.z);
+  const leaning = [bikeGroup, riderGroup, crankLegGroup];
+  leaning.forEach((group) => { group.rotation.x = 0; group.position.set(0, 0, 0); });
+  if (!upperBody.canSway) return null; // 腕が届かない姿勢では、手がハンドルから離れて見えてしまう
+  const { torso, head, headRest, neck, arms, hip, shoulderCenter, rider, groundY } = upperBody;
+  const pedalAngle = pedalingContext.crankset.rotation.z;
+  const { lateral, bob } = shoulderSway(pedalAngle);
+  const up = THREE.MathUtils.smoothstep(danceAmount, 0, 1);
+  const sway = swayAmount * (1 - up);
   const spine = shoulderCenter.clone().sub(hip);
   const length = spine.length();
   spine.divideScalar(length);
-  const side = (lateral * swayAmount) / length;
+  const side = (lateral * sway) / length;
   const shift = side * (1 - ROLL_SHARE);
+  const toHip = new THREE.Matrix4().makeTranslation(-hip.x, -hip.y, -hip.z);
   // 股関節を中心に、肩に近いほど大きく横へずらし、残りは傾ける
   torso.matrix
     .makeTranslation(hip.x, hip.y, hip.z)
@@ -1010,31 +1028,79 @@ function placeUpperBody() {
       shift * spine.x, shift * spine.y, 1, 0,
       0, 0, 0, 1))
     .multiply(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(spine.y, -spine.x, 0), side * ROLL_SHARE))
-    .multiply(new THREE.Matrix4().makeRotationZ((bob * swayAmount) / length))
-    .multiply(new THREE.Matrix4().makeTranslation(-hip.x, -hip.y, -hip.z));
-  torso.matrixWorldNeedsUpdate = true;
-  const swayed = (point) => point.clone().applyMatrix4(torso.matrix);
+    .multiply(new THREE.Matrix4().makeRotationZ((bob * sway) / length))
+    .multiply(toHip);
 
-  const neckBase = swayed(shoulderCenter);
+  let toBody = null;
+  let elbowOut = 0;
+  head.rotation.x = 0;
+  const neckBase = shoulderCenter.clone().applyMatrix4(torso.matrix);
   head.position.copy(neckBase).sub(shoulderCenter).multiplyScalar(HEAD_FOLLOW).add(headRest);
+  if (up > 0) {
+    upperBody.standing ??= [DANCE_STYLES.standing, DANCE_STYLES.attack].map((style) =>
+      standingPose(pedalingContext.setup, rider, pedalingContext.landmarks, groundY, style));
+    const attack = THREE.MathUtils.smoothstep(attackAmount, 0, 1);
+    const standing = mixPoses(...upperBody.standing, attack);
+    const style = mixStyles(DANCE_STYLES.standing, DANCE_STYLES.attack, attack);
+    const motion = danceMotion(pedalAngle, style);
+    elbowOut = style.elbowOut * up;
+    const strength = reducedMotion.matches ? 0 : up;
+    const roll = motion.bodyRoll * strength;
+    const newHip = new THREE.Vector3(
+      THREE.MathUtils.lerp(hip.x, standing.hip.x, up),
+      THREE.MathUtils.lerp(hip.y, standing.hip.y, up) + motion.bob * strength, 0);
+    const straighten = deg2rad(standing.torsoAngle - rider.torsoAngle) * up;
+    // 自転車から見て、地面の線を軸に起き上がらせる
+    const rollMatrix = new THREE.Matrix4().makeTranslation(0, groundY, 0)
+      .multiply(new THREE.Matrix4().makeRotationX(roll))
+      .multiply(new THREE.Matrix4().makeTranslation(0, -groundY, 0));
+    const headOffset = head.position.clone().sub(neckBase);
+    torso.matrix.premultiply(toHip)
+      .premultiply(new THREE.Matrix4().makeRotationZ(straighten))
+      .premultiply(new THREE.Matrix4().makeTranslation(newHip.x, newHip.y, newHip.z));
+    // 頭は、上体が起きても向きを保つ
+    head.position.copy(shoulderCenter).applyMatrix4(torso.matrix).add(headOffset).applyMatrix4(rollMatrix);
+    head.rotation.x = roll;
+    torso.matrix.premultiply(rollMatrix);
+    neckBase.copy(shoulderCenter).applyMatrix4(torso.matrix);
+    toBody = (point) => rollAbout(
+      { x: point.x - hip.x + newHip.x, y: point.y - hip.y + newHip.y, z: point.z }, roll, groundY);
+
+    const lean = motion.lean * strength;
+    leaning.forEach((group) => {
+      group.rotation.x = lean;
+      group.position.set(0, groundY * (1 - Math.cos(lean)), -groundY * Math.sin(lean));
+    });
+  }
+  torso.matrixWorldNeedsUpdate = true;
+
   placeLimb(neck, neckBase, head.position);
   arms.forEach(({ sleeve, upperArm, elbowJoint, forearm, shoulder, wrist, grip }) => {
-    const from = swayed(shoulder);
-    const elbow = toVec3(solve2LinkIK3D(from, grip, rider.upperArmLength, rider.forearmLength, ELBOW_BEND_DIR).C);
+    const from = shoulder.clone().applyMatrix4(torso.matrix);
+    const bendDir = { ...ELBOW_BEND_DIR, z: Math.sign(shoulder.z) * elbowOut };
+    const elbow = toVec3(solve2LinkIK3D(from, grip, rider.upperArmLength, rider.forearmLength, bendDir).C);
     placeLimb(sleeve, from, elbow);
     placeLimb(upperArm, from, elbow);
     elbowJoint.position.copy(elbow);
     placeLimb(forearm, elbow, wrist);
   });
+  return toBody;
 }
 
-/** 漕いでいる間だけ揺らす。止めるときも、なめらかに元の姿勢へ戻す */
-function updateSway(elapsedMs) {
-  const isOn = state.rider.autoRotate && !reducedMotion.matches && !STILL_FOCUS.includes(activeFocus());
-  if (!isOn && swayAmount === 0) return;
-  swayAmount = fadeSway(swayAmount, isOn, elapsedMs);
-  placeUpperBody();
-  invalidate();
+/** 上半身の揺れと立ち上がりを進める。止めるときも、なめらかに元の姿勢へ戻す。体を置き直す必要があれば true */
+function updateStance(elapsedMs) {
+  const sways = state.rider.autoRotate && !reducedMotion.matches && !STILL_FOCUS.includes(activeFocus());
+  // サドルやハンドルなどに寄っている間は座る。扇は座った姿勢に重ねるため
+  const stands = stance !== 'seated' && activeFocus() === null;
+  const before = [swayAmount, danceAmount, attackAmount];
+  swayAmount = fadeSway(swayAmount, sways, elapsedMs);
+  const step = elapsedMs / STAND_UP_MS;
+  danceAmount = stands ? Math.min(1, danceAmount + step) : Math.max(0, danceAmount - step);
+  // 座っている間に形を決めておき、立ち上がりながら別の形を経由しないようにする
+  const attackGoal = stance === 'attack' ? 1 : stance === 'standing' ? 0 : attackAmount;
+  attackAmount = danceAmount <= step ? attackGoal
+    : attackAmount < attackGoal ? Math.min(attackGoal, attackAmount + step) : Math.max(attackGoal, attackAmount - step);
+  return [swayAmount, danceAmount, attackAmount].some((amount, i) => amount !== before[i]);
 }
 
 // 白い線は、クランクが計測位置からこの角度まで近づいたら出始め、内側の角度ではっきり出る
@@ -1764,6 +1830,7 @@ function animate(now = performance.now()) {
   updateFlash(now);
 
   updateViewMove(now);
+  let isMoved = updateStance(dt * 1000);
   if (state.rider.autoRotate || spinRemaining > 0) {
     const step = degPerSecond(cadence) * dt;
     const turn = state.rider.autoRotate ? step : Math.min(step, spinRemaining);
@@ -1772,6 +1839,7 @@ function animate(now = performance.now()) {
     document.getElementById('inp-crankAngle').value = state.rider.crankAngle;
     document.getElementById('val-crankAngle').textContent = `${Math.round(state.rider.crankAngle)}°`;
     updatePedaling();
+    isMoved = false;
 
     // 時速30km想定でホイールを回転（進行方向+Xのためrotation.zはマイナス）
     const speedMmPerSec = (33 * 1000 * 1000) / 3600;
@@ -1786,7 +1854,7 @@ function animate(now = performance.now()) {
     updateRoadDashes();
   }
 
-  updateSway(dt * 1000);
+  if (isMoved) updatePedaling();
 
   controls.update();
   if (!needsRender) return;
@@ -1906,6 +1974,9 @@ const THUMB_HALF_MM = 900;
 /** いまの姿を真横から見た小さな画像。視点や画面の大きさに左右されない */
 function takeThumbnail() {
   if (morph) rebuildScene();
+  const standing = danceAmount;
+  danceAmount = 0; // 立ち漕ぎの途中でも、座った姿で残す
+  updatePedaling();
   const { width, height } = renderer.domElement;
   const side = Math.min(width, height);
   const scale = THUMB_HALF_MM / side;
@@ -1920,6 +1991,8 @@ function takeThumbnail() {
   canvas.getContext('2d').drawImage(
     renderer.domElement, (width - side) / 2, (height - side) / 2, side, side, 0, 0, THUMB_PX, THUMB_PX);
   hidden.forEach((group) => { group.visible = true; });
+  danceAmount = standing;
+  updatePedaling();
   renderer.render(scene, camera);
   invalidate();
   return canvas.toDataURL('image/png');
@@ -2093,6 +2166,8 @@ dock = createMobileDock({
       },
       playing: state.rider.autoRotate,
       cadence,
+      stance,
+      stances: STANCES,
       cadenceRange: CADENCE_RANGE,
       height: state.rider.height,
       heightRange,
@@ -2143,6 +2218,13 @@ dock = createMobileDock({
     hands(direction) {
       const next = direction > 0 ? 'drops' : 'hoods';
       if (next !== gripOfState) setGripMode(next);
+    },
+    stance(direction) {
+      const next = STANCES[STANCES.indexOf(stance) + direction];
+      if (!next) return;
+      stance = next;
+      if (stance !== 'seated' && !state.rider.autoRotate) setPlaying(true);
+      dock.refresh();
     },
     cadence(direction) {
       const next = stepValue(cadence, direction, CADENCE_RANGE);

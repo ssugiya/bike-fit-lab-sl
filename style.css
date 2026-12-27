@@ -627,9 +627,19 @@ body:not(.view-moved) #stage-reset {
   border-radius: 24px;
   background: rgba(24, 27, 36, 0.88);
   transform: translateX(-50%);
+  /* 項目が多く狭い画面では、横に送る */
+  width: max-content;
+  max-width: calc(100% - 12px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.stage-parts::-webkit-scrollbar {
+  display: none;
 }
 
 .stage-parts button {
+  flex: none;
   min-height: 40px;
   padding: 0 16px;
   border: 0;
