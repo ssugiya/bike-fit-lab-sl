@@ -739,6 +739,12 @@ body {
     font-variant-numeric: tabular-nums;
   }
 
+  .stage-stats small:not(:empty) {
+    margin-left: 4px;
+    font-size: 13px;
+    color: #1d4ed8;
+  }
+
   .mobile-dock {
     display: block;
     flex: none;

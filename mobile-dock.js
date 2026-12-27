@@ -114,6 +114,13 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     brandSelect.replaceChildren(...brands.map((brand) => new Option(brand, brand)));
   }
 
+  /** 計測値と、直前からの差 */
+  function showStat(id, text, change) {
+    const small = document.createElement('small');
+    small.textContent = change ? formatSigned(change) : '';
+    byId(id).replaceChildren(text, small);
+  }
+
   function refresh() {
     const view = getView();
     const text = getDockText();
@@ -159,9 +166,9 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     brandSelect.setAttribute('aria-label', text.chooseBrand);
 
     byId('stage-drop-label').textContent = text.drop;
-    byId('stage-drop').textContent = `${view.drop} mm`;
+    showStat('stage-drop', `${view.drop} mm`, view.drop - (view.previous?.drop ?? view.drop));
     byId('stage-torso-label').textContent = text.torso;
-    byId('stage-torso').textContent = `${view.torsoAngle}°`;
+    showStat('stage-torso', `${view.torsoAngle}°`, view.torsoAngle - (view.previous?.torsoAngle ?? view.torsoAngle));
     shareBtn.textContent = text.share;
     byId('stage-play').dataset.playing = String(view.playing);
     byId('stage-play').setAttribute('aria-label', view.playing ? text.stop : text.play);
