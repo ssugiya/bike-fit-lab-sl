@@ -222,6 +222,9 @@ export const WRIST_OFFSET = { x: -50, y: 20 };
 // 下ハンでは、手首がバーの後ろ上に来る（描画用。長さは上とほぼ同じ）
 export const DROPS_WRIST_OFFSET = { x: -38, y: 38 };
 
+/** 肘を曲げる向き（後ろ下） */
+export const ELBOW_BEND_DIR = { x: -0.85, y: -0.55, z: 0 };
+
 /**
  * ライダー上半身・骨格ランドマーク・腕IKの算出
  */
@@ -279,11 +282,10 @@ export function computeRiderLandmarks(bike, setup, rider) {
   const dropR = vecAdd(dropCenter, { x: 0, y: 0, z: halfW });
   const dropL = vecAdd(dropCenter, { x: 0, y: 0, z: -halfW });
 
-  const elbowBendDir = { x: -0.85, y: -0.55, z: 0 };
   const solveFor = (targetR, targetL) => {
     // forearmLength は肘〜握り。手首のオフセットは描画だけに使う。
-    const ikR = solve2LinkIK3D(shoulderR, targetR, rider.upperArmLength, rider.forearmLength, elbowBendDir);
-    const ikL = solve2LinkIK3D(shoulderL, targetL, rider.upperArmLength, rider.forearmLength, elbowBendDir);
+    const ikR = solve2LinkIK3D(shoulderR, targetR, rider.upperArmLength, rider.forearmLength, ELBOW_BEND_DIR);
+    const ikL = solve2LinkIK3D(shoulderL, targetL, rider.upperArmLength, rider.forearmLength, ELBOW_BEND_DIR);
     const overreach = ikR.overreach || ikL.overreach;
     const flexDeg = 180 - ikR.interiorAngleDeg;
     return { ikR, ikL, overreach, flexDeg, warning: overreach || flexDeg < 10 };

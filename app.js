@@ -12,11 +12,14 @@ import {
   slideSaddle,
   heldTorsoAngle,
   elbowStatus,
+  ELBOW_BEND_DIR,
+  solve2LinkIK3D,
 } from './kinematics.js';
 import { createCockpit, tapeMat } from './cockpit.js';
 import { createHand, createDropsHand } from './hands.js';
 import { createShoe } from './shoe.js';
 import { createHelmet, shellMat } from './helmet.js';
+import { HEAD_FOLLOW, ROLL_SHARE, fadeSway, shoulderSway } from './sway.js';
 import { initLanguageSwitcher, getDockText, formatFitWarning, getUnreachableText } from './i18n.js';
 import { createFork } from './fork.js';
 import { createWheel, sidewallMat } from './wheel.js';
@@ -765,8 +768,10 @@ function rebuildScene(pose = state) {
   // 胴体（前傾が深いほど背中が丸まる。見た目だけで、股関節・肩の位置は変えない）
   const spine = createSpineSections(HipCenter, ShoulderCenter, r.torsoAngle, r.shoulderWidth / 2);
   pelvisMesh.rotation.z = Math.atan2(spine[0].dir.y, spine[0].dir.x) - Math.PI / 2;
-  riderGroup.add(createTorsoLoft(spine.slice(0, 2), MATS.shorts));
-  riderGroup.add(createTorsoLoft(spine.slice(1), MATS.jersey));
+  const torso = new THREE.Group();
+  torso.matrixAutoUpdate = false; // 揺らすときに、行列を直接入れる
+  torso.add(createTorsoLoft(spine.slice(0, 2), MATS.shorts), createTorsoLoft(spine.slice(1), MATS.jersey));
+  riderGroup.add(torso);
 
   // 首の付け根と上端
   const neckBase = ShoulderCenter.clone().add(new THREE.Vector3(12, 14, 0));
@@ -786,27 +791,35 @@ function rebuildScene(pose = state) {
   headGroup.add(new THREE.Mesh(headGeo, MATS.skin));
   headGroup.add(createHelmet(state.helmetColor));
   riderGroup.add(headGroup);
-  riderGroup.add(createLimb(LIMBS.neck, ShoulderCenter, headGroup.position, MATS.skin));
+  const neck = createLimb(LIMBS.neck, ShoulderCenter, headGroup.position, MATS.skin);
+  riderGroup.add(neck);
 
   // 腕（肩から上腕の途中までは半袖）
-  [
+  const arms = [
     [shoulderR, elbowIK_R.C, wristR, landmarks.gripR, 1],
     [shoulderL, elbowIK_L.C, wristL, landmarks.gripL, -1],
-  ].forEach(([shoulder, elbow, wrist, grip, side]) => {
+  ].map(([shoulder, elbow, wrist, grip, side]) => {
+    const sleeve = createLimb(LIMBS.sleeve, shoulder, elbow, MATS.jersey);
+    const upperArm = createLimb(LIMBS.upperArm, shoulder, elbow, armMat);
+    const elbowJoint = createJoint(LIMBS.elbow, elbow, armMat);
+    const forearm = createLimb(LIMBS.forearm, elbow, wrist, armMat);
     riderGroup.add(
-      createLimb(LIMBS.sleeve, shoulder, elbow, MATS.jersey),
-      createLimb(LIMBS.upperArm, shoulder, elbow, armMat),
-      createJoint(LIMBS.elbow, elbow, armMat),
-      createLimb(LIMBS.forearm, elbow, wrist, armMat),
+      sleeve, upperArm, elbowJoint, forearm,
       landmarks.gripUsed === 'drops'
         ? createDropsHand(toVec3(grip), side, deg2rad((s.handleAngle || 0) + 6), MATS.skin)
         : createHand(toVec3(grip), side, MATS.skin)
     );
+    return { sleeve, upperArm, elbowJoint, forearm, shoulder, wrist, grip };
   });
+  upperBody = {
+    torso, head: headGroup, headRest: headGroup.position.clone(), neck, arms,
+    hip: HipCenter, shoulderCenter: ShoulderCenter, rider: r, canSway: !landmarks.armOverreach,
+  };
 
   updateJointFan(landmarks, fit, s, r);
   buildCrankAndLegs(landmarks, fit, s, r);
   updatePedaling();
+  if (swayAmount > 0) placeUpperBody();
   shownPose = copyPose(pose);
   if (isFinal) updateHud(bike, fit, Math.round(kneeOverPedal(s, r, landmarks).offset));
 }
@@ -969,6 +982,58 @@ function updatePedaling() {
     leg.knee.material = legWarning ? MATS.warning : MATS.skin;
   });
   updateKneeGuide();
+}
+
+let upperBody = null;
+let swayAmount = 0; // 上半身の揺れの強さ (0〜1)
+
+// 前傾や腕に扇を出す項目。扇と体がずれないように、揺らさない
+const STILL_FOCUS = ['bar', 'lean', 'hands', 'handleWidth'];
+
+/** 上半身を、クランクの角度に合わせて揺らした位置に置く。手はハンドルに、股関節はサドルの上に残す */
+function placeUpperBody() {
+  if (!upperBody.canSway) return; // 腕が届かない姿勢では、手がハンドルから離れて見えてしまう
+  const { torso, head, headRest, neck, arms, hip, shoulderCenter, rider } = upperBody;
+  const { lateral, bob } = shoulderSway(pedalingContext.crankset.rotation.z);
+  const spine = shoulderCenter.clone().sub(hip);
+  const length = spine.length();
+  spine.divideScalar(length);
+  const side = (lateral * swayAmount) / length;
+  const shift = side * (1 - ROLL_SHARE);
+  // 股関節を中心に、肩に近いほど大きく横へずらし、残りは傾ける
+  torso.matrix
+    .makeTranslation(hip.x, hip.y, hip.z)
+    .multiply(new THREE.Matrix4().set(
+      1, 0, 0, 0,
+      0, 1, 0, 0,
+      shift * spine.x, shift * spine.y, 1, 0,
+      0, 0, 0, 1))
+    .multiply(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(spine.y, -spine.x, 0), side * ROLL_SHARE))
+    .multiply(new THREE.Matrix4().makeRotationZ((bob * swayAmount) / length))
+    .multiply(new THREE.Matrix4().makeTranslation(-hip.x, -hip.y, -hip.z));
+  torso.matrixWorldNeedsUpdate = true;
+  const swayed = (point) => point.clone().applyMatrix4(torso.matrix);
+
+  const neckBase = swayed(shoulderCenter);
+  head.position.copy(neckBase).sub(shoulderCenter).multiplyScalar(HEAD_FOLLOW).add(headRest);
+  placeLimb(neck, neckBase, head.position);
+  arms.forEach(({ sleeve, upperArm, elbowJoint, forearm, shoulder, wrist, grip }) => {
+    const from = swayed(shoulder);
+    const elbow = toVec3(solve2LinkIK3D(from, grip, rider.upperArmLength, rider.forearmLength, ELBOW_BEND_DIR).C);
+    placeLimb(sleeve, from, elbow);
+    placeLimb(upperArm, from, elbow);
+    elbowJoint.position.copy(elbow);
+    placeLimb(forearm, elbow, wrist);
+  });
+}
+
+/** 漕いでいる間だけ揺らす。止めるときも、なめらかに元の姿勢へ戻す */
+function updateSway(elapsedMs) {
+  const isOn = state.rider.autoRotate && !reducedMotion.matches && !STILL_FOCUS.includes(activeFocus());
+  if (!isOn && swayAmount === 0) return;
+  swayAmount = fadeSway(swayAmount, isOn, elapsedMs);
+  placeUpperBody();
+  invalidate();
 }
 
 // 白い線は、クランクが計測位置からこの角度まで近づいたら出始め、内側の角度ではっきり出る
@@ -1706,6 +1771,8 @@ function animate(now = performance.now()) {
     roadDistance = (roadDistance + speedMmPerSec * dt) % (ROAD_DASH_SPACING * ROAD_DASH_COUNT);
     updateRoadDashes();
   }
+
+  updateSway(dt * 1000);
 
   controls.update();
   if (!needsRender) return;
