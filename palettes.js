@@ -3,6 +3,9 @@
 // ==========================================
 import { DEFAULT_COLORS } from './defaults.js';
 
+/** 側面が茶色いタイヤ（タンウォール） */
+export const TAN = '#b8864b';
+
 const palette = (name, frameColorMode, colors) => ({ name, frameColorMode, colors: { ...DEFAULT_COLORS, ...colors } });
 
 /** 最初の2つは、起動時に出るニュートラルバイクの色 */
@@ -22,15 +25,18 @@ export const PALETTES = [
     jerseyColor: '#f1ede6', shortsColor: '#1f2125', sockColor: '#c8102e', shoeColor: '#f4f5f6',
   }),
   palette('Celeste', 'solid', {
+    tireColor: TAN,
     frameColor: '#7fd1c1', logoColor: '#17313a', barTapeColor: '#1f2328', helmetColor: '#f4f5f6',
     jerseyColor: '#17455c', shortsColor: '#1c2a35', sockColor: '#7fd1c1', shoeColor: '#f4f5f6',
   }),
   // ここから Seventies までは、名車や往年のチームを思わせる色。商標を避けるため、社名やチーム名は付けない
   palette('Copper', 'solid', {
+    tireColor: TAN,
     frameColor: '#b5633a', logoColor: '#f7ead7', barTapeColor: '#5a3422', helmetColor: '#f7ead7',
     jerseyColor: '#7c2f2a', shortsColor: '#2a2220', sockColor: '#f7ead7', shoeColor: '#5a3422',
   }),
   palette('Vintage Orange', 'solid', {
+    tireColor: TAN,
     frameColor: '#f26a1b', logoColor: '#17243f', barTapeColor: '#1b1c1f', helmetColor: '#f4f5f6',
     jerseyColor: '#f26a1b', shortsColor: '#1b1c1f', sockColor: '#ffffff', shoeColor: '#1b1c1f',
   }),
@@ -59,6 +65,7 @@ export const PALETTES = [
     jerseyColor: '#ffc915', shortsColor: '#1c1d20', sockColor: '#1c1d20', shoeColor: '#1c1d20',
   }),
   palette('Seventies', 'vertical', {
+    tireColor: TAN,
     frameColor: '#c3141d', frameColor2: '#17181b', logoColor: '#ffd02e', barTapeColor: '#17181b', helmetColor: '#f4f5f6',
     jerseyColor: '#ffd02e', shortsColor: '#17181b', sockColor: '#ffffff', shoeColor: '#17181b',
   }),
@@ -67,6 +74,7 @@ export const PALETTES = [
     jerseyColor: '#b83b5e', shortsColor: '#33203b', sockColor: '#f9b572', shoeColor: '#33203b',
   }),
   palette('Forest', 'vertical', {
+    tireColor: TAN,
     frameColor: '#2f5d43', frameColor2: '#c9b48a', logoColor: '#c9b48a', barTapeColor: '#7a4b2a', helmetColor: '#efe8d8',
     jerseyColor: '#8a9a5b', shortsColor: '#2d352f', sockColor: '#efe8d8', shoeColor: '#7a4b2a',
   }),
@@ -100,7 +108,7 @@ export const visibleColorKeys = ({ frameColorMode }) =>
   Object.keys(DEFAULT_COLORS).filter((key) => key !== 'frameColor2' || frameColorMode !== 'solid');
 
 // これだけ同じ色が残っていれば、そのセットを手直ししたものとみなす
-const MIN_SHARED_COLORS = 5;
+const MIN_SHARED_COLORS = 6;
 
 /**
  * いまの色の元になった配色セット。手直しした後も「Sakura +」のように元が分かるようにする
@@ -120,7 +128,7 @@ export function describePalette(colors) {
 export const SWATCHES = [
   '#f4f5f6', '#b4bac2', '#6b7280', '#1b1c1f', '#c8102e', '#f26a1b', '#ffc915', '#d7ff3e',
   '#5fc21e', '#2f5d43', '#7fd1c1', '#4fc3f7', '#1550c0', '#1d2b64', '#6b3fa0', '#e20074',
-  '#f3a6bd', '#c9b48a', '#7a4b2a',
+  '#f3a6bd', '#c9b48a', TAN, '#7a4b2a',
 ];
 
 /** 隣の色見本。端では反対側へ回り、見本にない色からは端に移る */
@@ -169,6 +177,7 @@ export function randomColors(random = Math.random) {
       frameColor2: pick([accent, dark, white].filter((c) => c !== frameColor)),
       logoColor: luminance(frameColor) > 0.3 ? dark : white,
       barTapeColor: pick([dark, dark, white, accent]),
+      tireColor: pick([DEFAULT_COLORS.tireColor, DEFAULT_COLORS.tireColor, DEFAULT_COLORS.tireColor, TAN]),
       helmetColor: pick([white, dark, main, accent]),
       jerseyColor: frameColor === main ? pick([accent, white, main]) : main,
       shortsColor: dark,

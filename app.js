@@ -19,7 +19,7 @@ import { createShoe } from './shoe.js';
 import { createHelmet, shellMat } from './helmet.js';
 import { initLanguageSwitcher, getDockText, formatFitWarning, getUnreachableText } from './i18n.js';
 import { createFork } from './fork.js';
-import { createWheel } from './wheel.js';
+import { createWheel, sidewallMat } from './wheel.js';
 import { frameTubes, frameDrums, logoQuads, stemRings, octagonRing, sectionAxes } from './shapes.js';
 import { loftGeometry, mergeParts, limbGeometry, placeLimb, annulusGeometry } from './meshes.js';
 import {
@@ -590,6 +590,7 @@ const PAINT_TARGETS = {
   frameColor2: [twoTone.uColor2.value],
   logoColor: [MATS.logo.color],
   barTapeColor: [tapeMat.color],
+  tireColor: [sidewallMat.color],
   helmetColor: [shellMat.color],
   jerseyColor: [MATS.jersey.color],
   shortsColor: [MATS.shorts.color],
@@ -1657,8 +1658,11 @@ const MEMORY_STORAGE_KEY = 'bikeFitMemorySlots_v1';
 let memorySlots = {};
 try {
   memorySlots = JSON.parse(localStorage.getItem(MEMORY_STORAGE_KEY) || '{}') || {};
-  // ディスクを選べなかった頃の保存データは、ディスクなしとして扱う
-  Object.values(memorySlots).forEach(({ setup }) => { if (setup) setup.rearDisc ??= 0; });
+  // 後から増えた項目がない保存データは、増える前の見た目として扱う
+  Object.values(memorySlots).forEach((saved) => {
+    saved.tireColor ??= DEFAULT_COLORS.tireColor;
+    if (saved.setup) saved.setup.rearDisc ??= 0;
+  });
 } catch {
   memorySlots = {};
 }

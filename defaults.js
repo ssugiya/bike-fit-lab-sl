@@ -43,6 +43,7 @@ export const DEFAULT_COLORS = {
   frameColor2: '#111827',
   logoColor: '#111111',
   barTapeColor: '#222630',
+  tireColor: '#1d1d1f', // タイヤの側面。路面に触れる部分はいつも黒
   helmetColor: '#f1f2f3',
   jerseyColor: '#4d7c7a',
   shortsColor: '#2f3947',

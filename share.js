@@ -46,6 +46,7 @@ const URL_COLOR_KEYS = {
   c2: 'frameColor2',
   lc: 'logoColor',
   bc: 'barTapeColor',
+  tc: 'tireColor',
   hc: 'helmetColor',
   jc: 'jerseyColor',
   pc: 'shortsColor',

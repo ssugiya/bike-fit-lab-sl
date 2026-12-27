@@ -4,7 +4,8 @@ import { annulusGeometry, mergeParts } from './meshes.js';
 const TIRE_HALF_WIDTH = 14; // 28C
 const SPOKES = 16;
 
-const tireMat = new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: 0.95 }); // 黒いゴム
+const tireMat = new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: 0.95 }); // 路面に触れる黒いゴム
+export const sidewallMat = new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: 0.95 });
 const rimMat = new THREE.MeshStandardMaterial({ color: 0x565b63, roughness: 0.5, metalness: 0.15, flatShading: true }); // タイヤと見分けがつく明るさのカーボン
 const decalMat = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.6, side: THREE.DoubleSide });
 const hubMat = new THREE.MeshStandardMaterial({ color: 0x2a2c2f, roughness: 0.45, metalness: 0.2 });
@@ -14,14 +15,24 @@ const RIM_INNER_WIDTH = 16;
 const DISC_INNER_WIDTH = 36; // ディスクは中心ほど厚い。スプロケットには当たらない
 const DISC_INNER_RADIUS = 24;
 const MAX_DECAL_HALF = 34;
+const DECAL_MARGIN = 9; // リムの外側の縁からロゴまで
 const RIM_OUTER_WIDTH = 27;
 const DECAL_BARS = 6;
 
+/** タイヤの断面の一部を1周させる。角度は断面の中心から見た向きで、0° が路面側 */
+function tireGeometry(tireCenter, degs) {
+  const outline = degs.map((deg) => {
+    const a = (deg / 180) * Math.PI;
+    return new THREE.Vector2(tireCenter + Math.cos(a) * TIRE_HALF_WIDTH, Math.sin(a) * TIRE_HALF_WIDTH);
+  });
+  return new THREE.LatheGeometry(outline, 48).rotateX(Math.PI / 2);
+}
+
 /** リム側面のロゴ風の模様。左右の面に1か所ずつ。リムの深さに合わせて大きくなり、回ると流れて見える */
 function decalGeometry(rimInner, rimOuter, innerWidth) {
-  const depth = rimOuter - rimInner - 16; // タイヤに隠れる分を除く
+  const depth = rimOuter - rimInner - DECAL_MARGIN;
   const half = Math.min(MAX_DECAL_HALF, depth * 0.25);
-  const center = rimOuter - 16 - half * 2;
+  const center = rimOuter - DECAL_MARGIN - half * 2;
   const [near, far] = [center - half, center + half];
   const point = (radius, deg, side) => {
     const a = (deg / 180) * Math.PI;
@@ -51,9 +62,13 @@ export function createWheel({ wheelOuterRadius, rimOuterRadius, rimHeight, rearD
   const rimInner = THREE.MathUtils.lerp(rimOuterRadius - rimHeight, DISC_INNER_RADIUS, disc);
   const innerWidth = THREE.MathUtils.lerp(RIM_INNER_WIDTH, DISC_INNER_WIDTH, disc);
 
-  wheel.add(new THREE.Mesh(new THREE.TorusGeometry(tireCenter, TIRE_HALF_WIDTH, 6, 48), tireMat));
-  wheel.add(new THREE.Mesh(annulusGeometry(rimInner, tireCenter + 2, innerWidth, RIM_OUTER_WIDTH, 48), rimMat));
-  wheel.add(new THREE.Mesh(decalGeometry(rimInner, tireCenter + 2, innerWidth), decalMat));
+  const rimOuter = tireCenter - 5; // タイヤの側面の色が見えるよう、リムはその内側で終わらせる
+  wheel.add(new THREE.Mesh(tireGeometry(tireCenter, [-48, -24, 0, 24, 48]), tireMat));
+  wheel.add(new THREE.Mesh(
+    mergeParts([[-150, -115, -80, -48], [48, 80, 115, 150]].map((degs) => tireGeometry(tireCenter, degs))),
+    sidewallMat));
+  wheel.add(new THREE.Mesh(annulusGeometry(rimInner, rimOuter, innerWidth, RIM_OUTER_WIDTH, 48), rimMat));
+  wheel.add(new THREE.Mesh(decalGeometry(rimInner, rimOuter, innerWidth), decalMat));
 
   const hub = new THREE.CylinderGeometry(16, 16, 100, 8);
   hub.rotateX(Math.PI / 2);
