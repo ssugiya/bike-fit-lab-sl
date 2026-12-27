@@ -1,5 +1,5 @@
 // ==========================================
-// 狭い画面の操作部。対象を1つ選び、左右の矢印で値を送る
+// 操作部。対象を1つ選び、左右の矢印で値を送る
 // 値そのものは持たず、表示する内容は getView() から受け取る
 // ==========================================
 import { getDockText, getHeightInFeet } from './i18n.js';
@@ -14,13 +14,14 @@ const PARTS = { bike: ['model', 'size', 'wheel', 'stay'], saddle: ['saddleHeight
 const REPEAT_DELAY_MS = 380;
 const REPEAT_INTERVAL_MS = 130;
 const TOAST_MS = 1800;
+const DETAILS_STORAGE_KEY = 'bikeFitDetailsOpen_v1';
 const CLOSE_UP_TARGETS = ['saddle', 'bar', 'pedal']; // カメラが寄る項目
 
 /** 符号つきの数。マイナスは数字と幅のそろう記号を使う */
 export const formatSigned = (value, digits = 0) =>
   `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(digits)}`;
 
-export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat, shuffleColors, setColor, flashPart, garage, undo, togglePlaying, returnView, getShareUrl }) {
+export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat, shuffleColors, setColor, flashPart, garage, undo, togglePlaying, returnView, isNarrow, getShareUrl }) {
   const byId = (id) => document.getElementById(id);
   const dockEl = byId('mobile-dock');
   const arrows = [...dockEl.querySelectorAll('.dock-arrow')];
@@ -272,6 +273,8 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     byId('stage-play').setAttribute('aria-label', view.playing ? text.stop : text.play);
     byId('stage-undo').hidden = !view.canUndo;
     byId('stage-undo').setAttribute('aria-label', text.undo);
+    // 印だけのボタンは、マウスを乗せると説明を出す
+    for (const btn of [saveBtn, byId('stage-play'), byId('stage-undo')]) btn.title = btn.getAttribute('aria-label');
     byId('stage-reset-label').textContent = CLOSE_UP_TARGETS.includes(target) ? text.viewClose : text.viewSide;
     detailsBtn.setAttribute('aria-label', isDetailsOpen() ? text.close : text.details);
   }
@@ -383,13 +386,27 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   });
 
   const isDetailsOpen = () => document.body.classList.contains('details-open');
-  detailsBtn.addEventListener('click', () => {
-    const open = document.body.classList.toggle('details-open');
+  function setDetailsOpen(open) {
+    document.body.classList.toggle('details-open', open);
     detailsBtn.textContent = open ? '✕' : '⋯';
     detailsBtn.setAttribute('aria-expanded', String(open));
-    onFocus(open ? null : focusKey());
+  }
+  // 狭い画面では、詳細設定を開くと操作部が隠れるので、注目もやめる
+  function applyLayout() {
+    onFocus(isNarrow() && isDetailsOpen() ? null : focusKey());
     refresh();
+  }
+  detailsBtn.addEventListener('click', () => {
+    setDetailsOpen(!isDetailsOpen());
+    if (!isNarrow()) {
+      try { localStorage.setItem(DETAILS_STORAGE_KEY, String(isDetailsOpen())); } catch { }
+    }
+    applyLayout();
   });
+  // 広い画面では、前に開いたままにしていれば、開いて始める
+  try {
+    if (!isNarrow() && localStorage.getItem(DETAILS_STORAGE_KEY) === 'true') setDetailsOpen(true);
+  } catch { }
 
   byId('stage-reset').addEventListener('click', returnView);
   byId('stage-play').addEventListener('click', togglePlaying);
@@ -411,5 +428,5 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     }
   });
 
-  return { refresh };
+  return { refresh, applyLayout };
 }

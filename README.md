@@ -23,7 +23,7 @@ Most geometry tools compare frame dimensions. This one shows what happens to *yo
 - Joint-fit evaluation over the full pedal stroke: max/min knee angle, min hip angle, elbow flexion, with red/yellow/green status and reasons
 - Adjustable saddle height/setback, stem, spacers, handlebar, crank length, grip position (hoods / tops / drops)
 - Frame geometry editable by sliders — enter spec-sheet values for models not in the database
-- Shareable URL with your full setup, memory slots, color options for the bike, helmet and kit, 10 languages
+- Shareable URL with your full setup, a garage for up to 6 saved bikes, color options for the bike, helmet and kit, 10 languages
 
 ## How to use
 

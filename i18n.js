@@ -832,15 +832,10 @@ export function applyLanguage(lang) {
     if (hudLabels[i]) hudLabels[i].textContent = k === 'hudTorso' ? t.labels.torsoAngle : t[k];
   });
 
-  document.querySelectorAll('.mem-save-btn').forEach((btn) => {
-    btn.textContent = t.save;
-    btn.title = `${t.save}: M${btn.dataset.slot}`;
-  });
 
   const dockText = getDockText();
   document.getElementById('btn-share-url').title = dockText.copyUrl;
   document.getElementById('hud-toggle').title = dockText.togglePanel;
-  document.querySelector('.memory-bar').setAttribute('aria-label', dockText.garage);
   document.querySelector('.camera-gizmo').setAttribute('aria-label', dockText.cameraAngle);
 
   setText('.tab-btn[data-tab="rider"]', t.tabRider);

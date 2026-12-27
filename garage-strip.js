@@ -67,7 +67,7 @@ export function createGarageStrip(root, { save, load, remove, onPickingChange })
     /** opened は最後に出した（保存した）1台。current が null なら、そこから手を加えた状態 */
     refresh({ slots, current, opened, revision, nameOf }, text) {
       if (current) picking = false;
-      const key = [revision, current, opened, picking, text.garage].join();
+      const key = [revision, current, opened, picking, text.overwrite, text.save].join();
       if (key === shown) return;
       shown = key;
       const used = usedSlots(slots);

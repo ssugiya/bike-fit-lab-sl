@@ -35,7 +35,7 @@ import {
 import { encodeShareParams, applyShareParams, LEGACY_RIDER } from './share.js';
 import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepValue, shiftValue, lerpPose, WHEELS, nextWheel, wheelIndex } from './selection.js';
 import { PALETTES, describePalette, luminance, randomColors } from './palettes.js';
-import { cleanName, findSlot, freeSlot, nextSlot } from './garage.js';
+import { cleanName, findSlot, freeSlot, nextSlot, usedSlots } from './garage.js';
 import { createGhost } from './ghost.js';
 import { createHistory } from './history.js';
 import { createMobileDock, formatSigned } from './mobile-dock.js';
@@ -81,31 +81,33 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.update();
 
-// 狭い画面では、自転車とライダーの全身が収まる距離から見る。
+// 自転車とライダーの全身が収まる距離から見る。
 // 身長195cmまで入る固定の枠に合わせるので、身長を変えると伸び縮みがそのまま見える。
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const mobileQuery = window.matchMedia('(max-width: 700px)');
-const MOBILE_VIEW = { x: 90, y: 590, halfWidth: 880, halfHeight: 900, depth: 250 };
+const FULL_VIEW = { x: 90, y: 590, halfWidth: 880, halfHeight: 900, depth: 250 };
 const LEG_VIEW = { x: 0, y: 370, halfWidth: 450, halfHeight: 620, depth: 150 }; // 腰からペダルまで
 const SADDLE_VIEW = { x: 20, y: 230, halfWidth: 450, halfHeight: 720, depth: 150 }; // 下端の部品選びに足元が隠れない範囲
 const ARM_VIEW = { x: 190, y: 870, halfWidth: 500, halfHeight: 560, depth: 200 }; // 腰からハンドルと頭まで
+const WIDE_CLOSENESS = 0.5;
 const VIEW_MS = 350;
 let viewMoved = false;
 let viewMove = null; // カメラの移動中の { from, to, start }
 let focus = null;    // 注目している調整。'saddle' 'pedal' 'setback' は膝、'bar' は肘に寄り、扇や線を重ねる
 const FOCUS_VIEWS = { saddle: SADDLE_VIEW, setback: SADDLE_VIEW, bar: ARM_VIEW, pedal: LEG_VIEW };
-const activeFocus = () => (mobileQuery.matches && focus in FOCUS_VIEWS ? focus : null);
+const activeFocus = () => (focus in FOCUS_VIEWS ? focus : null);
 const isKneeFocus = () => ['saddle', 'pedal', 'setback'].includes(activeFocus());
 
 /** いまの画面と注目箇所に合う、カメラの位置と注視点 */
 function idealView() {
-  if (mobileQuery.matches) {
-    const { x, y, halfWidth, halfHeight, depth } = FOCUS_VIEWS[activeFocus()] ?? MOBILE_VIEW;
-    const tan = Math.tan(deg2rad(camera.fov / 2));
-    const distance = Math.max(halfWidth / (tan * camera.aspect), halfHeight / tan) + depth;
-    return { target: new THREE.Vector3(x, y, 0), position: new THREE.Vector3(x, y + distance * 0.06, distance) };
-  }
-  return { target: new THREE.Vector3(150, 350, 0), position: new THREE.Vector3(150, 550, 3200) };
+  // 広い画面は全身のままでも見やすいので、寄せ方を控えめにする
+  const closeness = mobileQuery.matches ? 1 : WIDE_CLOSENESS;
+  const close = FOCUS_VIEWS[activeFocus()] ?? FULL_VIEW;
+  const mix = (key) => THREE.MathUtils.lerp(FULL_VIEW[key], close[key], closeness);
+  const tan = Math.tan(deg2rad(camera.fov / 2));
+  const distance = Math.max(mix('halfWidth') / (tan * camera.aspect), mix('halfHeight') / tan) + mix('depth');
+  const [x, y] = [mix('x'), mix('y')];
+  return { target: new THREE.Vector3(x, y, 0), position: new THREE.Vector3(x, y + distance * 0.06, distance) };
 }
 
 function resetView() {
@@ -169,7 +171,7 @@ controls.addEventListener('change', () => {
 });
 controls.addEventListener('end', () => {
   dragStart = null;
-  if (mobileQuery.matches) glideView(); // 触れて止まった移動の続き
+  glideView(); // 触れて止まった移動の続き
 });
 
 // ライティング（空と地面の色で、下向きの面も黒くつぶさない）
@@ -572,7 +574,6 @@ function undo() {
   if (saved) {
     animateChange(() => applySnapshot(saved));
     sizeAnchor = saved.sizeAnchor;
-    updateMemoryButtonsUI();
   }
   dock.refresh();
 }
@@ -1607,13 +1608,14 @@ new ResizeObserver(() => {
   camera.aspect = clientWidth / clientHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(clientWidth, clientHeight);
-  if (mobileQuery.matches && !viewMoved) resetView();
+  if (!viewMoved) resetView();
   renderer.render(scene, camera); // 大きさを変えると絵が消えるので、すぐに描き直す
   invalidate();
 }).observe(container);
 mobileQuery.addEventListener('change', () => {
   spinRemaining = 0;
   resetView();
+  dock.applyLayout();
   rebuildScene();
 });
 
@@ -1691,16 +1693,6 @@ try {
   memorySlots = {};
 }
 
-function updateMemoryButtonsUI(activeSlot = null) {
-  document.querySelectorAll('.mem-load-btn').forEach((btn) => {
-    const slot = btn.dataset.slot;
-    const saved = memorySlots[slot];
-    btn.disabled = !saved;
-    btn.classList.toggle('active', activeSlot === slot);
-  });
-  updateMemoryTitles();
-}
-
 /** モデルとサイズ。モデルが見つからなければ、保存したときの名前 */
 function savedModelName(saved) {
   const name = frameModels.find((m) => m.id === saved.frameModel)?.name;
@@ -1709,13 +1701,6 @@ function savedModelName(saved) {
 
 /** ガレージの1台の名前。付けていなければモデルとサイズ */
 const savedName = (saved) => saved.name || savedModelName(saved);
-
-function updateMemoryTitles() {
-  document.querySelectorAll('.mem-load-btn').forEach((btn) => {
-    const saved = memorySlots[btn.dataset.slot];
-    btn.title = saved ? savedName(saved) : getDockText().unsaved;
-  });
-}
 
 let openedSlot = null; // 最後に出した（保存した）1台。手を加えた後、上書きする先になる
 let garageRevision = 0; // 保存の内容が変わるたびに増やし、カードを作り直す合図にする
@@ -1739,7 +1724,6 @@ function saveMemorySlot(slot) {
   };
   openedSlot = slot;
   storeMemorySlots();
-  updateMemoryButtonsUI(slot);
   dock.refresh();
 }
 
@@ -1748,7 +1732,6 @@ function renameMemorySlot(slot, input) {
   if (name) memorySlots[slot].name = name;
   else delete memorySlots[slot].name;
   storeMemorySlots();
-  updateMemoryTitles();
   dock.refresh();
 }
 
@@ -1756,7 +1739,6 @@ function removeMemorySlot(slot) {
   delete memorySlots[slot];
   if (openedSlot === slot) openedSlot = null;
   storeMemorySlots();
-  updateMemoryButtonsUI();
   dock.refresh();
 }
 
@@ -1782,7 +1764,7 @@ function takeThumbnail() {
   const side = Math.min(width, height);
   const scale = THUMB_HALF_MM / side;
   const thumbCamera = new THREE.OrthographicCamera(-width * scale, width * scale, height * scale, -height * scale, 10, 10000);
-  thumbCamera.position.set(MOBILE_VIEW.x, MOBILE_VIEW.y, 5000);
+  thumbCamera.position.set(FULL_VIEW.x, FULL_VIEW.y, 5000);
 
   const hidden = [groundGroup, ghost.group].filter((group) => group.visible);
   hidden.forEach((group) => { group.visible = false; });
@@ -1802,7 +1784,6 @@ function loadMemorySlot(slot) {
   if (!saved) return;
   applySnapshot(saved);
   openedSlot = slot;
-  updateMemoryButtonsUI(slot);
 }
 
 function applySnapshot(saved) {
@@ -1834,13 +1815,6 @@ function applySnapshot(saved) {
   rebuildScene();
 }
 
-document.querySelectorAll('.mem-save-btn').forEach((btn) => {
-  btn.addEventListener('click', () => saveMemorySlot(btn.dataset.slot));
-});
-document.querySelectorAll('.mem-load-btn').forEach((btn) => {
-  btn.addEventListener('click', () => openMemorySlot(btn.dataset.slot));
-});
-
 // 詳細設定のパネルで値を変える直前の設定を残す。各項目の処理より先に受け取る
 {
   const panel = document.getElementById('control-panel');
@@ -1858,27 +1832,24 @@ window.addEventListener('keydown', (e) => {
   undo();
 });
 
-// 数字キー 1〜6 でメモリー呼び出し（Shift + 1〜6 で保存）
+// 数字キー 1〜6 で、ガレージの左から何台目かを出す
 window.addEventListener('keydown', (e) => {
   const tag = document.activeElement?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
   const match = /^Digit([1-6])$/.exec(e.code);
   if (!match) return;
-  const slot = match[1];
+  const slot = usedSlots(memorySlots)[match[1] - 1];
+  if (!slot) return;
   e.preventDefault();
-  if (e.shiftKey) {
-    saveMemorySlot(slot);
-  } else {
-    openMemorySlot(slot);
-  }
+  openMemorySlot(slot);
 });
 
-// 前回の状態を引き継ぐ。初めてなら、狭い画面では漕いだ状態から始める
+// 前回の状態を引き継ぐ。初めてなら、漕いだ状態から始める
 {
   let saved = null;
   try { saved = localStorage.getItem(PLAYING_STORAGE_KEY); } catch { }
-  state.rider.autoRotate = saved === null ? mobileQuery.matches && !reducedMotion.matches : saved === 'true';
+  state.rider.autoRotate = saved === null ? !reducedMotion.matches : saved === 'true';
   document.getElementById('inp-autoRotate').checked = state.rider.autoRotate;
 }
 
@@ -1890,7 +1861,7 @@ if (hudPanelEl && hudToggleBtn) {
     hudToggleBtn.textContent = collapsed ? '+' : '−';
   };
   hudToggleBtn.addEventListener('click', toggleHud);
-  if (mobileQuery.matches) toggleHud(); // 狭い画面では自転車を隠さないよう、畳んでおく
+  if (window.innerWidth < 1120) toggleHud(); // 3D表示が狭いときは自転車を隠さないよう、畳んでおく
 }
 
 // 共有URLの生成 & 読み込み
@@ -2071,19 +2042,18 @@ dock = createMobileDock({
   togglePlaying: () => setPlaying(!state.rider.autoRotate),
   onRepeat: (repeating) => { mergeChanges = repeating; },
   returnView,
+  isNarrow: () => mobileQuery.matches,
   getShareUrl: buildShareUrl,
 });
 
 // サイズ別の初期値を適用した後で共有URLの手動設定を復元する。
 loadFrames().then(() => {
   applyUrlParams();
-  updateMemoryTitles();
 });
 
 initLanguageSwitcher(() => {
   const customOption = frameSizeSelect.querySelector('option[value="custom"]');
   if (customOption) customOption.textContent = getDockText().custom;
-  updateMemoryTitles();
   rebuildScene();
 });
 // 開いた直後だけ「Language」の文字を添え、使い始めたら地球儀だけにする
@@ -2092,7 +2062,6 @@ for (const id of ['mobile-dock', 'stage-save', 'stage-garage']) {
     document.getElementById('stage-lang').classList.add('compact');
   }, { once: true });
 }
-updateMemoryButtonsUI();
 syncAllSlidersFromState();
 rebuildScene();
 animate();
