@@ -10,7 +10,7 @@ import { nextSwatch } from './palettes.js';
 import { KNEE_MAX_LIMITS, ELBOW_LIMITS } from './kinematics.js';
 
 // 1つの対象に部品がいくつかあるときの内訳。3D表示の下端で切り替える
-const PARTS = { rider: ['height', 'lean', 'hands'], bike: ['model', 'size', 'wheel', 'stay'], saddle: ['saddleHeight', 'setback'], bar: ['stemLength', 'spacerHeight', 'handleWidth'] };
+const PARTS = { rider: ['height', 'lean', 'hands', 'cadence'], bike: ['model', 'size', 'wheel', 'stay'], saddle: ['saddleHeight', 'setback'], bar: ['stemLength', 'spacerHeight', 'handleWidth'] };
 const BAR_HINTS = { stemLength: ['closer', 'farther'], spacerHeight: ['lower', 'higher'], handleWidth: ['narrower', 'wider'] };
 const REPEAT_DELAY_MS = 380;
 const REPEAT_INTERVAL_MS = 130;
@@ -86,6 +86,15 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
         dots: [!isDrops, isDrops],
         atStart: !isDrops,
         atEnd: isDrops,
+      };
+    }
+    if (activeStep() === 'cadence') {
+      const { cadence, cadenceRange } = view;
+      return {
+        value: `${cadence} rpm`,
+        hints: [text.slower, text.faster],
+        atStart: cadence <= cadenceRange.min,
+        atEnd: cadence >= cadenceRange.max,
       };
     }
     if (activeStep() === 'setback') {

@@ -1407,7 +1407,7 @@ body:not(.view-moved) #stage-reset {
 
 @media (max-width: 380px) {
   .stage-parts button {
-    padding: 0 10px;
+    padding: 0 8px;
     font-size: 13px;
   }
 

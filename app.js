@@ -19,6 +19,7 @@ import { createCockpit, tapeMat } from './cockpit.js';
 import { createHand, createDropsHand } from './hands.js';
 import { createShoe } from './shoe.js';
 import { createHelmet, shellMat } from './helmet.js';
+import { CADENCE_RANGE, degPerSecond, parseCadence } from './cadence.js';
 import { HEAD_FOLLOW, ROLL_SHARE, fadeSway, shoulderSway } from './sway.js';
 import { initLanguageSwitcher, getDockText, formatFitWarning, getUnreachableText } from './i18n.js';
 import { createFork } from './fork.js';
@@ -1402,6 +1403,18 @@ bindSlider('crankAngle', state.rider, 'crankAngle', '°');
 const PLAYING_STORAGE_KEY = 'bikeFitAutoRotate_v1';
 
 /** 漕ぐ・止める。ボタン、チェックボックス、スペースキーのどれからも、ここを通す */
+// 漕ぐ・止まると同じく設定ではないので、ガレージや共有には含めず、端末にだけ残す
+const CADENCE_STORAGE_KEY = 'bikeFitCadence_v1';
+let cadence = parseCadence(null);
+try { cadence = parseCadence(localStorage.getItem(CADENCE_STORAGE_KEY)); } catch { }
+
+function setCadence(next) {
+  cadence = next;
+  try { localStorage.setItem(CADENCE_STORAGE_KEY, String(next)); } catch { }
+  if (!state.rider.autoRotate) setPlaying(true); // 止まったままでは、変わったことが分からない
+  dock.refresh();
+}
+
 function setPlaying(playing) {
   state.rider.autoRotate = playing;
   document.getElementById('inp-autoRotate').checked = playing;
@@ -1737,7 +1750,7 @@ mobileQuery.addEventListener('change', () => {
 });
 
 // ==========================================
-// 8. アニメーションループ (80 RPM = 480 deg/sec)
+// 8. アニメーションループ
 // ==========================================
 let lastTime = performance.now();
 
@@ -1752,7 +1765,8 @@ function animate(now = performance.now()) {
 
   updateViewMove(now);
   if (state.rider.autoRotate || spinRemaining > 0) {
-    const turn = state.rider.autoRotate ? 480 * dt : Math.min(480 * dt, spinRemaining);
+    const step = degPerSecond(cadence) * dt;
+    const turn = state.rider.autoRotate ? step : Math.min(step, spinRemaining);
     spinRemaining = Math.max(0, spinRemaining - turn);
     state.rider.crankAngle = (state.rider.crankAngle + turn) % 360;
     document.getElementById('inp-crankAngle').value = state.rider.crankAngle;
@@ -2078,6 +2092,8 @@ dock = createMobileDock({
         modelNameOf: savedModelName,
       },
       playing: state.rider.autoRotate,
+      cadence,
+      cadenceRange: CADENCE_RANGE,
       height: state.rider.height,
       heightRange,
       saddleHeight: state.setup.saddleHeight,
@@ -2127,6 +2143,10 @@ dock = createMobileDock({
     hands(direction) {
       const next = direction > 0 ? 'drops' : 'hoods';
       if (next !== gripOfState) setGripMode(next);
+    },
+    cadence(direction) {
+      const next = stepValue(cadence, direction, CADENCE_RANGE);
+      if (next !== cadence) setCadence(next);
     },
     model(direction) {
       const index = frameModels.indexOf(currentModel());
