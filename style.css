@@ -281,6 +281,12 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+#val-height:not([data-feet=""])[data-feet]::after {
+  content: " (" attr(data-feet) ")";
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
 .control-note {
   margin-top: 4px;
   font-size: 11px;

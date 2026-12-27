@@ -2,7 +2,7 @@
 // 狭い画面の操作部。対象を1つ選び、左右の矢印で値を送る
 // 値そのものは持たず、表示する内容は getView() から受け取る
 // ==========================================
-import { getDockText } from './i18n.js';
+import { getDockText, getHeightInFeet } from './i18n.js';
 import { KNEE_MAX_LIMITS, ELBOW_LIMITS } from './kinematics.js';
 
 // 1つの対象に部品が2つあるときの内訳。3D表示の下端で切り替える
@@ -34,7 +34,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   function describe(view, text) {
     const { height, heightRange, model, modelIndex, models, sizeKey, sizeKeys } = view;
     if (target === 'height') {
-      return { value: `${height / 10} cm`, atStart: height <= heightRange.min, atEnd: height >= heightRange.max };
+      return { value: `${height / 10} cm`, note: getHeightInFeet(height), atStart: height <= heightRange.min, atEnd: height >= heightRange.max };
     }
     if (activeStep() === 'setback') {
       const { noseSetback, setbackRange, kneeOffset, kneeOffsetChange } = view;
@@ -138,6 +138,9 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     const view = getView();
     const text = getDockText();
     const { value, note = '', status = '', hints = ['', ''], dots = [], swatches = [], atStart = false, atEnd = false } = describe(view, text);
+
+    // スライダーの数値は動かすたびに書き直されるので、属性に持たせて CSS で添える
+    byId('val-height').dataset.feet = getHeightInFeet(view.height);
 
     byId('dock-value').textContent = value;
     byId('dock-note').textContent = note;

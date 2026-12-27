@@ -761,6 +761,17 @@ export function getDockText() {
   return { height: (DICT[lang] || DICT.en).labels.height, ...(DOCK_TEXT[lang] || DOCK_TEXT.en) };
 }
 
+/** 身長をフィートとインチで表す。1780 (mm) なら 5′10″ */
+export function formatFeet(mm) {
+  const inches = Math.round(mm / 25.4);
+  return `${Math.floor(inches / 12)}′${inches % 12}″`;
+}
+
+/** 身長に添えるフィート表記。身長をフィートで言う地域が多い英語のときだけ返す */
+export function getHeightInFeet(mm) {
+  return document.documentElement.lang === 'en' ? formatFeet(mm) : '';
+}
+
 const setText = (selector, text) => {
   const el = document.querySelector(selector);
   if (el && text) el.textContent = text;
