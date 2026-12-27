@@ -121,13 +121,3 @@ export function deriveFromHeight(height, crankLength) {
     setup: { saddleHeight: Math.round(inseam * SADDLE_TO_PEDAL_RATIO - crankLength) },
   };
 }
-
-/**
- * クランク長を変え、ペダルからサドルまでの距離が保たれるようにサドル高を補正した値を返す
- */
-export function changeCrankLength(setup, crankLength) {
-  return {
-    crankLength,
-    saddleHeight: setup.saddleHeight + setup.crankLength - crankLength,
-  };
-}

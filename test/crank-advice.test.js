@@ -15,11 +15,12 @@ function stateOf(height, sizeKey, crank) {
 
 test('小さいサイズのクランクで膝が緑になるなら、一番近いサイズを勧める', () => {
   assert.deepEqual(findSmallerSize(model, '54', stateOf(1650, '54')), { sizeKey: '52', crankLength: 170 });
-  assert.deepEqual(findSmallerSize(model, '54', stateOf(1600, '54')), { sizeKey: '49', crankLength: 165 });
+  assert.deepEqual(findSmallerSize(model, '54', stateOf(1620, '54')), { sizeKey: '49', crankLength: 165 });
 });
 
 test('サイズを下げても緑にならないとき、下げられないときは勧めない', () => {
   assert.equal(findSmallerSize(model, '54', stateOf(1550, '54')), null);
+  assert.equal(findSmallerSize(model, '54', stateOf(1600, '54')), null); // サドルも上げないと緑にならない
   assert.equal(findSmallerSize(model, '44', stateOf(1600, '44', 175)), null);
   assert.equal(findSmallerSize(model, 'custom', stateOf(1650, '54')), null);
   assert.equal(findSmallerSize(undefined, '54', stateOf(1650, '54')), null);

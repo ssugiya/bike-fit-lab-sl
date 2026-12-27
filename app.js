@@ -35,7 +35,6 @@ import {
   pickNeutralBike,
   UPPER_ARM_SHARE,
   deriveFromHeight,
-  changeCrankLength,
 } from './defaults.js';
 import { encodeShareParams, applyShareParams, LEGACY_RIDER } from './share.js';
 import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepLean, stepValue, shiftValue, lerpPose, WHEELS, nextWheel, wheelIndex } from './selection.js';
@@ -860,7 +859,9 @@ function updateHud(bike, fit, kneeOffset) {
   const warnEl = document.getElementById('hud-warning');
   // 扇を出している関節は、扇と操作部の言葉で伝える
   const fanKey = { saddle: 'kneeMax', setback: 'kneeMax', bar: 'elbow', handleWidth: 'elbow', pedal: 'kneeMin' }[activeFocus()];
-  const problems = fit.items.filter((i) => i.status !== 'green' && i.key !== fanKey);
+  // クランクでは、曲がりに問題がなければ、膝の伸びも操作部で伝えている
+  const saidInDock = (key) => key === fanKey || (fanKey === 'kneeMin' && key === 'kneeMax' && kneeMin.status === 'green');
+  const problems = fit.items.filter((i) => i.status !== 'green' && !saidInDock(i.key));
   if (problems.length > 0) {
     warnEl.innerHTML = problems
       .map((i) => `${i.status === 'red' ? '🔴' : '🟡'} ${formatFitWarning(i)}`)
@@ -1505,9 +1506,8 @@ const frameSizeSelect = document.getElementById('inp-frameSize');
 
 // クランク長を変えるのは、フレームサイズの選択とクランクのスライダーだけ。身長では変えない。
 function setCrankLength(crankLength) {
-  Object.assign(state.setup, changeCrankLength(state.setup, crankLength));
-  syncSliderUI('crankLength', state.setup.crankLength, ' mm');
-  syncSliderUI('saddleHeight', state.setup.saddleHeight, ' mm');
+  state.setup.crankLength = crankLength; // サドル高は動かさない。触っていない数字が変わると混乱する
+  syncSliderUI('crankLength', crankLength, ' mm');
 }
 
 // 選んだサイズに完成車のクランク長がなく、直前の値を引き継いでいることを知らせる

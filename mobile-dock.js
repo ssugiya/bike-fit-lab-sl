@@ -164,14 +164,17 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
       return part ? { value: text.labels[part], note: name } : { value: name, note: text.colorHint };
     }
     if (target === 'pedal') {
-      const { setup: { crankLength }, crankRange, kneeMin } = view;
-      const message = kneeMin.status === 'green' ? text.bendGood
+      const { setup: { crankLength }, crankRange, kneeMin, kneeDeg, kneeStatus } = view;
+      // クランクだけを変えると膝の伸びも変わる。曲がりに問題がなければ、サドルの見直しを伝える
+      const saddleOff = kneeMin.status === 'green' && kneeStatus !== 'green';
+      const message = saddleOff ? (kneeDeg < KNEE_MAX_LIMITS.low ? text.raiseSaddle : text.lowerSaddle)
+        : kneeMin.status === 'green' ? text.bendGood
         : kneeMin.cause === 'saddle' ? text.saddleLow
           : kneeMin.smallerSize ? fillSizeHint(text.sizeHint, kneeMin.smallerSize) : text.bendDeep;
       return {
         value: `${crankLength} mm`,
         note: message,
-        status: kneeMin.status,
+        status: saddleOff ? kneeStatus : kneeMin.status,
         hints: [text.shorter, text.longer],
         atStart: crankLength <= crankRange.min,
         atEnd: crankLength >= crankRange.max,

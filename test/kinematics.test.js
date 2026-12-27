@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { solve2LinkIK3D, saddleSetbackFromNose, findKneeExtremes, kneeOverPedal, slideSaddle, heldTorsoAngle, computeRiderLandmarks, TARGET_ELBOW_FLEX_DEG } from '../kinematics.js';
-import { DEFAULT_FRAME, DEFAULT_SETUP, changeCrankLength, deriveFromHeight } from '../defaults.js';
+import { DEFAULT_FRAME, DEFAULT_SETUP, deriveFromHeight } from '../defaults.js';
 import { simulate, simulateHeight, distance, assertClose } from './helpers.js';
 
 const close = (...args) => assertClose(assert, ...args);
@@ -122,12 +122,12 @@ test('身長に合わせた初期設定では、膝最大が身長によって�
   assert.ok(spread < 3, `膝最大の差 ${spread.toFixed(1)}°: ${knees.map((k) => k.toFixed(1)).join(', ')}`);
 });
 
-test('クランク長を変えても、膝最大はほぼ保たれる', () => {
-  const base = simulate().fit.kneeMaxDeg;
-  for (const crankLength of [150, 160, 180]) {
-    const { fit } = simulate({ setup: changeCrankLength(DEFAULT_SETUP, crankLength) });
-    close(fit.kneeMaxDeg, base, 1, `クランク${crankLength}mm`);
-  }
+test('サドル高をそのままに短いクランクへ替えると、膝の曲がりも伸びも小さくなる', () => {
+  const fits = [150, 160, 170, 180].map((crankLength) => simulate({ setup: { ...DEFAULT_SETUP, crankLength } }).fit);
+  fits.slice(1).forEach((longer, i) => {
+    assert.ok(longer.kneeMaxDeg > fits[i].kneeMaxDeg);
+    assert.ok(longer.kneeMinDeg < fits[i].kneeMinDeg);
+  });
 });
 
 test('同じ整数で表示される角度は、同じ色で判定される', () => {
