@@ -184,6 +184,8 @@ body {
 /* 狭い画面だけで使う部品 */
 .stage-actions,
 .stage-stats,
+.stage-parts,
+.joint-label,
 .mobile-dock {
   display: none;
 }
@@ -654,6 +656,51 @@ body {
     pointer-events: none;
   }
 
+  /* ハンドルの部品選び。3D表示の下端に重ね、枠の大きさは変えない */
+  body:not(.details-open) .stage-parts:not([hidden]) {
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 24px;
+    background: rgba(24, 27, 36, 0.88);
+    transform: translateX(-50%);
+  }
+
+  .stage-parts button {
+    min-height: 40px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 20px;
+    background: transparent;
+    color: #b4bac9;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    touch-action: manipulation;
+  }
+
+  .stage-parts button[aria-pressed="true"] {
+    background: var(--accent-hover);
+    color: #fff;
+  }
+
+  /* 車体に重なるので、文字の下に明るい面を敷く */
+  .stage-parts:not([hidden]) ~ .stage-stats {
+    right: auto;
+    left: 50%;
+    bottom: 64px;
+    gap: 16px;
+    padding: 2px 14px;
+    border-radius: 16px;
+    background: rgba(226, 231, 236, 0.88);
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+
   .stage-stats div {
     display: flex;
     align-items: baseline;
@@ -742,6 +789,39 @@ body {
     color: var(--text-muted);
   }
 
+  .dock-note[data-status="green"] { color: var(--green); }
+  .dock-note[data-status="yellow"] { color: var(--yellow); }
+  .dock-note[data-status="red"] { color: #f87171; }
+
+  .dock-arrow small {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .dock-arrow small:empty {
+    display: none;
+  }
+
+  .joint-label:not([hidden]) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: block;
+    padding: 2px 10px;
+    border-radius: 10px;
+    background: rgba(24, 27, 36, 0.88);
+    font-size: 26px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+
+  .joint-label[data-status="green"] { color: #4ade80; }
+  .joint-label[data-status="yellow"] { color: #facc15; }
+  .joint-label[data-status="red"] { color: #f87171; }
+
   .dock-note:empty,
   .dock-dots:empty {
     display: none;
@@ -778,12 +858,15 @@ body {
 
   .dock-targets {
     display: flex;
-    gap: 6px;
+    gap: 4px;
     margin-top: 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
   .mobile-dock .dock-targets button {
-    flex: 1;
+    flex: 1 0 auto;
+    padding: 0 8px;
     min-height: 44px;
     border-radius: 12px;
     background: transparent;
@@ -799,6 +882,11 @@ body {
 }
 
 @media (max-width: 380px) {
+  .mobile-dock .dock-targets button {
+    padding: 0 5px;
+    font-size: 12px;
+  }
+
   .panel-header-top {
     align-items: flex-start;
     flex-wrap: wrap;

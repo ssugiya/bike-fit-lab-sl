@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { solve2LinkIK3D, saddleSetbackFromNose, TARGET_ELBOW_FLEX_DEG } from '../kinematics.js';
+import { solve2LinkIK3D, saddleSetbackFromNose, findKneeExtension, heldTorsoAngle, computeRiderLandmarks, TARGET_ELBOW_FLEX_DEG } from '../kinematics.js';
 import { DEFAULT_FRAME, DEFAULT_SETUP, changeCrankLength } from '../defaults.js';
 import { simulate, simulateHeight, distance, assertClose } from './helpers.js';
 
@@ -191,5 +191,31 @@ test('サドル先端〜ブラケット距離は、先端の後退量とハン�
   for (const saddleLength of [240, 270]) {
     const { bike } = simulate({ setup: { saddleLength } });
     close(bike.metrics.noseToHoodX, bike.metrics.noseSetback + bike.Hood.x, 0.01, `サドル長${saddleLength}`);
+  }
+});
+
+test('膝の扇が示す角度は、判定に使う最大膝角度と一致し、サドルを上げると大きくなる', () => {
+  let previous = 0;
+  for (const saddleHeight of [680, 700, 720, 740]) {
+    const { setup, rider, landmarks, fit, pedalAt } = simulate({ setup: { saddleHeight } });
+    const { crankAngle, kneeDeg } = findKneeExtension(setup, rider, landmarks);
+    close(kneeDeg, fit.kneeMaxDeg, 0.01, `サドル高${saddleHeight}mm`);
+    close(pedalAt(crankAngle).kneeIK_R.interiorAngleDeg, kneeDeg, 0.01, 'クランク角');
+    assert.ok(kneeDeg > previous);
+    previous = kneeDeg;
+  }
+});
+
+test('ハンドルを遠ざけた直後は肘が伸び、上体が合わせると元の肘の角度に戻る', () => {
+  const flexAt = ({ bike, setup, rider }, torsoAngle) =>
+    computeRiderLandmarks(bike, setup, { ...rider, torsoAngle }).elbowFlexionDeg;
+  const base = simulate();
+  for (const change of [{ stemLength: 110 }, { spacerHeight: 15 }, { stemLength: 140, spacerHeight: 0 }]) {
+    const sim = simulate({ setup: change });
+    const held = heldTorsoAngle(sim.bike, sim.setup, sim.rider, base.rider.torsoAngle);
+    const flex = flexAt(sim, held);
+    assert.ok(flex < base.fit.elbowFlexDeg - 2, `${JSON.stringify(change)}: 肘 ${flex}°`);
+    assert.ok(flex >= 6, '途中でも手がハンドルから離れない');
+    close(sim.fit.elbowFlexDeg, TARGET_ELBOW_FLEX_DEG, 1, '最後の肘');
   }
 });

@@ -8,6 +8,9 @@ import {
   solveTorsoAngle,
   computePedalingFrame,
   evaluateJointFit,
+  findKneeExtension,
+  heldTorsoAngle,
+  elbowStatus,
 } from './kinematics.js';
 import { createCockpit } from './cockpit.js';
 import { createHand, createDropsHand } from './hands.js';
@@ -31,6 +34,7 @@ import {
 import { encodeShareParams, applyShareParams, LEGACY_RIDER } from './share.js';
 import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepValue, lerpPose } from './selection.js';
 import { createMobileDock } from './mobile-dock.js';
+import { createJointFan, KNEE_FAN, ELBOW_FAN } from './joint-fan.js';
 
 const toVec3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
@@ -73,26 +77,66 @@ controls.update();
 
 // 狭い画面では、自転車とライダーの全身が収まる距離から見る。
 // 身長195cmまで入る固定の枠に合わせるので、身長を変えると伸び縮みがそのまま見える。
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const mobileQuery = window.matchMedia('(max-width: 700px)');
 const MOBILE_VIEW = { x: 90, y: 590, halfWidth: 880, halfHeight: 900, depth: 250 };
+const LEG_VIEW = { x: 0, y: 370, halfWidth: 450, halfHeight: 620, depth: 150 }; // 腰からペダルまで
+const ARM_VIEW = { x: 190, y: 870, halfWidth: 500, halfHeight: 560, depth: 200 }; // 腰からハンドルと頭まで
+const VIEW_MS = 350;
 let viewMoved = false;
+let viewMove = null; // カメラの移動中の { from, to, start }
+let focus = null;    // 注目している調整。'saddle' は膝、'bar' は肘に寄り、扇を重ねる
+const FOCUS_VIEWS = { saddle: LEG_VIEW, bar: ARM_VIEW };
+const activeFocus = () => (mobileQuery.matches && focus in FOCUS_VIEWS ? focus : null);
+const isKneeFocus = () => activeFocus() === 'saddle';
+
+/** いまの画面と注目箇所に合う、カメラの位置と注視点 */
+function idealView() {
+  if (mobileQuery.matches) {
+    const { x, y, halfWidth, halfHeight, depth } = FOCUS_VIEWS[activeFocus()] ?? MOBILE_VIEW;
+    const tan = Math.tan(deg2rad(camera.fov / 2));
+    const distance = Math.max(halfWidth / (tan * camera.aspect), halfHeight / tan) + depth;
+    return { target: new THREE.Vector3(x, y, 0), position: new THREE.Vector3(x, y + distance * 0.06, distance) };
+  }
+  return { target: new THREE.Vector3(150, 350, 0), position: new THREE.Vector3(150, 550, 3200) };
+}
 
 function resetView() {
   viewMoved = false;
-  if (mobileQuery.matches) {
-    const { x, y, halfWidth, halfHeight, depth } = MOBILE_VIEW;
-    const tan = Math.tan(deg2rad(camera.fov / 2));
-    const distance = Math.max(halfWidth / (tan * camera.aspect), halfHeight / tan) + depth;
-    controls.target.set(x, y, 0);
-    camera.position.set(x, y + distance * 0.06, distance);
-  } else {
-    controls.target.set(150, 350, 0);
-    camera.position.set(150, 550, 3200);
-  }
+  viewMove = null;
+  const { target, position } = idealView();
+  controls.target.copy(target);
+  camera.position.copy(position);
   controls.update();
   document.body.classList.remove('view-moved');
 }
+
+/** 注目箇所へカメラを寄せる。自分で視点を動かした後は、勝手に動かさない */
+function glideView() {
+  if (viewMoved) return;
+  if (reducedMotion.matches) {
+    resetView();
+    return;
+  }
+  viewMove = {
+    from: { target: controls.target.clone(), position: camera.position.clone() },
+    to: idealView(),
+    start: performance.now(),
+  };
+}
+
+function updateViewMove(now) {
+  if (!viewMove) return;
+  const { from, to, start } = viewMove;
+  const t = Math.min(1, Math.max(0, (now - start) / VIEW_MS));
+  const eased = THREE.MathUtils.smoothstep(t, 0, 1);
+  controls.target.lerpVectors(from.target, to.target, eased);
+  camera.position.lerpVectors(from.position, to.position, eased);
+  if (t === 1) viewMove = null;
+}
+
 controls.addEventListener('start', () => {
+  viewMove = null;
   viewMoved = true;
   document.body.classList.add('view-moved');
 });
@@ -171,7 +215,9 @@ const bikeGroup = new THREE.Group();
 const riderGroup = new THREE.Group();
 const crankLegGroup = new THREE.Group();
 const groundGroup = new THREE.Group();
-scene.add(groundGroup, bikeGroup, riderGroup, crankLegGroup);
+const kneeFan = createJointFan(KNEE_FAN);
+const elbowFan = createJointFan(ELBOW_FAN);
+scene.add(groundGroup, bikeGroup, riderGroup, crankLegGroup, kneeFan.group, elbowFan.group);
 
 // ==========================================
 // 3. ユーティリティ
@@ -426,32 +472,56 @@ groundGroup.add(new THREE.GridHelper(GRID_HALF_SIZE * 2, 30, 0x5f7fb0, 0x98a2ae)
 // ==========================================
 const copyPose = ({ frame, setup, rider }) => ({ frame: { ...frame }, setup: { ...setup }, rider: { ...rider } });
 const MORPH_MS = 220;
+// ハンドルを替えたとき: 手が動く → 間 → 上体がついてくる
+const HAND_MS = 240;
+const PAUSE_MS = 260;
+const LEAN_MS = 420;
 const SPIN_AFTER_CHANGE_DEG = 720;
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let shownPose = null;   // いま画面に出ている姿
-let morph = null;       // 変形中の { from, to, start }
+let morph = null;       // 変形中の { from, to, held, start }。held は上体だけ元の角度に残した途中の姿
 let spinRemaining = 0;  // 変更後に漕ぐ残りの角度
 let fitOfState = null;  // state に対する判定
 let summary = { drop: 0, torsoAngle: 0 };
 let dock = null;
 
-/** state を変え、いま見えている姿から新しい姿へなめらかに変形させる */
-function morphTo(change) {
+const easeOut = (t) => 1 - (1 - t) ** 3;
+
+/**
+ * state を変え、いま見えている姿から新しい姿へなめらかに変形させる。
+ * handsFirst なら、上体を残して手だけ先に動かし、その後で上体を合わせる。
+ */
+function morphTo(change, { handsFirst = false } = {}) {
   const from = shownPose;
   change();
   rebuildScene();
   if (!from || reducedMotion.matches) return;
-  morph = { from, to: copyPose(state), start: performance.now() };
+  const to = copyPose(state);
+  morph = { from, to, held: handsFirst ? holdTorso(to, from.rider.torsoAngle) : null, start: performance.now() };
   rebuildScene(from);
-  if (mobileQuery.matches) spinRemaining = SPIN_AFTER_CHANGE_DEG;
+  if (mobileQuery.matches && !activeFocus()) spinRemaining = SPIN_AFTER_CHANGE_DEG;
 }
 
 function updateMorph(now) {
   if (!morph) return;
-  const t = Math.min(1, Math.max(0, (now - morph.start) / MORPH_MS));
-  const { from, to } = morph;
-  if (t === 1) morph = null;
-  rebuildScene(lerpPose(from, to, 1 - (1 - t) ** 3));
+  const { from, to, held, start } = morph;
+  const elapsed = Math.max(0, now - start);
+  if (!held) {
+    const t = Math.min(1, elapsed / MORPH_MS);
+    if (t === 1) morph = null;
+    rebuildScene(lerpPose(from, to, easeOut(t)));
+  } else if (elapsed < HAND_MS + PAUSE_MS) {
+    rebuildScene(lerpPose(from, held, easeOut(Math.min(1, elapsed / HAND_MS))));
+  } else {
+    const t = Math.min(1, (elapsed - HAND_MS - PAUSE_MS) / LEAN_MS);
+    if (t === 1) morph = null;
+    rebuildScene(lerpPose(held, to, THREE.MathUtils.smoothstep(t, 0, 1)));
+  }
+}
+
+function holdTorso(pose, heldAngle) {
+  const { frame, setup, rider } = pose;
+  const torsoAngle = heldTorsoAngle(computeBikeGeometry(frame, setup), setup, rider, heldAngle);
+  return { frame, setup, rider: { ...rider, torsoAngle } };
 }
 
 /**
@@ -609,6 +679,10 @@ function rebuildScene(pose = state) {
     );
   });
 
+  // 膝に注目している間は、膝が一番伸びる位置でペダルを止めておく
+  if (isKneeFocus() && spinRemaining === 0) {
+    state.rider.crankAngle = findKneeExtension(s, r, landmarks).crankAngle;
+  }
   buildCrankAndLegs(landmarks, fit, s, r);
   updatePedaling();
   shownPose = copyPose(pose);
@@ -639,7 +713,9 @@ function updateHud(bike, fit) {
   elbowEl.className = `hud-value status-${fit.items.find((i) => i.key === 'elbow').status}`;
 
   const warnEl = document.getElementById('hud-warning');
-  const problems = fit.items.filter((i) => i.status !== 'green');
+  // 扇を出している関節は、扇と操作部の言葉で伝える
+  const fanKey = { saddle: 'kneeMax', bar: 'elbow' }[activeFocus()];
+  const problems = fit.items.filter((i) => i.status !== 'green' && i.key !== fanKey);
   if (problems.length > 0) {
     warnEl.innerHTML = problems
       .map((i) => `${i.status === 'red' ? '🔴' : '🟡'} ${formatFitWarning(i)}`)
@@ -755,6 +831,51 @@ function updatePedaling() {
     leg.lowerThigh.material = legWarning ? MATS.warning : MATS.skin;
     leg.knee.material = legWarning ? MATS.warning : MATS.skin;
   });
+
+  const showKnee = isKneeFocus() && spinRemaining === 0;
+  const showElbow = activeFocus() === 'bar';
+  kneeFan.group.visible = showKnee;
+  elbowFan.group.visible = showElbow;
+  jointLabel.hidden = !showKnee && !showElbow;
+  if (showKnee) {
+    const { C, interiorAngleDeg } = pedaling.kneeIK_R;
+    kneeFan.update(legs[0].hip, toVec3(C), toVec3(pedaling.ankleR), interiorAngleDeg);
+    jointLabel.textContent = `${Math.round(interiorAngleDeg)}°`;
+    jointLabel.dataset.status = fit.items.find((i) => i.key === 'kneeMax').status;
+  }
+  if (showElbow) {
+    const { shoulderR, gripR, elbowIK_R, elbowFlexionDeg, armOverreach } = landmarks;
+    elbowFan.update(toVec3(shoulderR), toVec3(elbowIK_R.C), toVec3(gripR), elbowIK_R.interiorAngleDeg);
+    jointLabel.textContent = `${Math.round(elbowFlexionDeg)}°`;
+    jointLabel.dataset.status = elbowStatus(elbowFlexionDeg, armOverreach);
+  }
+}
+
+const jointLabel = document.getElementById('joint-label');
+
+/** 関節の角度の数字を、扇の横に置く */
+function placeJointLabel() {
+  if (jointLabel.hidden) return;
+  const p = (elbowFan.group.visible ? elbowFan : kneeFan).labelPosition().project(camera);
+  const x = ((p.x + 1) / 2) * container.clientWidth;
+  const y = ((1 - p.y) / 2) * container.clientHeight;
+  jointLabel.style.transform = `translate(${x}px, ${y}px) translateY(-50%)`;
+}
+
+/** 注目する調整を切り替える。null なら全身に戻る */
+function setFocus(next) {
+  if (next === focus) return;
+  focus = next;
+  torsoChange = 0;
+  spinRemaining = 0;
+  if (isKneeFocus() && !reducedMotion.matches) {
+    // 膝が一番伸びる位置まで、ペダルを回してから止める
+    const { landmarks, setup, rider } = pedalingContext;
+    const { crankAngle } = findKneeExtension(setup, rider, landmarks);
+    spinRemaining = (crankAngle - state.rider.crankAngle + 360) % 360;
+  }
+  glideView();
+  rebuildScene();
 }
 
 // ==========================================
@@ -1122,6 +1243,26 @@ function setHeight(height) {
   });
 }
 
+function setSaddleHeight(saddleHeight) {
+  morphTo(() => {
+    state.setup.saddleHeight = saddleHeight;
+    syncSliderUI('saddleHeight', saddleHeight, ' mm');
+  });
+}
+
+let torsoChange = 0; // 直前のハンドル調整で、前傾角がどれだけ変わったか
+
+/** ステム長・スペーサーを変える。前傾角が自動なら、手が先に動き、上体が後からついてくる */
+function setBarPart(key, value) {
+  const before = state.rider.torsoAngle;
+  morphTo(() => {
+    state.setup[key] = value;
+    syncSliderUI(key, value, ' mm');
+  }, { handsFirst: state.rider.torsoMode === 'auto' });
+  torsoChange = state.rider.torsoAngle - before;
+  dock.refresh();
+}
+
 frameModelSelect.addEventListener('change', (e) => selectModel(e.target.value));
 
 frameSizeSelect.addEventListener('change', (e) => {
@@ -1206,7 +1347,11 @@ new ResizeObserver(() => {
   renderer.render(scene, camera); // 大きさを変えると絵が消えるので、すぐに描き直す
   invalidate();
 }).observe(container);
-mobileQuery.addEventListener('change', resetView);
+mobileQuery.addEventListener('change', () => {
+  spinRemaining = 0;
+  resetView();
+  rebuildScene();
+});
 
 // ==========================================
 // 8. アニメーションループ (80 RPM = 480 deg/sec)
@@ -1220,8 +1365,10 @@ function animate(now = performance.now()) {
 
   updateMorph(now);
 
-  if (state.rider.autoRotate || spinRemaining > 0) {
-    const turn = state.rider.autoRotate ? 480 * dt : Math.min(480 * dt, spinRemaining);
+  updateViewMove(now);
+  const autoRotate = state.rider.autoRotate && !activeFocus();
+  if (autoRotate || spinRemaining > 0) {
+    const turn = autoRotate ? 480 * dt : Math.min(480 * dt, spinRemaining);
     spinRemaining = Math.max(0, spinRemaining - turn);
     state.rider.crankAngle = (state.rider.crankAngle + turn) % 360;
     document.getElementById('inp-crankAngle').value = state.rider.crankAngle;
@@ -1246,6 +1393,7 @@ function animate(now = performance.now()) {
   needsRender = false;
   updateGizmo();
   renderer.render(scene, camera);
+  placeJointLabel();
 }
 
 // 起動時に state から全スライダーUIを同期
@@ -1426,8 +1574,17 @@ if (shareBtn) {
 }
 
 // 狭い画面用の操作部。値の変更は、スライダーやプルダウンと同じ関数を通す
-const heightInput = document.getElementById('inp-height');
-const heightRange = { step: 10, min: Number(heightInput.min), max: Number(heightInput.max) };
+const sliderRange = (id, step) => {
+  const { min, max } = document.getElementById(`inp-${id}`);
+  return { step, min: Number(min), max: Number(max) };
+};
+const heightRange = sliderRange('height', 10);
+const saddleRange = sliderRange('saddleHeight', 5);
+const barRanges = { stemLength: sliderRange('stemLength', 10), spacerHeight: sliderRange('spacerHeight', 5) };
+const stepBarPart = (key) => (direction) => {
+  const next = stepValue(state.setup[key], direction, barRanges[key]);
+  if (next !== state.setup[key]) setBarPart(key, next);
+};
 const currentModel = () => frameModels.find((m) => m.id === frameModelSelect.value);
 dock = createMobileDock({
   getView() {
@@ -1436,6 +1593,15 @@ dock = createMobileDock({
       ...summary,
       height: state.rider.height,
       heightRange,
+      saddleHeight: state.setup.saddleHeight,
+      saddleRange,
+      setup: state.setup,
+      barRanges,
+      torso: { angle: state.rider.torsoAngle, change: torsoChange },
+      elbowFlex: Math.round(fitOfState.elbowFlexDeg),
+      elbowStatus: fitOfState.items.find((i) => i.key === 'elbow').status,
+      kneeDeg: Math.round(fitOfState.kneeMaxDeg),
+      kneeStatus: fitOfState.items.find((i) => i.key === 'kneeMax').status,
       model,
       modelIndex: frameModels.indexOf(model),
       models: frameModels,
@@ -1459,8 +1625,15 @@ dock = createMobileDock({
       const next = neighborSizeKey(model, frameSizeSelect.value, direction, state.frame);
       if (next !== frameSizeSelect.value) selectSize(next);
     },
+    saddle(direction) {
+      const next = stepValue(state.setup.saddleHeight, direction, saddleRange);
+      if (next !== state.setup.saddleHeight) setSaddleHeight(next);
+    },
+    stemLength: stepBarPart('stemLength'),
+    spacerHeight: stepBarPart('spacerHeight'),
   },
   selectModel,
+  onFocus: setFocus,
   resetView,
   getShareUrl: buildShareUrl,
 });

@@ -3,11 +3,12 @@
 // 値そのものは持たず、表示する内容は getView() から受け取る
 // ==========================================
 import { getDockText } from './i18n.js';
+import { KNEE_MAX_LIMITS, ELBOW_LIMITS } from './kinematics.js';
 
 const REPEAT_DELAY_MS = 380;
 const REPEAT_INTERVAL_MS = 130;
 
-export function createMobileDock({ getView, step, selectModel, resetView, getShareUrl }) {
+export function createMobileDock({ getView, step, selectModel, onFocus, resetView, getShareUrl }) {
   const byId = (id) => document.getElementById(id);
   const dockEl = byId('mobile-dock');
   const arrows = [...dockEl.querySelectorAll('.dock-arrow')];
@@ -15,13 +16,40 @@ export function createMobileDock({ getView, step, selectModel, resetView, getSha
   const brandSelect = byId('dock-brand');
   const shareBtn = byId('stage-share');
   const detailsBtn = byId('stage-details');
+  const partsEl = byId('stage-parts');
+  const parts = [...partsEl.querySelectorAll('[data-part]')];
   let target = 'height';
+  let part = 'stemLength'; // ハンドルのうち、いま動かす部品
   let listedModels = null;
 
   function describe(view, text) {
     const { height, heightRange, model, modelIndex, models, sizeKey, sizeKeys } = view;
     if (target === 'height') {
       return { value: `${height / 10} cm`, atStart: height <= heightRange.min, atEnd: height >= heightRange.max };
+    }
+    if (target === 'saddle') {
+      const { saddleHeight, saddleRange, kneeDeg, kneeStatus } = view;
+      const message = kneeStatus === 'green' ? text.kneeGood
+        : kneeDeg < KNEE_MAX_LIMITS.low ? text.kneeLow : text.kneeHigh;
+      return {
+        value: `${saddleHeight} mm`,
+        note: message,
+        status: kneeStatus,
+        hints: [text.lower, text.higher],
+        atStart: saddleHeight <= saddleRange.min,
+        atEnd: saddleHeight >= saddleRange.max,
+      };
+    }
+    if (target === 'bar') {
+      const value = view.setup[part];
+      const range = view.barRanges[part];
+      return {
+        value: `${value} mm`,
+        ...describeReach(view, text),
+        hints: part === 'stemLength' ? [text.closer, text.farther] : [text.lower, text.higher],
+        atStart: value <= range.min,
+        atEnd: value >= range.max,
+      };
     }
     if (!model) return { value: '…', atStart: true, atEnd: true };
     if (target === 'model') {
@@ -36,6 +64,17 @@ export function createMobileDock({ getView, step, selectModel, resetView, getSha
     };
   }
 
+  /** 肘に余裕があれば前傾の変化を、なければ肘の状態を伝える */
+  function describeReach({ torso, elbowFlex, elbowStatus }, text) {
+    if (elbowStatus !== 'green') {
+      return { note: elbowFlex > ELBOW_LIMITS.high ? text.elbowBent : text.elbowStraight, status: elbowStatus };
+    }
+    const change = Math.round(torso.change * 10) / 10;
+    const sign = change > 0 ? '+' : '−';
+    const suffix = change === 0 ? '' : ` (${sign}${Math.abs(change).toFixed(1)}°)`;
+    return { note: `${text.torso} ${torso.angle.toFixed(1)}°${suffix}`, status: 'green' };
+  }
+
   function listBrands(models) {
     if (listedModels === models) return;
     listedModels = models;
@@ -46,10 +85,12 @@ export function createMobileDock({ getView, step, selectModel, resetView, getSha
   function refresh() {
     const view = getView();
     const text = getDockText();
-    const { value, note = '', dots = [], atStart = false, atEnd = false } = describe(view, text);
+    const { value, note = '', status = '', hints = ['', ''], dots = [], atStart = false, atEnd = false } = describe(view, text);
 
     byId('dock-value').textContent = value;
     byId('dock-note').textContent = note;
+    byId('dock-note').dataset.status = status;
+    arrows.forEach((arrow, i) => { arrow.querySelector('small').textContent = hints[i]; });
     byId('dock-dots').replaceChildren(...dots.map((current) => {
       const dot = document.createElement('i');
       dot.classList.toggle('current', current);
@@ -62,6 +103,12 @@ export function createMobileDock({ getView, step, selectModel, resetView, getSha
     targets.forEach((btn) => {
       btn.textContent = text[btn.dataset.target];
       btn.setAttribute('aria-pressed', String(btn.dataset.target === target));
+    });
+
+    partsEl.hidden = target !== 'bar';
+    parts.forEach((btn) => {
+      btn.textContent = text[btn.dataset.part];
+      btn.setAttribute('aria-pressed', String(btn.dataset.part === part));
     });
 
     listBrands(view.models);
@@ -83,14 +130,15 @@ export function createMobileDock({ getView, step, selectModel, resetView, getSha
     const direction = Number(arrow.dataset.direction);
     let timer = 0;
     const stop = () => clearTimeout(timer);
+    const send = () => step[target === 'bar' ? part : target](direction);
     const repeat = () => {
-      step[target](direction);
+      send();
       timer = setTimeout(repeat, REPEAT_INTERVAL_MS);
     };
     arrow.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       stop();
-      step[target](direction);
+      send();
       timer = setTimeout(repeat, REPEAT_DELAY_MS);
     });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach((type) => arrow.addEventListener(type, stop));
@@ -98,12 +146,19 @@ export function createMobileDock({ getView, step, selectModel, resetView, getSha
     arrow.addEventListener('contextmenu', (e) => e.preventDefault());
     // キーボードや読み上げ機能からの操作。指やマウスの分は pointerdown で済んでいる
     arrow.addEventListener('click', (e) => {
-      if (e.detail === 0) step[target](direction);
+      if (e.detail === 0) send();
     });
   });
 
   targets.forEach((btn) => btn.addEventListener('click', () => {
     target = btn.dataset.target;
+    onFocus(target);
+    refresh();
+    btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }));
+
+  parts.forEach((btn) => btn.addEventListener('click', () => {
+    part = btn.dataset.part;
     refresh();
   }));
 
@@ -117,6 +172,7 @@ export function createMobileDock({ getView, step, selectModel, resetView, getSha
     const open = document.body.classList.toggle('details-open');
     detailsBtn.textContent = open ? '✕' : '⋯';
     detailsBtn.setAttribute('aria-expanded', String(open));
+    onFocus(open ? null : target);
     refresh();
   });
 

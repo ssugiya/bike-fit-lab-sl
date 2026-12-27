@@ -458,6 +458,41 @@ export function computeMaxKneeAngle(setup, rider, landmarks) {
   }
   return maxKneeDeg;
 }
+
+/** 右膝が一番伸びるクランク角と、そのときの膝の角度 */
+export function findKneeExtension(setup, rider, landmarks) {
+  let best = { crankAngle: 0, kneeDeg: 0 };
+  for (let deg = 0; deg < 360; deg += 1) {
+    const kneeDeg = computePedalingFrame(setup, rider, landmarks, deg).kneeIK_R.interiorAngleDeg;
+    if (kneeDeg > best.kneeDeg) best = { crankAngle: deg, kneeDeg };
+  }
+  return best;
+}
+
+/** 膝が一番伸びたときの角度の境目。low〜high が緑、locked 以上が赤 */
+export const KNEE_MAX_LIMITS = { low: 132, high: 155, locked: 168 };
+
+/** 肘の曲げ角の境目。low〜high が緑、locked 以下が赤 */
+export const ELBOW_LIMITS = { locked: 3, low: 15, high: 35 };
+export function elbowStatus(flexDeg, overreach) {
+  const flex = Math.round(flexDeg);
+  if (overreach || flex <= ELBOW_LIMITS.locked) return 'red';
+  return flex < ELBOW_LIMITS.low || flex > ELBOW_LIMITS.high ? 'yellow' : 'green';
+}
+
+/**
+ * ハンドルが動いた直後、上体を heldAngle のまま残したときの前傾角。
+ * 腕が伸び切る手前 (minFlexDeg) で、手が離れないように上体がついていく。
+ */
+export function heldTorsoAngle(bike, setup, rider, heldAngle, minFlexDeg = 6) {
+  const steps = 20;
+  for (let i = 0; i < steps; i++) {
+    const torsoAngle = heldAngle + (rider.torsoAngle - heldAngle) * (i / steps);
+    if (computeRiderLandmarks(bike, setup, { ...rider, torsoAngle }).elbowFlexionDeg >= minFlexDeg) return torsoAngle;
+  }
+  return rider.torsoAngle;
+}
+
 /**
  * 関節角度のフィッティング判定
  * status: 'green'  = 自然に維持できる
@@ -489,13 +524,13 @@ export function evaluateJointFit(setup, rider, landmarks) {
       key: 'kneeMax',
       label: '膝 最大伸展 (下死点)',
       valueDeg: kneeMaxDeg,
-      status: legOverreach || kneeMax >= 168 ? 'red'
-        : kneeMax > 155 || kneeMax < 132 ? 'yellow'
+      status: legOverreach || kneeMax >= KNEE_MAX_LIMITS.locked ? 'red'
+        : kneeMax > KNEE_MAX_LIMITS.high || kneeMax < KNEE_MAX_LIMITS.low ? 'yellow'
           : 'green',
       reason: legOverreach ? 'ペダルに届かない'
-        : kneeMax >= 168 ? '膝が伸び切り、骨盤が左右に揺れる'
-          : kneeMax > 155 ? 'サドルが高い。膝裏・ハムストリングに負担'
-            : kneeMax < 132 ? 'サドルが低い。膝前面に負担、パワーが出ない'
+        : kneeMax >= KNEE_MAX_LIMITS.locked ? '膝が伸び切り、骨盤が左右に揺れる'
+          : kneeMax > KNEE_MAX_LIMITS.high ? 'サドルが高い。膝裏・ハムストリングに負担'
+            : kneeMax < KNEE_MAX_LIMITS.low ? 'サドルが低い。膝前面に負担、パワーが出ない'
               : '',
     },
     {
@@ -524,13 +559,11 @@ export function evaluateJointFit(setup, rider, landmarks) {
       key: 'elbow',
       label: '肘 屈曲角',
       valueDeg: elbowFlexDeg,
-      status: armOverreach || elbowFlex <= 3 ? 'red'
-        : elbowFlex < 15 || elbowFlex > 35 ? 'yellow'
-          : 'green',
+      status: elbowStatus(elbowFlexDeg, armOverreach),
       reason: armOverreach ? '手がブラケットに届かない'
-        : elbowFlex <= 3 ? '肘が伸び切り、衝撃が肩・首に抜ける'
-          : elbowFlex < 15 ? '肘の余裕が少ない。上体を倒すか、ハンドルを近く・高く'
-            : elbowFlex > 35 ? '肘が曲がり気味。上体を起こすか、ハンドルを遠く・低く'
+        : elbowFlex <= ELBOW_LIMITS.locked ? '肘が伸び切り、衝撃が肩・首に抜ける'
+          : elbowFlex < ELBOW_LIMITS.low ? '肘の余裕が少ない。上体を倒すか、ハンドルを近く・高く'
+            : elbowFlex > ELBOW_LIMITS.high ? '肘が曲がり気味。上体を起こすか、ハンドルを遠く・低く'
               : '',
     },
   ];

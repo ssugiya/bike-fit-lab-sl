@@ -81,6 +81,11 @@
         <button type="button" id="stage-share" class="stage-btn"></button>
         <button type="button" id="stage-details" class="stage-btn" aria-expanded="false" aria-controls="control-panel">⋯</button>
       </div>
+      <div id="joint-label" class="joint-label" hidden></div>
+      <div class="stage-parts" id="stage-parts" role="group" hidden>
+        <button type="button" data-part="stemLength"></button>
+        <button type="button" data-part="spacerHeight"></button>
+      </div>
       <dl class="stage-stats">
         <div><dt id="stage-drop-label"></dt><dd id="stage-drop"></dd></div>
         <div><dt id="stage-torso-label"></dt><dd id="stage-torso"></dd></div>
@@ -90,19 +95,21 @@
     <!-- 狭い画面の操作部: 下段で対象を選び、中段の矢印で変える -->
     <section class="mobile-dock" id="mobile-dock">
       <div class="dock-stepper">
-        <button type="button" class="dock-arrow" data-direction="-1">◀</button>
+        <button type="button" class="dock-arrow" data-direction="-1">◀<small></small></button>
         <div class="dock-current">
           <div class="dock-value" id="dock-value" aria-live="polite"></div>
           <div class="dock-note" id="dock-note"></div>
           <div class="dock-dots" id="dock-dots" aria-hidden="true"></div>
           <select class="dock-brand" id="dock-brand"></select>
         </div>
-        <button type="button" class="dock-arrow" data-direction="1">▶</button>
+        <button type="button" class="dock-arrow" data-direction="1">▶<small></small></button>
       </div>
       <div class="dock-targets" role="group">
         <button type="button" data-target="height"></button>
         <button type="button" data-target="model"></button>
         <button type="button" data-target="size"></button>
+        <button type="button" data-target="saddle"></button>
+        <button type="button" data-target="bar"></button>
       </div>
     </section>
 
