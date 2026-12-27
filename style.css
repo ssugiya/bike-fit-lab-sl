@@ -189,6 +189,7 @@ body {
 .color-editor,
 .garage-strip,
 .stage-garage,
+.stage-lang,
 .fan-end,
 .joint-label,
 .mobile-dock {
@@ -666,6 +667,37 @@ body {
     background: var(--accent-hover);
   }
 
+  .stage-lang {
+    position: absolute;
+    top: calc(62px + env(safe-area-inset-top));
+    left: 10px;
+    z-index: 11;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-sizing: border-box;
+  }
+
+  .stage-lang.compact {
+    padding: 0;
+  }
+
+  .stage-lang.compact span {
+    display: none;
+  }
+
+  /* 見た目は地球儀のまま、タップすると端末の選択画面を開く */
+  .stage-lang select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    font-size: 16px;
+  }
+
+  .details-open .stage-lang,
   .details-open .stage-garage,
   .details-open .stage-play,
   .stage-play[data-playing="true"] .icon-play,
@@ -1189,6 +1221,10 @@ body {
     height: 40px;
     padding: 0 6px;
     font-size: 12px;
+  }
+
+  .stage-lang {
+    top: calc(56px + env(safe-area-inset-top));
   }
 
   .stage-garage {

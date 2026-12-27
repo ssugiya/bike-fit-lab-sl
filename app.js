@@ -1366,7 +1366,7 @@ function populateFrameSizes(modelId, preferredSize = null) {
   });
   const customOpt = document.createElement('option');
   customOpt.value = 'custom';
-  customOpt.textContent = 'カスタム';
+  customOpt.textContent = getDockText().custom;
   frameSizeSelect.appendChild(customOpt);
 
   const defaultSize = sizeKeys[Math.floor(sizeKeys.length / 2)];
@@ -1672,8 +1672,21 @@ function updateMemoryButtonsUI(activeSlot = null) {
     const slot = btn.dataset.slot;
     const saved = memorySlots[slot];
     btn.disabled = !saved;
-    btn.title = saved ? `${saved.label || '保存済み'} を呼び出す` : '未保存';
     btn.classList.toggle('active', activeSlot === slot);
+  });
+  updateMemoryTitles();
+}
+
+/** ガレージの1台の名前。モデルが見つからなければ、保存したときの名前 */
+function savedName(saved) {
+  const name = frameModels.find((m) => m.id === saved.frameModel)?.name;
+  return [name, saved.frameSize === 'custom' ? '' : saved.frameSize].filter(Boolean).join(' ') || saved.label;
+}
+
+function updateMemoryTitles() {
+  document.querySelectorAll('.mem-load-btn').forEach((btn) => {
+    const saved = memorySlots[btn.dataset.slot];
+    btn.title = saved ? savedName(saved) : getDockText().unsaved;
   });
 }
 
@@ -1881,10 +1894,10 @@ if (shareBtn) {
     try {
       await navigator.clipboard.writeText(shareUrl);
       const prev = shareBtn.textContent;
-      shareBtn.textContent = 'コピー済!';
+      shareBtn.textContent = getDockText().copied;
       setTimeout(() => { shareBtn.textContent = prev; }, 1600);
     } catch {
-      window.prompt('このURLをコピーしてください:', shareUrl);
+      window.prompt(getDockText().copyUrl, shareUrl);
     }
   });
 }
@@ -1920,10 +1933,7 @@ dock = createMobileDock({
         current: findSlot(memorySlots, takeSnapshot()),
         opened: openedSlot,
         revision: `${garageRevision}/${frameModels.length}`,
-        nameOf(saved) {
-          const name = frameModels.find((m) => m.id === saved.frameModel)?.name;
-          return [name, saved.frameSize === 'custom' ? '' : saved.frameSize].filter(Boolean).join(' ') || saved.label;
-        },
+        nameOf: savedName,
       },
       playing: state.rider.autoRotate,
       height: state.rider.height,
@@ -2025,9 +2035,21 @@ dock = createMobileDock({
 });
 
 // サイズ別の初期値を適用した後で共有URLの手動設定を復元する。
-loadFrames().then(applyUrlParams);
+loadFrames().then(() => {
+  applyUrlParams();
+  updateMemoryTitles();
+});
 
-initLanguageSwitcher(() => rebuildScene());
+initLanguageSwitcher(() => {
+  const customOption = frameSizeSelect.querySelector('option[value="custom"]');
+  if (customOption) customOption.textContent = getDockText().custom;
+  updateMemoryTitles();
+  rebuildScene();
+});
+// 開いた直後だけ「Language」の文字を添え、使い始めたら地球儀だけにする
+document.getElementById('mobile-dock').addEventListener('pointerdown', () => {
+  document.getElementById('stage-lang').classList.add('compact');
+}, { once: true });
 updateMemoryButtonsUI();
 syncAllSlidersFromState();
 rebuildScene();
