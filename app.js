@@ -90,12 +90,13 @@ const FULL_VIEW = { x: 90, y: 590, halfWidth: 880, halfHeight: 900, depth: 250 }
 const LEG_VIEW = { x: 0, y: 370, halfWidth: 450, halfHeight: 620, depth: 150 }; // 腰からペダルまで
 const SADDLE_VIEW = { x: 20, y: 230, halfWidth: 450, halfHeight: 720, depth: 150 }; // 下端の部品選びに足元が隠れない範囲
 const ARM_VIEW = { x: 190, y: 870, halfWidth: 500, halfHeight: 560, depth: 200 }; // 腰からハンドルと頭まで
+const FRONT_VIEW = { x: 400, y: 800, halfWidth: 380, halfHeight: 640, depth: 450, turnDeg: 80 }; // 幅は真横から見えないので、正面へ回る
 const WIDE_CLOSENESS = 0.5;
 const VIEW_MS = 350;
 let viewMoved = false;
 let viewMove = null; // カメラの移動中の { from, to, start }
 let focus = null;    // 注目している調整。'saddle' 'pedal' 'setback' は膝、'bar' 'lean' 'hands' は上体に寄り、扇や線を重ねる
-const FOCUS_VIEWS = { saddle: SADDLE_VIEW, setback: SADDLE_VIEW, bar: ARM_VIEW, lean: ARM_VIEW, hands: ARM_VIEW, pedal: LEG_VIEW };
+const FOCUS_VIEWS = { saddle: SADDLE_VIEW, setback: SADDLE_VIEW, bar: ARM_VIEW, lean: ARM_VIEW, hands: ARM_VIEW, handleWidth: FRONT_VIEW, pedal: LEG_VIEW };
 const activeFocus = () => (focus in FOCUS_VIEWS ? focus : null);
 const isKneeFocus = () => ['saddle', 'pedal', 'setback'].includes(activeFocus());
 
@@ -108,7 +109,11 @@ function idealView() {
   const tan = Math.tan(deg2rad(camera.fov / 2));
   const distance = Math.max(mix('halfWidth') / (tan * camera.aspect), mix('halfHeight') / tan) + mix('depth');
   const [x, y] = [mix('x'), mix('y')];
-  return { target: new THREE.Vector3(x, y, 0), position: new THREE.Vector3(x, y + distance * 0.06, distance) };
+  const turn = deg2rad(close.turnDeg ?? 0);
+  return {
+    target: new THREE.Vector3(x, y, 0),
+    position: new THREE.Vector3(x + distance * Math.sin(turn), y + distance * 0.06, distance * Math.cos(turn)),
+  };
 }
 
 function resetView() {
@@ -840,7 +845,7 @@ function updateHud(bike, fit, kneeOffset) {
 
   const warnEl = document.getElementById('hud-warning');
   // 扇を出している関節は、扇と操作部の言葉で伝える
-  const fanKey = { saddle: 'kneeMax', setback: 'kneeMax', bar: 'elbow', pedal: 'kneeMin' }[activeFocus()];
+  const fanKey = { saddle: 'kneeMax', setback: 'kneeMax', bar: 'elbow', handleWidth: 'elbow', pedal: 'kneeMin' }[activeFocus()];
   const problems = fit.items.filter((i) => i.status !== 'green' && i.key !== fanKey);
   if (problems.length > 0) {
     warnEl.innerHTML = problems
@@ -1508,7 +1513,7 @@ function setNoseSetback(noseSetback) {
 
 let torsoChange = 0; // 直前のハンドル調整で、前傾角がどれだけ変わったか
 
-/** ステム長・スペーサーを変える。前傾角が自動なら、手が先に動き、上体が後からついてくる */
+/** ステム長・スペーサー・ハンドル幅を変える。前傾角が自動なら、手が先に動き、上体が後からついてくる */
 function setBarPart(key, value) {
   const before = state.rider.torsoAngle;
   morphTo(() => {
@@ -1967,7 +1972,7 @@ const setbackRange = sliderRange('noseSetback', 5);
 const crankRange = sliderRange('crankLength', 2.5);
 const leanRange = sliderRange('torsoAngle', 1);
 const stayRange = sliderRange('seatstayJoinPct', 5);
-const barRanges = { stemLength: sliderRange('stemLength', 10), spacerHeight: sliderRange('spacerHeight', 5) };
+const barRanges = { stemLength: sliderRange('stemLength', 10), spacerHeight: sliderRange('spacerHeight', 5), handleWidth: sliderRange('handleWidth', 20) };
 const stepBarPart = (key) => (direction) => {
   const next = stepValue(state.setup[key], direction, barRanges[key]);
   if (next !== state.setup[key]) setBarPart(key, next);
@@ -2080,6 +2085,7 @@ dock = createMobileDock({
     },
     stemLength: stepBarPart('stemLength'),
     spacerHeight: stepBarPart('spacerHeight'),
+    handleWidth: stepBarPart('handleWidth'),
   },
   selectModel,
   onFocus: setFocus,

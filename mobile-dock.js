@@ -10,12 +10,13 @@ import { nextSwatch } from './palettes.js';
 import { KNEE_MAX_LIMITS, ELBOW_LIMITS } from './kinematics.js';
 
 // 1つの対象に部品がいくつかあるときの内訳。3D表示の下端で切り替える
-const PARTS = { rider: ['height', 'lean', 'hands'], bike: ['model', 'size', 'wheel', 'stay'], saddle: ['saddleHeight', 'setback'], bar: ['stemLength', 'spacerHeight'] };
+const PARTS = { rider: ['height', 'lean', 'hands'], bike: ['model', 'size', 'wheel', 'stay'], saddle: ['saddleHeight', 'setback'], bar: ['stemLength', 'spacerHeight', 'handleWidth'] };
+const BAR_HINTS = { stemLength: ['closer', 'farther'], spacerHeight: ['lower', 'higher'], handleWidth: ['narrower', 'wider'] };
 const REPEAT_DELAY_MS = 380;
 const REPEAT_INTERVAL_MS = 130;
 const TOAST_MS = 1800;
 const DETAILS_STORAGE_KEY = 'bikeFitDetailsOpen_v1';
-const CLOSE_UPS = ['saddle', 'setback', 'bar', 'pedal', 'lean', 'hands']; // カメラが寄る項目
+const CLOSE_UPS = ['saddle', 'setback', 'bar', 'pedal', 'lean', 'hands', 'handleWidth']; // カメラが寄る項目
 
 /** 符号つきの数。マイナスは数字と幅のそろう記号を使う */
 export const formatSigned = (value, digits = 0) =>
@@ -33,7 +34,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   let target = 'rider';
   const chosenPart = { rider: 'height', bike: 'model', saddle: 'saddleHeight', bar: 'stemLength' };
   const activeStep = () => chosenPart[target] ?? target;
-  const focusKey = () => (['setback', 'lean', 'hands'].includes(activeStep()) ? activeStep() : target);
+  const focusKey = () => (['setback', 'lean', 'hands', 'handleWidth'].includes(activeStep()) ? activeStep() : target);
   let listedModels = null;
   let targetBeforeGarage = target;
   const garageBtn = byId('stage-garage');
@@ -158,7 +159,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
       return {
         value: `${value} mm`,
         ...describeReach(view, text),
-        hints: part === 'stemLength' ? [text.closer, text.farther] : [text.lower, text.higher],
+        hints: BAR_HINTS[part].map((key) => text[key]),
         atStart: value <= range.min,
         atEnd: value >= range.max,
       };
@@ -203,6 +204,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     if (elbowStatus !== 'green') {
       return { note: elbowFlex > ELBOW_LIMITS.high ? text.elbowBent : text.elbowStraight, status: elbowStatus };
     }
+    if (activeStep() === 'handleWidth') return { note: '' }; // 前傾はほとんど変わらない
     // 角度と差は背中の扇に出るので、ここでは向きだけを言葉で伝える
     const change = Math.round(torso.change * 10) / 10;
     return { note: change === 0 ? '' : `→ ${change < 0 ? text.racy : text.relaxed}` };
