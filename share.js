@@ -2,6 +2,8 @@
 // 共有URLのパラメータと state の相互変換（DOM に依存しない）
 // ==========================================
 
+import { deriveFromHeight } from './defaults.js';
+
 const URL_SETUP_KEYS = {
   sh: 'saddleHeight',
   sb: 'saddleSetback',
@@ -27,6 +29,7 @@ const URL_RIDER_KEYS = {
   ua: 'upperArmLength',
   fa: 'forearmLength',
   tl: 'torsoLength',
+  sw: 'shoulderWidth',
   hh: 'hipHeight',
   hb: 'hipSetback',
   ta: 'torsoAngle',
@@ -104,6 +107,10 @@ export function applyShareParams(params, state) {
     state.rider.hipSetback = LEGACY_RIDER.hipSetback;
   }
   readNumbers(params, URL_RIDER_KEYS, state.rider);
+  // 肩幅がない以前の共有URLは、身長から求める
+  if (params.has('h') && !params.has('sw')) {
+    state.rider.shoulderWidth = deriveFromHeight(state.rider.height, state.setup.crankLength).rider.shoulderWidth;
+  }
   // tm がない以前の共有URLは、共有時の前傾角を維持する
   if (params.has('ta')) state.rider.torsoMode = params.get('tm') === 'auto' ? 'auto' : 'manual';
 }

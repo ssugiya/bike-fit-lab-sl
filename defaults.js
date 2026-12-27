@@ -89,6 +89,11 @@ const WRIST_TO_GRIP_RATIO = 0.030; // ASSUMPTION: 身長1780mmで約54mm (WRIST_
 const FOREARM_RATIO = ELBOW_TO_WRIST_RATIO + WRIST_TO_GRIP_RATIO;
 export const UPPER_ARM_SHARE = UPPER_ARM_RATIO / (UPPER_ARM_RATIO + FOREARM_RATIO);
 
+// 身長に対する左右の肩の間隔の比率。身長178cmで400mm。
+// ANSUR II (米陸軍の実測 6,068人) の肩峰幅は、身長の平均23.3% (男性23.7%、女性22.4%、個人差の標準偏差は約1%)。
+// ここでの肩は腕の付け根の関節なので、骨の端で測る肩峰幅より少し狭い値でよい
+const SHOULDER_RATIO = 400 / 1780;
+
 // ペダル軸 (クランク最下点) からサドルまでの距離の、股下に対する比率。
 // 股下の109%とする Hamley 法の値。膝の角度が身長によって偏らないことを計算で確認
 const SADDLE_TO_PEDAL_RATIO = 1.09;
@@ -111,6 +116,7 @@ export function deriveFromHeight(height, crankLength) {
       upperArmLength,
       forearmLength,
       torsoLength: Math.round(height * 0.30),
+      shoulderWidth: Math.round(height * SHOULDER_RATIO),
     },
     setup: { saddleHeight: Math.round(inseam * SADDLE_TO_PEDAL_RATIO - crankLength) },
   };

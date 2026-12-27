@@ -1295,6 +1295,7 @@ function applyHeight(h) {
   syncSliderUI('upperArmLength', state.rider.upperArmLength, ' mm');
   syncSliderUI('forearmLength', state.rider.forearmLength, ' mm');
   syncSliderUI('torsoLength', state.rider.torsoLength, ' mm');
+  syncSliderUI('shoulderWidth', state.rider.shoulderWidth, ' mm');
   syncSliderUI('saddleHeight', state.setup.saddleHeight, ' mm');
 }
 bindSlider('height', state.rider, 'height', ' mm', applyHeight);
@@ -1321,6 +1322,7 @@ bindSlider('forearmLength', state.rider, 'forearmLength', ' mm', (v) => {
   syncSliderUI('armLength', state.rider.armLength, ' mm');
 });
 bindSlider('torsoLength', state.rider, 'torsoLength', ' mm');
+bindSlider('shoulderWidth', state.rider, 'shoulderWidth', ' mm');
 bindSlider('hipHeight', state.rider, 'hipHeight', ' mm');
 bindSlider('hipSetback', state.rider, 'hipSetback', ' mm');
 bindSlider('torsoAngle', state.rider, 'torsoAngle', '°', () => {
@@ -2006,6 +2008,7 @@ dock = createMobileDock({
       kneeOffsetChange,
       kneeMin: fitOfState.items.find((i) => i.key === 'kneeMin'),
       barRanges,
+      shoulderWidth: state.rider.shoulderWidth,
       torso: { angle: state.rider.torsoAngle, change: torsoChange, onFan: !fanEnds[0].hidden },
       lean: describeLean(),
       leanRange,

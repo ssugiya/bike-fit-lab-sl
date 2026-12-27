@@ -15,6 +15,7 @@ const BAR_HINTS = { stemLength: ['closer', 'farther'], spacerHeight: ['lower', '
 const REPEAT_DELAY_MS = 380;
 const REPEAT_INTERVAL_MS = 130;
 const TOAST_MS = 1800;
+const SAME_WIDTH_MM = 10; // 肩幅との差がこれ以下なら、同じくらいとみなす
 const DETAILS_STORAGE_KEY = 'bikeFitDetailsOpen_v1';
 const CLOSE_UPS = ['saddle', 'setback', 'bar', 'pedal', 'lean', 'hands', 'handleWidth']; // カメラが寄る項目
 
@@ -200,11 +201,17 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   }
 
   /** 肘に余裕があれば背中の変化の向きを、なければ肘の状態を伝える */
-  function describeReach({ torso, elbowFlex, elbowStatus }, text) {
+  function describeReach({ torso, elbowFlex, elbowStatus, setup, shoulderWidth }, text) {
     if (elbowStatus !== 'green') {
       return { note: elbowFlex > ELBOW_LIMITS.high ? text.elbowBent : text.elbowStraight, status: elbowStatus };
     }
-    if (activeStep() === 'handleWidth') return { note: '' }; // 前傾はほとんど変わらない
+    // 幅では前傾がほとんど変わらないので、代わりに肩幅と比べる。狭い幅を選ぶ人も多いので、良し悪しの色は付けない
+    if (activeStep() === 'handleWidth') {
+      const difference = Math.round(setup.handleWidth - shoulderWidth);
+      const note = Math.abs(difference) <= SAME_WIDTH_MM ? text.asShoulders
+        : difference > 0 ? text.widerThanShoulders : text.narrowerThanShoulders;
+      return { note: note.replace('{n}', Math.abs(difference)) };
+    }
     // 角度と差は背中の扇に出るので、ここでは向きだけを言葉で伝える
     const change = Math.round(torso.change * 10) / 10;
     return { note: change === 0 ? '' : `→ ${change < 0 ? text.racy : text.relaxed}` };

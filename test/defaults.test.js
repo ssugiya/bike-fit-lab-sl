@@ -27,3 +27,9 @@ test('クランク長を変えて戻すと、手で調整したサドル高も�
   assert.deepEqual(shorter, { crankLength: 165, saddleHeight: 738.5 });
   assert.deepEqual(changeCrankLength(shorter, 172.5), setup);
 });
+
+test('肩幅は身長に合わせて変わり、初期値の身長では初期値と同じになる', () => {
+  assert.equal(deriveFromHeight(DEFAULT_RIDER.height, 170).rider.shoulderWidth, DEFAULT_RIDER.shoulderWidth);
+  assert.equal(deriveFromHeight(1500, 170).rider.shoulderWidth, 337);
+  assert.equal(deriveFromHeight(1900, 170).rider.shoulderWidth, 427);
+});

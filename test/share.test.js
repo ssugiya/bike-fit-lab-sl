@@ -22,7 +22,7 @@ const editedState = () => {
   });
   Object.assign(s.rider, {
     height: 1700, inseam: 780, thighLength: 420, shinLength: 415, armLength: 610, upperArmLength: 315,
-    forearmLength: 295, torsoLength: 505, hipHeight: 72, hipSetback: 15, torsoAngle: 41.3, torsoMode: 'manual',
+    forearmLength: 295, torsoLength: 505, shoulderWidth: 415, hipHeight: 72, hipSetback: 15, torsoAngle: 41.3, torsoMode: 'manual',
   });
   return s;
 };
@@ -85,4 +85,10 @@ test('衣装の色がない以前のURLは、その項目を初期の色のま�
   assert.equal(state.frameColor, '#ff0000');
   assert.equal(state.jerseyColor, DEFAULT_COLORS.jerseyColor);
   assert.equal(state.helmetColor, DEFAULT_COLORS.helmetColor);
+});
+
+test('肩幅がない以前の共有URLは、身長から求めた肩幅で開く', () => {
+  const state = newState();
+  applyShareParams(new URLSearchParams('h=1500&hw=400'), state);
+  assert.equal(state.rider.shoulderWidth, 337);
 });
