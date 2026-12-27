@@ -4,6 +4,8 @@
 // ==========================================
 import { getDockText, getHeightInFeet } from './i18n.js';
 import { createColorEditor } from './color-editor.js';
+import { createGarageStrip } from './garage-strip.js';
+import { usedSlots } from './garage.js';
 import { nextSwatch } from './palettes.js';
 import { KNEE_MAX_LIMITS, ELBOW_LIMITS } from './kinematics.js';
 
@@ -16,7 +18,7 @@ const REPEAT_INTERVAL_MS = 130;
 export const formatSigned = (value, digits = 0) =>
   `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(digits)}`;
 
-export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat, shuffleColors, setColor, flashPart, undo, togglePlaying, resetView, getShareUrl }) {
+export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat, shuffleColors, setColor, flashPart, garage, undo, togglePlaying, resetView, getShareUrl }) {
   const byId = (id) => document.getElementById(id);
   const dockEl = byId('mobile-dock');
   const arrows = [...dockEl.querySelectorAll('.dock-arrow')];
@@ -30,6 +32,10 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   const activeStep = () => chosenPart[target] ?? target;
   const focusKey = () => (activeStep() === 'setback' ? 'setback' : target);
   let listedModels = null;
+  let targetBeforeGarage = target;
+  const garageBtn = byId('stage-garage');
+  const garageStripEl = byId('garage-strip');
+  const garageStrip = createGarageStrip(garageStripEl, garage);
   const colorEditorEl = byId('color-editor');
   const colorEditor = createColorEditor(colorEditorEl, {
     setColor,
@@ -69,6 +75,25 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
         hints: [text.lower, text.higher],
         atStart: saddleHeight <= saddleRange.min,
         atEnd: saddleHeight >= saddleRange.max,
+      };
+    }
+    if (target === 'garage') {
+      const { slots, current, nameOf } = view.garage;
+      const used = usedSlots(slots);
+      if (!current) {
+        return {
+          value: used.length ? text.unsaved : text.garage,
+          note: used.length ? '' : text.garageEmpty,
+          dots: used.map(() => false),
+          atStart: !used.length,
+          atEnd: !used.length,
+        };
+      }
+      const { rider, setup } = slots[current];
+      return {
+        value: nameOf(slots[current]),
+        note: `${rider.height / 10} cm · ${text.saddle} ${setup.saddleHeight} mm`,
+        dots: used.map((slot) => slot === current),
       };
     }
     if (target === 'color') {
@@ -142,6 +167,11 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   function refresh() {
     const view = getView();
     const text = getDockText();
+    garageStripEl.hidden = target !== 'garage';
+    garageStrip.refresh(view.garage, text);
+    garageBtn.textContent = view.garage.current ? '♥' : '♡';
+    garageBtn.setAttribute('aria-label', text.garage);
+    garageBtn.setAttribute('aria-pressed', String(target === 'garage'));
     colorEditorEl.hidden = target !== 'color';
     colorEditor.refresh(view.colors, text);
     const { value, note = '', status = '', hints = ['', ''], dots = [], atStart = false, atEnd = false } = describe(view, text);
@@ -241,6 +271,18 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     refresh();
     btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }));
+
+  // もう一度押すと、ガレージを開く前に選んでいた項目へ戻る
+  garageBtn.addEventListener('click', () => {
+    if (target === 'garage') target = targetBeforeGarage;
+    else {
+      targetBeforeGarage = target;
+      target = 'garage';
+    }
+    colorEditor.clear();
+    onFocus(focusKey());
+    refresh();
+  });
 
   partsEl.addEventListener('click', (e) => {
     const { part } = e.target.dataset;

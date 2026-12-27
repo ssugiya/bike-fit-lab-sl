@@ -1,0 +1,38 @@
+// ==========================================
+// ガレージ（保存した設定）の並びと見分け方の計算（DOM に依存しない）
+// slots は { '1': 設定, ... }。パソコン版の M1〜M6 と同じもの
+// ==========================================
+
+export const SLOT_KEYS = ['1', '2', '3', '4', '5', '6'];
+
+// 設定ではないもの。同じ設定かどうかを比べるときに無視する
+const IGNORED = new Set(['label', 'thumb', 'sizeAnchor', 'crankAngle', 'autoRotate']);
+
+/** 同じ設定か。片方にしかない項目（以前の保存データにない項目など）は比べない */
+export function isSameSetup(a, b) {
+  return Object.keys(a).every((key) => {
+    if (IGNORED.has(key) || !(key in b)) return true;
+    const [x, y] = [a[key], b[key]];
+    if (x && y && typeof x === 'object' && typeof y === 'object') return isSameSetup(x, y);
+    if (typeof x === 'number' && typeof y === 'number') return Math.abs(x - y) < 0.05;
+    return x === y;
+  });
+}
+
+export const usedSlots = (slots) => SLOT_KEYS.filter((slot) => slots[slot]);
+
+/** 空いている最初の場所。いっぱいなら null */
+export const freeSlot = (slots) => SLOT_KEYS.find((slot) => !slots[slot]) ?? null;
+
+/** いまの設定と同じものを保存した場所。なければ null */
+export const findSlot = (slots, snapshot) =>
+  usedSlots(slots).find((slot) => isSameSetup(slots[slot], snapshot)) ?? null;
+
+/** 隣の1台。端では反対側へ回り、保存していない姿からは端に移る。1台もなければ null */
+export function nextSlot(slots, current, direction) {
+  const used = usedSlots(slots);
+  if (!used.length) return null;
+  const index = used.indexOf(current);
+  if (index < 0) return direction > 0 ? used[0] : used.at(-1);
+  return used[(index + direction + used.length) % used.length];
+}

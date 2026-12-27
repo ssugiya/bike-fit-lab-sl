@@ -35,6 +35,7 @@ import {
 import { encodeShareParams, applyShareParams, LEGACY_RIDER } from './share.js';
 import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepValue, shiftValue, lerpPose } from './selection.js';
 import { PALETTES, describePalette, luminance, randomColors } from './palettes.js';
+import { findSlot, freeSlot, nextSlot } from './garage.js';
 import { createGhost } from './ghost.js';
 import { createHistory } from './history.js';
 import { createMobileDock, formatSigned } from './mobile-dock.js';
@@ -1632,17 +1633,70 @@ function updateMemoryButtonsUI(activeSlot = null) {
   });
 }
 
-function saveMemorySlot(slot) {
-  memorySlots[slot] = {
-    label: state.frame.name || `M${slot}`,
-    ...takeSnapshot(),
-  };
+let garageRevision = 0; // 保存の内容が変わるたびに増やし、カードを作り直す合図にする
+
+function storeMemorySlots() {
+  garageRevision++;
   try {
     localStorage.setItem(MEMORY_STORAGE_KEY, JSON.stringify(memorySlots));
   } catch {
     // storage が使えない環境でもメモリ上では動作させる
   }
+}
+
+function saveMemorySlot(slot) {
+  memorySlots[slot] = {
+    label: state.frame.name || `M${slot}`,
+    ...takeSnapshot(),
+    thumb: takeThumbnail(),
+  };
+  storeMemorySlots();
   updateMemoryButtonsUI(slot);
+  dock.refresh();
+}
+
+function removeMemorySlot(slot) {
+  delete memorySlots[slot];
+  storeMemorySlots();
+  updateMemoryButtonsUI();
+  dock.refresh();
+}
+
+/** ガレージから1台を出す。画像がない以前の保存データには、変形が終わってから画像を付ける */
+function openMemorySlot(slot) {
+  morphTo(() => loadMemorySlot(slot));
+  if (!memorySlots[slot] || memorySlots[slot].thumb) return;
+  setTimeout(() => {
+    if (morph || findSlot(memorySlots, takeSnapshot()) !== slot) return;
+    memorySlots[slot].thumb = takeThumbnail();
+    storeMemorySlots();
+    dock.refresh();
+  }, MORPH_MS + 200);
+}
+
+const THUMB_PX = 144;
+const THUMB_HALF_MM = 900;
+
+/** いまの姿を真横から見た小さな画像。視点や画面の大きさに左右されない */
+function takeThumbnail() {
+  if (morph) rebuildScene();
+  const { width, height } = renderer.domElement;
+  const side = Math.min(width, height);
+  const scale = THUMB_HALF_MM / side;
+  const thumbCamera = new THREE.OrthographicCamera(-width * scale, width * scale, height * scale, -height * scale, 10, 10000);
+  thumbCamera.position.set(MOBILE_VIEW.x, MOBILE_VIEW.y, 5000);
+
+  const hidden = [groundGroup, ghost.group].filter((group) => group.visible);
+  hidden.forEach((group) => { group.visible = false; });
+  renderer.render(scene, thumbCamera);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = THUMB_PX;
+  canvas.getContext('2d').drawImage(
+    renderer.domElement, (width - side) / 2, (height - side) / 2, side, side, 0, 0, THUMB_PX, THUMB_PX);
+  hidden.forEach((group) => { group.visible = true; });
+  renderer.render(scene, camera);
+  invalidate();
+  return canvas.toDataURL('image/png');
 }
 
 function loadMemorySlot(slot) {
@@ -1685,7 +1739,7 @@ document.querySelectorAll('.mem-save-btn').forEach((btn) => {
   btn.addEventListener('click', () => saveMemorySlot(btn.dataset.slot));
 });
 document.querySelectorAll('.mem-load-btn').forEach((btn) => {
-  btn.addEventListener('click', () => morphTo(() => loadMemorySlot(btn.dataset.slot)));
+  btn.addEventListener('click', () => openMemorySlot(btn.dataset.slot));
 });
 
 // 詳細設定のパネルで値を変える直前の設定を残す。各項目の処理より先に受け取る
@@ -1717,7 +1771,7 @@ window.addEventListener('keydown', (e) => {
   if (e.shiftKey) {
     saveMemorySlot(slot);
   } else {
-    morphTo(() => loadMemorySlot(slot));
+    openMemorySlot(slot);
   }
 });
 
@@ -1812,6 +1866,15 @@ dock = createMobileDock({
       palettes: PALETTES,
       palette: describePalette(currentColors()),
       canUndo: !history.isEmpty,
+      garage: {
+        slots: memorySlots,
+        current: findSlot(memorySlots, takeSnapshot()),
+        revision: `${garageRevision}/${frameModels.length}`,
+        nameOf(saved) {
+          const name = frameModels.find((m) => m.id === saved.frameModel)?.name;
+          return [name, saved.frameSize === 'custom' ? '' : saved.frameSize].filter(Boolean).join(' ') || saved.label;
+        },
+      },
       playing: state.rider.autoRotate,
       height: state.rider.height,
       heightRange,
@@ -1836,6 +1899,10 @@ dock = createMobileDock({
     };
   },
   step: {
+    garage(direction) {
+      const slot = nextSlot(memorySlots, findSlot(memorySlots, takeSnapshot()), direction);
+      if (slot) openMemorySlot(slot);
+    },
     height(direction) {
       const next = stepValue(state.rider.height, direction, heightRange);
       if (next !== state.rider.height) setHeight(next);
@@ -1877,6 +1944,14 @@ dock = createMobileDock({
   onFocus: setFocus,
   shuffleColors: () => applyColors(randomColors()),
   setColor: (key, color) => applyColors({ frameColorMode: state.frameColorMode, colors: { [key]: color } }),
+  garage: {
+    save() {
+      const slot = freeSlot(memorySlots);
+      if (slot) saveMemorySlot(slot);
+    },
+    load: openMemorySlot,
+    remove: removeMemorySlot,
+  },
   flashPart(key) { flash = { key, startedAt: performance.now() }; },
   undo,
   togglePlaying: () => setPlaying(!state.rider.autoRotate),

@@ -187,6 +187,8 @@ body {
 .stage-stats,
 .stage-parts,
 .color-editor,
+.garage-strip,
+.stage-garage,
 .joint-label,
 .mobile-dock {
   display: none;
@@ -650,6 +652,20 @@ body {
     display: block;
   }
 
+  .stage-garage {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top));
+    left: 66px;
+    z-index: 11;
+    display: block;
+    font-size: 22px;
+  }
+
+  .stage-garage[aria-pressed="true"] {
+    background: var(--accent-hover);
+  }
+
+  .details-open .stage-garage,
   .details-open .stage-play,
   .stage-play[data-playing="true"] .icon-play,
   .stage-play:not([data-playing="true"]) .icon-stop {
@@ -722,6 +738,102 @@ body {
     right: auto;
     left: 50%;
     bottom: 64px;
+    gap: 16px;
+    padding: 2px 14px;
+    border-radius: 16px;
+    background: rgba(226, 231, 236, 0.88);
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+
+  body:not(.details-open) .garage-strip:not([hidden]) {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    gap: 8px;
+    padding: 6px 8px 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .garage-strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .garage-card {
+    position: relative;
+    flex: none;
+  }
+
+  .garage-save,
+  .garage-open {
+    flex: none;
+    width: 68px;
+    height: 68px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 14px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    touch-action: pan-x;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .garage-save {
+    background: rgba(24, 27, 36, 0.88);
+    color: #fff;
+  }
+
+  .garage-save::before {
+    content: attr(data-icon);
+    display: block;
+    font-size: 22px;
+    line-height: 1.2;
+  }
+
+  .garage-save:disabled {
+    color: #b4bac9;
+  }
+
+  .garage-open {
+    background: linear-gradient(#f3f5f8, #cdd4dc);
+    color: #1f2530;
+    box-shadow: 0 0 0 1px rgba(24, 27, 36, 0.35);
+  }
+
+  .garage-open[aria-pressed="true"] {
+    box-shadow: 0 0 0 3px var(--accent-hover);
+  }
+
+  .garage-open img {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* 見た目は小さく、押せる範囲は広く取る */
+  .garage-remove {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    background: radial-gradient(circle, #181b24 10px, transparent 11px);
+    color: #fff;
+    font-size: 11px;
+    touch-action: manipulation;
+  }
+
+  .garage-strip:not([hidden]) ~ .stage-stats {
+    right: auto;
+    left: 50%;
+    bottom: 86px;
     gap: 16px;
     padding: 2px 14px;
     border-radius: 16px;
