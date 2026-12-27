@@ -2,7 +2,7 @@
 // 操作部。対象を1つ選び、左右の矢印で値を送る
 // 値そのものは持たず、表示する内容は getView() から受け取る
 // ==========================================
-import { getDockText, getHeightInFeet } from './i18n.js';
+import { fillSizeHint, getDockText, getHeightInFeet } from './i18n.js';
 import { createColorEditor } from './color-editor.js';
 import { createGarageStrip } from './garage-strip.js';
 import { SLOT_KEYS, usedSlots } from './garage.js';
@@ -140,7 +140,8 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     if (target === 'pedal') {
       const { setup: { crankLength }, crankRange, kneeMin } = view;
       const message = kneeMin.status === 'green' ? text.bendGood
-        : kneeMin.cause === 'saddle' ? text.saddleLow : text.bendDeep;
+        : kneeMin.cause === 'saddle' ? text.saddleLow
+          : kneeMin.smallerSize ? fillSizeHint(text.sizeHint, kneeMin.smallerSize) : text.bendDeep;
       return {
         value: `${crankLength} mm`,
         note: message,

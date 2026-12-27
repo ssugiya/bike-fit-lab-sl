@@ -557,6 +557,8 @@ export function evaluateJointFit(setup, rider, landmarks) {
 
   const kneeMinCause = kneeMax < SADDLE_LOW_KNEE_DEG ? 'saddle' : 'crank';
 
+  const kneeMinFinding = kneeMin <= KNEE_MIN_LIMITS.locked ? '膝の屈曲可動域の限界に近い。' : '膝が深く曲がる。';
+
   const items = [
     {
       key: 'kneeMax',
@@ -579,9 +581,9 @@ export function evaluateJointFit(setup, rider, landmarks) {
         : kneeMin < KNEE_MIN_LIMITS.low ? 'yellow'
           : 'green',
       cause: kneeMinCause,
+      finding: kneeMinFinding,
       reason: kneeMin >= KNEE_MIN_LIMITS.low ? ''
-        : (kneeMin <= KNEE_MIN_LIMITS.locked ? '膝の屈曲可動域の限界に近い。' : '膝が深く曲がる。')
-          + (kneeMinCause === 'saddle' ? 'サドルを上げると楽になる' : '短いクランクのほうが楽な可能性'),
+        : kneeMinFinding + (kneeMinCause === 'saddle' ? 'サドルを上げると楽になる' : '短いクランクのほうが楽な可能性'),
     },
     {
       key: 'hipMin',

@@ -37,6 +37,7 @@ import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepLean, stepValue, 
 import { PALETTES, describePalette, luminance, randomColors } from './palettes.js';
 import { cleanName, findSlot, freeSlot, nextSlot, usedSlots } from './garage.js';
 import { BRIEF_GHOST, createGhost } from './ghost.js';
+import { findSmallerSize } from './crank-advice.js';
 import { createHistory } from './history.js';
 import { createMobileDock, formatSigned } from './mobile-dock.js';
 import { createJointFan, KNEE_MAX_FAN, KNEE_MIN_FAN, ELBOW_FAN, TORSO_FAN } from './joint-fan.js';
@@ -805,6 +806,10 @@ function rebuildScene(pose = state) {
   if (isFinal) updateHud(bike, fit, Math.round(kneeOverPedal(s, r, landmarks).offset));
 }
 
+function currentModel() {
+  return frameModels.find((m) => m.id === frameModelSelect.value);
+}
+
 /** 計測値と警告の表示を state に合わせる */
 function updateHud(bike, fit, kneeOffset) {
   const r = state.rider;
@@ -827,6 +832,11 @@ function updateHud(bike, fit, kneeOffset) {
   const elbowEl = document.getElementById('hud-elbow');
   elbowEl.textContent = fit.armOverreach ? getUnreachableText() : `${Math.round(fit.elbowFlexDeg)}°`;
   elbowEl.className = `hud-value status-${fit.items.find((i) => i.key === 'elbow').status}`;
+
+  const kneeMin = fit.items.find((i) => i.key === 'kneeMin');
+  if (kneeMin.status !== 'green' && kneeMin.cause === 'crank') {
+    kneeMin.smallerSize = findSmallerSize(currentModel(), frameSizeSelect.value, state);
+  }
 
   const warnEl = document.getElementById('hud-warning');
   // 扇を出している関節は、扇と操作部の言葉で伝える
@@ -1962,7 +1972,6 @@ const stepBarPart = (key) => (direction) => {
   const next = stepValue(state.setup[key], direction, barRanges[key]);
   if (next !== state.setup[key]) setBarPart(key, next);
 };
-const currentModel = () => frameModels.find((m) => m.id === frameModelSelect.value);
 dock = createMobileDock({
   getView() {
     const model = currentModel();
