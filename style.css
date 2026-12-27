@@ -22,12 +22,14 @@ body {
   background-color: var(--bg-dark);
   color: var(--text-main);
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 }
 
 .app-container {
   display: flex;
   height: 100vh;
+  height: 100dvh;
   width: 100vw;
 }
 
@@ -189,6 +191,7 @@ body {
   border-left: 1px solid var(--panel-border);
   display: flex;
   flex-direction: column;
+  min-height: 0;
 }
 
 .panel-header {
@@ -237,6 +240,7 @@ body {
 
 .tab-content-wrapper {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 16px 20px;
 }
@@ -481,4 +485,141 @@ body {
   padding: 4px 6px;
   font-size: 11px;
   cursor: pointer;
+}
+
+@media (max-width: 700px) {
+  body {
+    overflow: auto;
+    overflow-x: hidden;
+  }
+
+  .app-container {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    height: auto;
+  }
+
+  .viewport-area {
+    flex: none;
+    width: 100%;
+    height: clamp(240px, 42dvh, 390px);
+    min-height: 240px;
+  }
+
+  .camera-gizmo {
+    top: 8px;
+    right: 8px;
+    width: 84px;
+    height: 84px;
+  }
+
+  #gizmo-canvas {
+    width: 84px;
+    height: 84px;
+  }
+
+  .hud-panel {
+    top: 8px;
+    left: 8px;
+    max-width: calc(100% - 108px);
+    min-width: 0;
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+
+  .hud-row {
+    gap: 8px;
+  }
+
+  .hud-label {
+    min-width: 0;
+  }
+
+  .hud-value {
+    white-space: nowrap;
+  }
+
+  .hud-warning {
+    bottom: 8px;
+    max-width: calc(100% - 16px);
+    white-space: normal;
+    text-align: center;
+  }
+
+  .control-panel {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    height: auto;
+    flex: 1 0 auto;
+    border-left: 0;
+    border-top: 1px solid var(--panel-border);
+    overflow: visible;
+  }
+
+  .panel-header {
+    padding: 12px 14px 10px;
+  }
+
+  .panel-header h1 {
+    font-size: 16px;
+  }
+
+  .memory-bar {
+    padding: 7px 12px;
+  }
+
+  .tab-btn {
+    min-height: 44px;
+    padding: 10px 4px;
+    font-size: 12px;
+  }
+
+  .tab-content-wrapper {
+    flex: none;
+    overflow: visible;
+    padding: 14px 16px 28px;
+  }
+
+  .control-group {
+    margin-bottom: 18px;
+  }
+
+  .control-group input[type="range"] {
+    min-height: 30px;
+    touch-action: pan-y;
+  }
+
+  .control-group select,
+  .share-btn,
+  .mem-load-btn,
+  .mem-save-btn {
+    min-height: 38px;
+  }
+}
+
+@media (max-width: 380px) {
+  .panel-header-top {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .header-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .hud-panel:not(.collapsed) {
+    max-width: calc(100% - 100px);
+  }
+
+  .hud-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 1px;
+    margin-bottom: 5px;
+  }
 }
