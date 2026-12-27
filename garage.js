@@ -1,9 +1,11 @@
 // ==========================================
 // ガレージ（保存した設定）の並びと見分け方の計算（DOM に依存しない）
-// slots は { '1': 設定, ... }。パソコン版の M1〜M6 と同じもの
+// slots は { '1': 設定, ... }
 // ==========================================
 
-export const SLOT_KEYS = ['1', '2', '3', '4', '5', '6'];
+// 横に送って探せる台数にとどめる。1台は約23KBで、ブラウザの保存容量には約230台まで入る
+const MAX_BIKES = 30;
+export const SLOT_KEYS = Array.from({ length: MAX_BIKES }, (_, i) => String(i + 1));
 
 // 設定ではないもの。同じ設定かどうかを比べるときに無視する
 const IGNORED = new Set(['name', 'label', 'thumb', 'sizeAnchor', 'crankAngle', 'autoRotate']);

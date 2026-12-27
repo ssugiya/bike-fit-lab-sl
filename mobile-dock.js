@@ -16,6 +16,7 @@ const REPEAT_DELAY_MS = 380;
 const REPEAT_INTERVAL_MS = 130;
 const TOAST_MS = 1800;
 const HINT_MS = 4000;
+const MAX_DOTS = 8; // これより多いと中段に収まらないので「3 / 12」と出す
 const SORT_HINT_KEY = 'bikeFitSortHint_v1';
 const SAME_WIDTH_MM = 10; // 肩幅との差がこれ以下なら、同じくらいとみなす
 const DETAILS_STORAGE_KEY = 'bikeFitDetailsOpen_v1';
@@ -119,7 +120,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
         return {
           value: garageStrip.picking ? text.overwrite : used.length ? text.unsaved : text.garage,
           note: garageStrip.picking ? text.pickCard : used.length < SLOT_KEYS.length ? (used.length ? '' : text.garageEmpty) : text.garageFull.replace('{n}', SLOT_KEYS.length),
-          dots: used.map(() => false),
+          dots: used.length > MAX_DOTS ? [] : used.map(() => false),
           atStart: !used.length,
           atEnd: !used.length,
         };
@@ -132,7 +133,9 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
         note: slots[current].name
           ? `${modelNameOf(slots[current])} · ${height}`
           : `${height} · ${text.saddle} ${setup.saddleHeight} mm`,
-        dots: used.map((slot) => slot === current),
+        ...(used.length > MAX_DOTS
+          ? { position: `${used.indexOf(current) + 1} / ${used.length}` }
+          : { dots: used.map((slot) => slot === current) }),
       };
     }
     if (target === 'color') {
@@ -249,7 +252,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     garageBtn.setAttribute('aria-pressed', String(target === 'garage'));
     colorEditorEl.hidden = target !== 'color';
     colorEditor.refresh(view.colors, text);
-    const { value, note = '', status = '', hints = ['', ''], dots = [], atStart = false, atEnd = false } = describe(view, text);
+    const { value, note = '', status = '', hints = ['', ''], dots = [], position = '', atStart = false, atEnd = false } = describe(view, text);
 
     // スライダーの数値は動かすたびに書き直されるので、属性に持たせて CSS で添える
     byId('val-height').dataset.feet = getHeightInFeet(view.height);
@@ -259,7 +262,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     byId('dock-note').dataset.status = status;
     byId('dock-note').classList.toggle('one-line', target === 'garage');
     arrows.forEach((arrow, i) => { arrow.querySelector('small').textContent = hints[i]; });
-    byId('dock-dots').replaceChildren(...dots.map((current) => {
+    byId('dock-dots').replaceChildren(...(position ? [position] : []), ...dots.map((current) => {
       const dot = document.createElement('i');
       dot.classList.toggle('current', current);
       return dot;
@@ -405,7 +408,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     }
     const isFull = usedSlots(slots).length === SLOT_KEYS.length;
     if (!isFull && (!opened || target === 'garage')) {
-      garage.save();
+      if (!garage.save()) return;
       showToast(text.savedToGarage);
       garageCount.classList.remove('bump');
       void garageCount.offsetWidth; // 続けて保存しても、毎回動かし直す
@@ -479,5 +482,5 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     }
   });
 
-  return { refresh, applyLayout };
+  return { refresh, applyLayout, showStoreError: () => showToast(getDockText().storeFailed, HINT_MS) };
 }

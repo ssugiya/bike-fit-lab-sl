@@ -1087,6 +1087,10 @@ body:not(.view-moved) #stage-reset {
 .dock-dots {
   display: flex;
   gap: 6px;
+  color: #a9b0c0;
+  font-size: 12px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .dock-dots i {

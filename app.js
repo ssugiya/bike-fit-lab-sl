@@ -1757,12 +1757,15 @@ const savedName = (saved) => saved.name || savedModelName(saved);
 let openedSlot = null; // 最後に出した（保存した）1台。手を加えた後、上書きする先になる
 let garageRevision = 0; // 保存の内容が変わるたびに増やし、カードを作り直す合図にする
 
+/** 端末に残せたら true。残せなくても、ページを開いている間は使える */
 function storeMemorySlots() {
   garageRevision++;
   try {
     localStorage.setItem(MEMORY_STORAGE_KEY, JSON.stringify(memorySlots));
+    return true;
   } catch {
-    // storage が使えない環境でもメモリ上では動作させる
+    dock.showStoreError();
+    return false;
   }
 }
 
@@ -1775,8 +1778,9 @@ function saveMemorySlot(slot) {
     thumb: takeThumbnail(),
   };
   openedSlot = slot;
-  storeMemorySlots();
+  const isStored = storeMemorySlots();
   dock.refresh();
+  return isStored;
 }
 
 function renameMemorySlot(slot, input) {
@@ -1893,12 +1897,12 @@ window.addEventListener('keydown', (e) => {
   undo();
 });
 
-// 数字キー 1〜6 で、ガレージの左から何台目かを出す
+// 数字キー 1〜9 で、ガレージの左から何台目かを出す
 window.addEventListener('keydown', (e) => {
   const tag = document.activeElement?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-  const match = /^Digit([1-6])$/.exec(e.code);
+  const match = /^Digit([1-9])$/.exec(e.code);
   if (!match) return;
   const slot = usedSlots(memorySlots)[match[1] - 1];
   if (!slot) return;
@@ -2104,9 +2108,9 @@ dock = createMobileDock({
   shuffleColors: () => applyColors(randomColors()),
   setColor: (key, color) => applyColors({ frameColorMode: state.frameColorMode, colors: { [key]: color } }),
   garage: {
-    /** slot を省略すると、空いている場所に新しく保存する */
+    /** slot を省略すると、空いている場所に新しく保存する。端末に残せたら true */
     save(slot = freeSlot(memorySlots)) {
-      if (slot) saveMemorySlot(slot);
+      return Boolean(slot) && saveMemorySlot(slot);
     },
     load: openMemorySlot,
     remove: removeMemorySlot,
