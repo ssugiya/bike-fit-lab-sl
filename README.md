@@ -18,7 +18,7 @@ Most geometry tools compare frame dimensions. This one shows what happens to *yo
 
 ## Features
 
-- **132 models / 786 sizes** from major manufacturers (Trek, Giant, Specialized, Cannondale, Pinarello, Canyon, Scott, BMC, Colnago, Bianchi, Orbea, Cervélo, Liv, BRIDGESTONE, FOCUS, PARDUS, Winspace, TIME, ICAN, LOOK, MERIDA, XDS X-LAB, DE ROSA, FACTOR), based on official geometry charts
+- **133 models / 792 sizes** from major manufacturers (Trek, Giant, Specialized, Cannondale, Pinarello, Canyon, Scott, BMC, Colnago, Bianchi, Orbea, Cervélo, Liv, BRIDGESTONE, FOCUS, PARDUS, Winspace, TIME, ICAN, LOOK, MERIDA, XDS X-LAB, DE ROSA, FACTOR), based on official geometry charts
 - Real-scale procedural 3D bike and IK mannequin (Three.js), orbit camera with axis gizmo
 - Joint-fit evaluation over the full pedal stroke: max/min knee angle, min hip angle, elbow flexion, with red/yellow/green status and reasons
 - Adjustable saddle height/setback, stem, spacers, handlebar, crank length, grip position (hoods / tops / drops)
@@ -38,7 +38,7 @@ Just open the link above — no install.
 
 Frame geometry comes from each manufacturer's official geometry table (source URL recorded per model in `frames.json`). Some rendering dimensions use typical values. The `derived` field records calculated dimensions and their inputs. MERIDA and XDS X-LAB fork offsets are calculated from wheelbase. For the FACTOR OSTRO VAM V1, head tube length is estimated assuming a 373 mm fork length along the steering axis and no headset gap.
 
-Selecting a size sets the crank length when the manufacturer lists it for the reference build (468 sizes). Otherwise the current setting stays in place. You can override it manually. Saved setups and shared links retain their own crank length.
+Selecting a size sets the crank length when the manufacturer lists it for the reference build (474 sizes). Otherwise the current setting stays in place. You can override it manually. Saved setups and shared links retain their own crank length.
 
 Each size may include `crankLength` in mm. See the model’s `crankSource` when it differs from the geometry `source`. Specifications can vary by build and region. A null `year` means the model year was unconfirmed. The catalog includes earlier models and builds that share geometry.
 
@@ -78,7 +78,7 @@ npm test
 
 ## 日本語
 
-**bIKe Fit Lab SL** は、ペダリングするIKマネキンで乗車姿勢をシミュレーションするロードバイク・フィッティングツールです。フレームジオメトリと体型を入力すると実寸3Dモデルが表示され、クランク1周の中で膝・股関節・肘の角度を評価します（赤=物理的に無理、黄=苦しくて維持できない、緑=自然に維持できる）。24ブランドの132モデル・786サイズを収録。うち468サイズは、選択時に完成車のクランク長を自動で反映します。未掲載のサイズでは現在の設定を維持します。スペック表から身長に合うサイズを選んだり、今のバイクとのフィッティング比較に使えます。
+**bIKe Fit Lab SL** は、ペダリングするIKマネキンで乗車姿勢をシミュレーションするロードバイク・フィッティングツールです。フレームジオメトリと体型を入力すると実寸3Dモデルが表示され、クランク1周の中で膝・股関節・肘の角度を評価します（赤=物理的に無理、黄=苦しくて維持できない、緑=自然に維持できる）。24ブランドの133モデル・792サイズを収録。うち474サイズは、選択時に完成車のクランク長を自動で反映します。未掲載のサイズでは現在の設定を維持します。スペック表から身長に合うサイズを選んだり、今のバイクとのフィッティング比較に使えます。
 
 各モデルの公式表は `frames.json` の `source` から確認できます。`derived` には計算で補った項目と元の数値を記録しています。MERIDAとXDS X-LABのフォークオフセットはホイールベースから逆算しました。FACTOR OSTRO VAM V1のヘッドチューブ長はフォークの軸方向の長さを373 mm、ヘッドセットの隙間を0 mmと仮定した推定値です。
 

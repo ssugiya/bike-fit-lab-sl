@@ -9911,6 +9911,98 @@
       }
     },
     {
+      "id": "xds_x_lab_rs7",
+      "brand": "XDS X-LAB",
+      "name": "RS7",
+      "year": 2026,
+      "source": "https://xds.co/products/rs7",
+      "derived": {
+        "forkOffset": "wheelbase",
+        "wheelbase": {
+          "XS": 973,
+          "S": 976,
+          "M": 982,
+          "L": 993,
+          "XL": 1006,
+          "XXL": 1016
+        }
+      },
+      "sizes": {
+        "XS": {
+          "stack": 526,
+          "reach": 360,
+          "headTubeAngle": 70,
+          "headTubeLength": 130,
+          "seatTubeAngle": 75,
+          "seatTubeLength": 420,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 41.5,
+          "crankLength": 165
+        },
+        "S": {
+          "stack": 535,
+          "reach": 370,
+          "headTubeAngle": 72,
+          "headTubeLength": 135,
+          "seatTubeAngle": 75,
+          "seatTubeLength": 440,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 49.4,
+          "crankLength": 165
+        },
+        "M": {
+          "stack": 546,
+          "reach": 380,
+          "headTubeAngle": 73,
+          "headTubeLength": 145,
+          "seatTubeAngle": 75,
+          "seatTubeLength": 470,
+          "bbDrop": 70,
+          "chainstayLength": 410,
+          "forkOffset": 50.2,
+          "crankLength": 170
+        },
+        "L": {
+          "stack": 561,
+          "reach": 390,
+          "headTubeAngle": 73,
+          "headTubeLength": 160,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 490,
+          "bbDrop": 70,
+          "chainstayLength": 410,
+          "forkOffset": 46.8,
+          "crankLength": 170
+        },
+        "XL": {
+          "stack": 574,
+          "reach": 400,
+          "headTubeAngle": 73,
+          "headTubeLength": 175,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 510,
+          "bbDrop": 68,
+          "chainstayLength": 410,
+          "forkOffset": 44.9,
+          "crankLength": 172.5
+        },
+        "XXL": {
+          "stack": 602,
+          "reach": 412,
+          "headTubeAngle": 74,
+          "headTubeLength": 200,
+          "seatTubeAngle": 74,
+          "seatTubeLength": 530,
+          "bbDrop": 68,
+          "chainstayLength": 410,
+          "forkOffset": 44.8,
+          "crankLength": 172.5
+        }
+      }
+    },
+    {
       "id": "de_rosa_idol",
       "brand": "DE ROSA",
       "name": "IDOL",
