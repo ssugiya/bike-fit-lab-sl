@@ -5,12 +5,12 @@
 import { getDockText, getHeightInFeet } from './i18n.js';
 import { createColorEditor } from './color-editor.js';
 import { createGarageStrip } from './garage-strip.js';
-import { usedSlots } from './garage.js';
+import { SLOT_KEYS, usedSlots } from './garage.js';
 import { nextSwatch } from './palettes.js';
 import { KNEE_MAX_LIMITS, ELBOW_LIMITS } from './kinematics.js';
 
-// 1つの対象に部品が2つあるときの内訳。3D表示の下端で切り替える
-const PARTS = { saddle: ['saddleHeight', 'setback'], bar: ['stemLength', 'spacerHeight'] };
+// 1つの対象に部品がいくつかあるときの内訳。3D表示の下端で切り替える
+const PARTS = { bike: ['model', 'size', 'wheel', 'stay'], saddle: ['saddleHeight', 'setback'], bar: ['stemLength', 'spacerHeight'] };
 const REPEAT_DELAY_MS = 380;
 const REPEAT_INTERVAL_MS = 130;
 
@@ -28,14 +28,14 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   const detailsBtn = byId('stage-details');
   const partsEl = byId('stage-parts');
   let target = 'height';
-  const chosenPart = { saddle: 'saddleHeight', bar: 'stemLength' };
+  const chosenPart = { bike: 'model', saddle: 'saddleHeight', bar: 'stemLength' };
   const activeStep = () => chosenPart[target] ?? target;
   const focusKey = () => (activeStep() === 'setback' ? 'setback' : target);
   let listedModels = null;
   let targetBeforeGarage = target;
   const garageBtn = byId('stage-garage');
   const garageStripEl = byId('garage-strip');
-  const garageStrip = createGarageStrip(garageStripEl, garage);
+  const garageStrip = createGarageStrip(garageStripEl, { ...garage, onPickingChange: () => refresh() });
   const colorEditorEl = byId('color-editor');
   const colorEditor = createColorEditor(colorEditorEl, {
     setColor,
@@ -82,8 +82,8 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
       const used = usedSlots(slots);
       if (!current) {
         return {
-          value: used.length ? text.unsaved : text.garage,
-          note: used.length ? '' : text.garageEmpty,
+          value: garageStrip.picking ? text.overwrite : used.length ? text.unsaved : text.garage,
+          note: garageStrip.picking ? text.pickCard : used.length < SLOT_KEYS.length ? (used.length ? '' : text.garageEmpty) : text.garageFull.replace('{n}', SLOT_KEYS.length),
           dots: used.map(() => false),
           atStart: !used.length,
           atEnd: !used.length,
@@ -128,7 +128,29 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
       };
     }
     if (!model) return { value: '…', atStart: true, atEnd: true };
-    if (target === 'model') {
+    if (activeStep() === 'wheel') {
+      const { rimHeight, wheels, wheelIndex, canWheel } = view;
+      const isDisc = view.setup.rearDisc === 1;
+      return {
+        value: isDisc ? text.disc : `${rimHeight} mm`,
+        note: isDisc ? text.discFront.replace('{n}', rimHeight) : text[`rim${rimHeight}`] ?? '',
+        hints: [text.shallower, text.deeper],
+        dots: wheels.map((_, i) => i === wheelIndex),
+        atStart: !canWheel[0],
+        atEnd: !canWheel[1],
+      };
+    }
+    if (activeStep() === 'stay') {
+      const { seatstayJoinPct, stayRange } = view;
+      return {
+        value: `${seatstayJoinPct}%`,
+        note: text.stayNote,
+        hints: [text.lower, text.higher],
+        atStart: seatstayJoinPct <= stayRange.min,
+        atEnd: seatstayJoinPct >= stayRange.max,
+      };
+    }
+    if (activeStep() === 'model') {
       return { value: model.name, note: `${model.brand} ▾  ${modelIndex + 1} / ${models.length}` };
     }
     const index = sizeKeys.indexOf(sizeKey);
@@ -214,13 +236,17 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     });
 
     listBrands(view.models);
-    brandSelect.hidden = target !== 'model';
+    brandSelect.hidden = activeStep() !== 'model';
     brandSelect.value = view.model?.brand ?? '';
     brandSelect.setAttribute('aria-label', text.chooseBrand);
 
     byId('stage-drop-label').textContent = text.drop;
     showStat('stage-drop', `${view.drop} mm`, view.drop - (view.previous?.drop ?? view.drop));
-    byId('stage-torso').parentElement.hidden = view.torso.onFan; // 扇に小数つきで出ている間は、二重に出さない
+    byId('stage-torso').parentElement.hidden = view.torso.onFan || target === 'bike'; // 扇に小数つきで出ている間は、二重に出さない
+    // 自転車を選ぶ間は、寸法表に載っていないシートポストの出しろを見せる
+    byId('stage-post').parentElement.hidden = target !== 'bike';
+    byId('stage-post-label').textContent = text.post;
+    showStat('stage-post', `${view.post} mm`, view.post - (view.previous?.post ?? view.post));
     byId('stage-torso-label').textContent = text.torso;
     showStat('stage-torso', `${view.torsoAngle}°`, view.torsoAngle - (view.previous?.torsoAngle ?? view.torsoAngle));
     shareBtn.textContent = text.share;
@@ -241,6 +267,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
       onRepeat(false);
     };
     const send = () => {
+      garageStrip.cancelPicking();
       const key = target === 'color' ? colorEditor.chosen : null;
       if (key) setColor(key, nextSwatch(getView().colors[key], direction));
       else step[activeStep()](direction);
@@ -267,6 +294,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
 
   targets.forEach((btn) => btn.addEventListener('click', () => {
     target = btn.dataset.target;
+    garageStrip.cancelPicking();
     colorEditor.clear();
     onFocus(focusKey());
     refresh();
@@ -275,6 +303,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
 
   // もう一度押すと、ガレージを開く前に選んでいた項目へ戻る
   garageBtn.addEventListener('click', () => {
+    garageStrip.cancelPicking();
     if (target === 'garage') target = targetBeforeGarage;
     else {
       targetBeforeGarage = target;

@@ -47,7 +47,7 @@ export function createGhost() {
       groups.forEach((source) => {
         source.updateMatrixWorld(true);
         source.traverse((obj) => {
-          if (!obj.isMesh) return;
+          if (!obj.isMesh || obj.userData.noGhost) return;
           const copy = new THREE.Mesh(obj.geometry, material);
           copy.matrixAutoUpdate = false;
           copy.matrix.copy(obj.matrixWorld);

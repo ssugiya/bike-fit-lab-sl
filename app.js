@@ -33,7 +33,7 @@ import {
   changeCrankLength,
 } from './defaults.js';
 import { encodeShareParams, applyShareParams, LEGACY_RIDER } from './share.js';
-import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepValue, shiftValue, lerpPose } from './selection.js';
+import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepValue, shiftValue, lerpPose, WHEELS, nextWheel, wheelIndex } from './selection.js';
 import { PALETTES, describePalette, luminance, randomColors } from './palettes.js';
 import { findSlot, freeSlot, nextSlot } from './garage.js';
 import { createGhost } from './ghost.js';
@@ -487,7 +487,7 @@ let shownPose = null;   // いま画面に出ている姿
 let morph = null;       // 変形中の { from, to, held, start }。held は上体だけ元の角度に残した途中の姿
 let spinRemaining = 0;  // 止めた後、計測位置まで回す残りの角度
 let fitOfState = null;  // state に対する判定
-let summary = { drop: 0, torsoAngle: 0, noseSetback: 0, kneeOffset: 0 };
+let summary = { drop: 0, torsoAngle: 0, noseSetback: 0, kneeOffset: 0, post: 0 };
 let dock = null;
 
 const easeOut = (t) => 1 - (1 - t) ** 3;
@@ -816,6 +816,7 @@ function updateHud(bike, fit, kneeOffset) {
     torsoAngle: Math.round(r.torsoAngle),
     noseSetback: Math.round(bike.metrics.noseSetback),
     kneeOffset,
+    post: Math.max(0, Math.round(bike.metrics.seatpostExposure)),
   };
   dock?.refresh();
 }
@@ -1228,6 +1229,8 @@ function bindSlider(id, obj, key, unit, onChange) {
   });
 }
 
+const unitOf = (key) => (key.includes('Angle') ? '°' : key.endsWith('Pct') ? '%' : ' mm');
+
 function syncSliderUI(id, value, unit) {
   const inp = document.getElementById(`inp-${id}`);
   const val = document.getElementById(`val-${id}`);
@@ -1415,6 +1418,14 @@ function selectModel(modelId) {
     populateFrameSizes(modelId, sizeKey);
   });
   sizeAnchor = anchor;
+}
+
+/** 乗る姿勢には影響しない、見た目だけの寸法を変える */
+function setLook(changes) {
+  morphTo(() => {
+    Object.assign(state.setup, changes);
+    Object.entries(changes).forEach(([key, value]) => syncSliderUI(key, value, unitOf(key)));
+  });
 }
 
 function selectSize(sizeKey) {
@@ -1630,14 +1641,14 @@ function syncAllSlidersFromState() {
   syncColorUI();
   Object.entries(state.frame).forEach(([k, v]) => {
     if (k === 'name') return;
-    syncSliderUI(k, v, k.includes('Angle') ? '°' : ' mm');
+    syncSliderUI(k, v, unitOf(k));
   });
   Object.entries(state.setup).forEach(([k, v]) => {
-    syncSliderUI(k, v, k.includes('Angle') ? '°' : ' mm');
+    syncSliderUI(k, v, unitOf(k));
   });
   Object.entries(state.rider).forEach(([k, v]) => {
     if (k === 'autoRotate') return;
-    syncSliderUI(k, v, k.includes('Angle') ? '°' : ' mm');
+    syncSliderUI(k, v, unitOf(k));
   });
 }
 
@@ -1646,6 +1657,8 @@ const MEMORY_STORAGE_KEY = 'bikeFitMemorySlots_v1';
 let memorySlots = {};
 try {
   memorySlots = JSON.parse(localStorage.getItem(MEMORY_STORAGE_KEY) || '{}') || {};
+  // ディスクを選べなかった頃の保存データは、ディスクなしとして扱う
+  Object.values(memorySlots).forEach(({ setup }) => { if (setup) setup.rearDisc ??= 0; });
 } catch {
   memorySlots = {};
 }
@@ -1660,6 +1673,7 @@ function updateMemoryButtonsUI(activeSlot = null) {
   });
 }
 
+let openedSlot = null; // 最後に出した（保存した）1台。手を加えた後、上書きする先になる
 let garageRevision = 0; // 保存の内容が変わるたびに増やし、カードを作り直す合図にする
 
 function storeMemorySlots() {
@@ -1677,6 +1691,7 @@ function saveMemorySlot(slot) {
     ...takeSnapshot(),
     thumb: takeThumbnail(),
   };
+  openedSlot = slot;
   storeMemorySlots();
   updateMemoryButtonsUI(slot);
   dock.refresh();
@@ -1684,6 +1699,7 @@ function saveMemorySlot(slot) {
 
 function removeMemorySlot(slot) {
   delete memorySlots[slot];
+  if (openedSlot === slot) openedSlot = null;
   storeMemorySlots();
   updateMemoryButtonsUI();
   dock.refresh();
@@ -1730,6 +1746,7 @@ function loadMemorySlot(slot) {
   const saved = memorySlots[slot];
   if (!saved) return;
   applySnapshot(saved);
+  openedSlot = slot;
   updateMemoryButtonsUI(slot);
 }
 
@@ -1757,7 +1774,7 @@ function applySnapshot(saved) {
   }
 
   // 完成車の初期値より保存したクランク長を優先する。
-  Object.assign(state.setup, { saddleLength: DEFAULT_SETUP.saddleLength }, saved.setup);
+  Object.assign(state.setup, { saddleLength: DEFAULT_SETUP.saddleLength, rearDisc: 0 }, saved.setup);
   syncAllSlidersFromState();
   rebuildScene();
 }
@@ -1877,6 +1894,7 @@ const heightRange = sliderRange('height', 10);
 const saddleRange = sliderRange('saddleHeight', 5);
 const setbackRange = sliderRange('noseSetback', 5);
 const crankRange = sliderRange('crankLength', 2.5);
+const stayRange = sliderRange('seatstayJoinPct', 5);
 const barRanges = { stemLength: sliderRange('stemLength', 10), spacerHeight: sliderRange('spacerHeight', 5) };
 const stepBarPart = (key) => (direction) => {
   const next = stepValue(state.setup[key], direction, barRanges[key]);
@@ -1896,6 +1914,7 @@ dock = createMobileDock({
       garage: {
         slots: memorySlots,
         current: findSlot(memorySlots, takeSnapshot()),
+        opened: openedSlot,
         revision: `${garageRevision}/${frameModels.length}`,
         nameOf(saved) {
           const name = frameModels.find((m) => m.id === saved.frameModel)?.name;
@@ -1922,6 +1941,12 @@ dock = createMobileDock({
       modelIndex: frameModels.indexOf(model),
       models: frameModels,
       sizeKey: frameSizeSelect.value,
+      seatstayJoinPct: state.setup.seatstayJoinPct,
+      stayRange,
+      rimHeight: state.setup.rimHeight,
+      wheels: WHEELS,
+      wheelIndex: wheelIndex(state.setup),
+      canWheel: [-1, 1].map((direction) => nextWheel(state.setup, direction) !== null),
       sizeKeys: model ? orderedSizeKeys(model) : [],
     };
   },
@@ -1944,6 +1969,14 @@ dock = createMobileDock({
       if (!model) return;
       const next = neighborSizeKey(model, frameSizeSelect.value, direction, state.frame);
       if (next !== frameSizeSelect.value) selectSize(next);
+    },
+    wheel(direction) {
+      const next = nextWheel(state.setup, direction);
+      if (next) setLook(next);
+    },
+    stay(direction) {
+      const next = stepValue(state.setup.seatstayJoinPct, direction, stayRange);
+      if (next !== state.setup.seatstayJoinPct) setLook({ seatstayJoinPct: next });
     },
     saddleHeight(direction) {
       const next = shiftValue(state.setup.saddleHeight, direction, saddleRange);
@@ -1972,8 +2005,8 @@ dock = createMobileDock({
   shuffleColors: () => applyColors(randomColors()),
   setColor: (key, color) => applyColors({ frameColorMode: state.frameColorMode, colors: { [key]: color } }),
   garage: {
-    save() {
-      const slot = freeSlot(memorySlots);
+    /** slot を省略すると、空いている場所に新しく保存する */
+    save(slot = freeSlot(memorySlots)) {
       if (slot) saveMemorySlot(slot);
     },
     load: openMemorySlot,

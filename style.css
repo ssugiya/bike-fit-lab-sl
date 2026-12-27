@@ -755,12 +755,23 @@ body {
     display: flex;
     gap: 8px;
     padding: 6px 8px 8px;
+    scroll-padding: 0 12px 0 160px;
     overflow-x: auto;
     scrollbar-width: none;
   }
 
   .garage-strip::-webkit-scrollbar {
     display: none;
+  }
+
+  /* カードを横に送っても、保存と上書きは左端に残す */
+  .garage-actions {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    flex: none;
+    display: flex;
+    gap: 6px;
   }
 
   .garage-card {
@@ -785,7 +796,7 @@ body {
   }
 
   .garage-save {
-    background: rgba(24, 27, 36, 0.88);
+    background: #181b24;
     color: #fff;
   }
 
@@ -808,6 +819,16 @@ body {
 
   .garage-open[aria-pressed="true"] {
     box-shadow: 0 0 0 3px var(--accent-hover);
+  }
+
+  /* 出した後に手を加えた1台。上書きする先 */
+  .garage-open.edited {
+    outline: 3px dashed var(--accent);
+    outline-offset: -3px;
+  }
+
+  .garage-open.pickable {
+    box-shadow: 0 0 0 3px #facc15;
   }
 
   .garage-open img {
@@ -1153,6 +1174,11 @@ body {
 }
 
 @media (max-width: 380px) {
+  .stage-parts button {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+
   /* 上端のボタンが6つ並んでも、左右の組がぶつからないようにする */
   .stage-actions {
     gap: 4px;

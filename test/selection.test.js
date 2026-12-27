@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { models } from './helpers.js';
-import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepValue, shiftValue, lerpPose } from '../selection.js';
+import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepValue, shiftValue, lerpPose, WHEELS, nextWheel, wheelIndex } from '../selection.js';
 
 const tarmac = models.find((m) => m.id === 'tarmac_sl8');
 
@@ -55,4 +55,26 @@ test('半端な値でも同じ幅だけ動き、範囲を越えない', () => {
   assert.equal(shiftValue(716.3, -1, range), 711.3);
   assert.equal(shiftValue(716.3, 1, range), 721.3);
   assert.equal(shiftValue(562, -1, range), 560);
+});
+
+test('ホイールは浅い順に進み、最後は後輪ディスクで止まる', () => {
+  let current = WHEELS[0];
+  assert.equal(nextWheel(current, -1), null);
+  for (let i = 0; i < WHEELS.length; i++) {
+    assert.equal(wheelIndex(current), i);
+    const next = nextWheel(current, 1);
+    if (i === WHEELS.length - 1) assert.equal(next, null);
+    else {
+      assert.deepEqual(nextWheel(next, -1), current);
+      current = next;
+    }
+  }
+  assert.equal(current.rearDisc, 1);
+});
+
+test('段階にない深さからは、向きに沿って一番近い段階へ移る', () => {
+  assert.equal(nextWheel({ rimHeight: 45, rearDisc: 0 }, 1).rimHeight, 50);
+  assert.equal(nextWheel({ rimHeight: 45, rearDisc: 0 }, -1).rimHeight, 35);
+  assert.equal(wheelIndex({ rimHeight: 45, rearDisc: 0 }), -1);
+  assert.equal(wheelIndex({ rimHeight: 60, rearDisc: 1 }), WHEELS.length - 1); // 前輪の深さを変えてもディスクのまま
 });

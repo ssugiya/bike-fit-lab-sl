@@ -37,6 +37,25 @@ export function shiftValue(value, direction, { step, min, max }) {
   return Math.min(max, Math.max(min, Math.round((value + direction * step) * 10) / 10));
 }
 
+/** ホイールの段階。1段ごとに見た目の違いがはっきり分かる間隔にする。最後は後輪だけディスク */
+export const WHEELS = [
+  ...[18, 25, 35, 50, 65, 80].map((rimHeight) => ({ rimHeight, rearDisc: 0 })),
+  { rimHeight: 80, rearDisc: 1 },
+];
+
+/** いまのホイールの段階。段階にない深さなら -1 */
+export const wheelIndex = ({ rimHeight, rearDisc }) =>
+  WHEELS.findIndex((w) => (w.rearDisc === rearDisc) && (rearDisc === 1 || w.rimHeight === rimHeight));
+
+/** 次に深い（浅い）段階。段階にない深さからは、その向きで一番近い段階に移る。端なら null */
+export function nextWheel(current, direction) {
+  const depth = ({ rimHeight, rearDisc }) => (rearDisc ? Infinity : rimHeight);
+  const next = direction > 0
+    ? WHEELS.find((w) => depth(w) > depth(current))
+    : WHEELS.findLast((w) => depth(w) < depth(current));
+  return next ?? null;
+}
+
 /** 2つの姿の中間。数値だけを補間し、それ以外は行き先の値にする */
 export function lerpPose(from, to, t) {
   return Object.fromEntries(Object.entries(to).map(([group, values]) => [

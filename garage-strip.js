@@ -3,8 +3,9 @@
 // ==========================================
 import { SLOT_KEYS, usedSlots } from './garage.js';
 
-export function createGarageStrip(root, { save, load, remove }) {
+export function createGarageStrip(root, { save, load, remove, onPickingChange }) {
   let shown = '';
+  let picking = false; // 上書きするカードを選んでいる途中か
 
   const button = (className, label, onClick) => {
     const btn = document.createElement('button');
@@ -15,11 +16,24 @@ export function createGarageStrip(root, { save, load, remove }) {
     return btn;
   };
 
-  function createCard(slot, saved, isCurrent, name, text) {
+  function setPicking(next) {
+    if (picking === next) return;
+    picking = next;
+    onPickingChange();
+  }
+
+  function overwrite(slot, name, text) {
+    if (window.confirm(text.overwriteConfirm.replace('{name}', name))) save(slot);
+    setPicking(false);
+  }
+
+  function createCard(slot, saved, { isCurrent, isEdited, name, text }) {
     const card = document.createElement('div');
     card.className = 'garage-card';
-    const open = button('garage-open', name, () => load(slot));
+    const open = button('garage-open', name, () => (picking ? overwrite(slot, name, text) : load(slot)));
     open.setAttribute('aria-pressed', String(isCurrent));
+    open.classList.toggle('edited', isEdited);
+    open.classList.toggle('pickable', picking);
     if (saved.thumb) {
       const img = document.createElement('img');
       img.src = saved.thumb;
@@ -40,20 +54,42 @@ export function createGarageStrip(root, { save, load, remove }) {
   }
 
   return {
-    refresh({ slots, current, revision, nameOf }, text) {
-      const key = [revision, current, text.garage].join();
+    get picking() { return picking; },
+    cancelPicking() { picking = false; },
+    /** opened は最後に出した（保存した）1台。current が null なら、そこから手を加えた状態 */
+    refresh({ slots, current, opened, revision, nameOf }, text) {
+      if (current) picking = false;
+      const key = [revision, current, opened, picking, text.garage].join();
       if (key === shown) return;
       shown = key;
       const used = usedSlots(slots);
       const isFull = used.length === SLOT_KEYS.length;
-      const label = current ? text.saved : isFull ? text.garageFull.replace('{n}', SLOT_KEYS.length) : text.save;
-      const saveBtn = button('garage-save', label, save);
+      const label = current ? text.saved : text.save;
+      const saveBtn = button('garage-save', label, () => save());
       saveBtn.textContent = label;
       saveBtn.dataset.icon = current ? '♥' : '♡';
-      saveBtn.disabled = Boolean(current) || isFull;
-      root.replaceChildren(saveBtn, ...used.map((slot) =>
-        createCard(slot, slots[slot], slot === current, nameOf(slots[slot]), text)));
-      root.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      saveBtn.disabled = Boolean(current);
+      const buttons = !current && isFull ? [] : [saveBtn]; // いっぱいなら、上書きだけを出す
+      if (!current && used.length) {
+        const overwriteBtn = button('garage-save', text.overwrite, () => {
+          if (picking) setPicking(false);
+          else if (opened) overwrite(opened, nameOf(slots[opened]), text);
+          else setPicking(true);
+        });
+        overwriteBtn.textContent = picking ? text.cancel : text.overwrite;
+        overwriteBtn.dataset.icon = picking ? '✕' : '↻';
+        buttons.push(overwriteBtn);
+      }
+      const actions = document.createElement('div');
+      actions.className = 'garage-actions';
+      actions.append(...buttons);
+      root.replaceChildren(actions, ...used.map((slot) => createCard(slot, slots[slot], {
+        isCurrent: slot === current,
+        isEdited: !current && slot === opened,
+        name: nameOf(slots[slot]),
+        text,
+      })));
+      root.querySelector('[aria-pressed="true"], .edited')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     },
   };
 }

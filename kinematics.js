@@ -146,6 +146,7 @@ export function computeBikeGeometry(frame, setup) {
       saddleHeight: setup.saddleHeight,
       saddleSetback: setup.saddleSetback,
       noseSetback: -Saddle.x - setup.saddleLength / 2,
+      seatpostExposure: axisLength - 18 - frame.seatTubeLength, // フレームの上に見えているシートポストの長さ
       saddleDrop: Saddle.y - StemTip.y,
       noseToHoodX: Hood.x - (Saddle.x + setup.saddleLength / 2), // サドル先端からブラケットの握りまでの水平距離
     },

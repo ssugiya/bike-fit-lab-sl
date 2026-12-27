@@ -15,6 +15,7 @@ const URL_SETUP_KEYS = {
   ha: 'handleAngle',
   cl: 'crankLength',
   rh: 'rimHeight',
+  rd: 'rearDisc',
   ss: 'seatstayJoinPct',
 };
 const URL_RIDER_KEYS = {

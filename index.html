@@ -92,6 +92,7 @@
       <div class="color-editor" id="color-editor" role="group" hidden></div>
       <dl class="stage-stats">
         <div><dt id="stage-drop-label"></dt><dd id="stage-drop"></dd></div>
+        <div hidden><dt id="stage-post-label"></dt><dd id="stage-post"></dd></div>
         <div><dt id="stage-torso-label"></dt><dd id="stage-torso"></dd></div>
       </dl>
     </main>
@@ -110,8 +111,7 @@
       </div>
       <div class="dock-targets" role="group">
         <button type="button" data-target="height"></button>
-        <button type="button" data-target="model"></button>
-        <button type="button" data-target="size"></button>
+        <button type="button" data-target="bike"></button>
         <button type="button" data-target="saddle"></button>
         <button type="button" data-target="bar"></button>
         <button type="button" data-target="pedal"></button>
@@ -359,7 +359,7 @@
           </div>
           <div class="control-group">
             <label>リムハイト <span class="val" id="val-rimHeight">50 mm</span></label>
-            <input type="range" id="inp-rimHeight" min="20" max="80" step="1" value="50" />
+            <input type="range" id="inp-rimHeight" min="15" max="80" step="1" value="50" />
           </div>
         </section>
 

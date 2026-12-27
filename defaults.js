@@ -20,6 +20,7 @@ export const DEFAULT_SETUP = {
   wheelOuterRadius: 339, // 700x28C (タイヤ幅28mm)
   rimOuterRadius: 311,   // 700C標準
   rimHeight: 50,
+  rearDisc: 0, // 1 なら後輪だけディスク。変形の途中は 0〜1 の間になる
   crankLength: 172.5, // DEFAULT_FRAME (サイズ54) の完成車の標準値
   saddleHeight: 710, // BBから座面中央までの直線距離
   saddleSetback: 20, // シートチューブ延長線から座面中央まで、後方への水平距離。画面では先端の後退量に換算する
