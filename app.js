@@ -88,6 +88,8 @@ controls.update();
 
 // 自転車とライダーの全身が収まる距離から見る。
 // 身長195cmまで入る固定の枠に合わせるので、身長を変えると伸び縮みがそのまま見える。
+// 「視差効果を減らす」では、カメラの移動や形が変わる途中の動きを省く。
+// 漕ぐ動きと、それに伴う体やバイクの揺れは、自分で再生や姿勢を選んだときの動きなので止めない
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const mobileQuery = window.matchMedia('(max-width: 700px)');
 const FULL_VIEW = { x: 90, y: 590, halfWidth: 880, halfHeight: 900, depth: 250 };
@@ -1045,11 +1047,10 @@ function placeUpperBody() {
     const style = mixStyles(DANCE_STYLES.standing, DANCE_STYLES.attack, attack);
     const motion = danceMotion(pedalAngle, style);
     elbowOut = style.elbowOut * up;
-    const strength = reducedMotion.matches ? 0 : up;
-    const roll = motion.bodyRoll * strength;
+    const roll = motion.bodyRoll * up;
     const newHip = new THREE.Vector3(
       THREE.MathUtils.lerp(hip.x, standing.hip.x, up),
-      THREE.MathUtils.lerp(hip.y, standing.hip.y, up) + motion.bob * strength, 0);
+      THREE.MathUtils.lerp(hip.y, standing.hip.y, up) + motion.bob * up, 0);
     const straighten = deg2rad(standing.torsoAngle - rider.torsoAngle) * up;
     // 自転車から見て、地面の線を軸に起き上がらせる
     const rollMatrix = new THREE.Matrix4().makeTranslation(0, groundY, 0)
@@ -1067,7 +1068,7 @@ function placeUpperBody() {
     toBody = (point) => rollAbout(
       { x: point.x - hip.x + newHip.x, y: point.y - hip.y + newHip.y, z: point.z }, roll, groundY);
 
-    const lean = motion.lean * strength;
+    const lean = motion.lean * up;
     leaning.forEach((group) => {
       group.rotation.x = lean;
       group.position.set(0, groundY * (1 - Math.cos(lean)), -groundY * Math.sin(lean));
@@ -1090,7 +1091,7 @@ function placeUpperBody() {
 
 /** 上半身の揺れと立ち上がりを進める。止めるときも、なめらかに元の姿勢へ戻す。体を置き直す必要があれば true */
 function updateStance(elapsedMs) {
-  const sways = state.rider.autoRotate && !reducedMotion.matches && !STILL_FOCUS.includes(activeFocus());
+  const sways = state.rider.autoRotate && !STILL_FOCUS.includes(activeFocus());
   // サドルやハンドルなどに寄っている間は座る。扇は座った姿勢に重ねるため
   const stands = stance !== 'seated' && activeFocus() === null;
   const before = [swayAmount, danceAmount, attackAmount];
