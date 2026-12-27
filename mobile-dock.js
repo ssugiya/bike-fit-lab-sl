@@ -3,12 +3,12 @@
 // 値そのものは持たず、表示する内容は getView() から受け取る
 // ==========================================
 import { getDockText, getHeightInFeet } from './i18n.js';
+import { createColorEditor } from './color-editor.js';
+import { nextSwatch } from './palettes.js';
 import { KNEE_MAX_LIMITS, ELBOW_LIMITS } from './kinematics.js';
 
 // 1つの対象に部品が2つあるときの内訳。3D表示の下端で切り替える
 const PARTS = { saddle: ['saddleHeight', 'setback'], bar: ['stemLength', 'spacerHeight'] };
-// 矢印とは別に、押すとすぐ働くボタン
-const ACTIONS = { color: ['shuffle'] };
 const REPEAT_DELAY_MS = 380;
 const REPEAT_INTERVAL_MS = 130;
 
@@ -16,7 +16,7 @@ const REPEAT_INTERVAL_MS = 130;
 export const formatSigned = (value, digits = 0) =>
   `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(digits)}`;
 
-export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat, shuffleColors, undo, togglePlaying, resetView, getShareUrl }) {
+export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat, shuffleColors, setColor, flashPart, undo, togglePlaying, resetView, getShareUrl }) {
   const byId = (id) => document.getElementById(id);
   const dockEl = byId('mobile-dock');
   const arrows = [...dockEl.querySelectorAll('.dock-arrow')];
@@ -30,6 +30,16 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   const activeStep = () => chosenPart[target] ?? target;
   const focusKey = () => (activeStep() === 'setback' ? 'setback' : target);
   let listedModels = null;
+  const colorEditorEl = byId('color-editor');
+  const colorEditor = createColorEditor(colorEditorEl, {
+    setColor,
+    shuffleColors,
+    onRepeat,
+    onChoose(key) {
+      if (key) flashPart(key);
+      refresh();
+    },
+  });
 
   function describe(view, text) {
     const { height, heightRange, model, modelIndex, models, sizeKey, sizeKeys } = view;
@@ -62,15 +72,10 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
       };
     }
     if (target === 'color') {
-      const { colors, palettes, paletteIndex } = view;
-      const { frameColor, frameColor2, helmetColor, jerseyColor, shortsColor, sockColor } = colors;
-      return {
-        value: palettes[paletteIndex]?.name ?? text.custom,
-        swatches: [
-          frameColor, ...(colors.frameColorMode === 'solid' ? [] : [frameColor2]),
-          helmetColor, jerseyColor, shortsColor, sockColor,
-        ],
-      };
+      const { index, edited } = view.palette;
+      const name = index < 0 ? text.custom : `${view.palettes[index].name}${edited ? ' +' : ''}`;
+      const part = colorEditor.chosen;
+      return part ? { value: text.labels[part], note: name } : { value: name, note: text.colorHint };
     }
     if (target === 'pedal') {
       const { setup: { crankLength }, crankRange, kneeMin } = view;
@@ -137,7 +142,9 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   function refresh() {
     const view = getView();
     const text = getDockText();
-    const { value, note = '', status = '', hints = ['', ''], dots = [], swatches = [], atStart = false, atEnd = false } = describe(view, text);
+    colorEditorEl.hidden = target !== 'color';
+    colorEditor.refresh(view.colors, text);
+    const { value, note = '', status = '', hints = ['', ''], dots = [], atStart = false, atEnd = false } = describe(view, text);
 
     // スライダーの数値は動かすたびに書き直されるので、属性に持たせて CSS で添える
     byId('val-height').dataset.feet = getHeightInFeet(view.height);
@@ -150,11 +157,6 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
       const dot = document.createElement('i');
       dot.classList.toggle('current', current);
       return dot;
-    }), ...swatches.map((color) => {
-      const swatch = document.createElement('i');
-      swatch.className = 'swatch';
-      swatch.style.background = color;
-      return swatch;
     }));
     [[arrows[0], text.previous, atStart], [arrows[1], text.next, atEnd]].forEach(([arrow, label, disabled]) => {
       arrow.setAttribute('aria-label', `${text[target]}: ${label}`);
@@ -166,8 +168,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     });
 
     const parts = PARTS[target] ?? [];
-    const actions = ACTIONS[target] ?? [];
-    partsEl.hidden = parts.length + actions.length === 0;
+    partsEl.hidden = parts.length === 0;
     if (partsEl.dataset.target !== target) {
       partsEl.dataset.target = target;
       partsEl.replaceChildren(...parts.map((part) => {
@@ -175,16 +176,11 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
         btn.type = 'button';
         btn.dataset.part = part;
         return btn;
-      }), ...actions.map((action) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.dataset.action = action;
-        return btn;
       }));
     }
     [...partsEl.children].forEach((btn) => {
-      btn.textContent = text[btn.dataset.part ?? btn.dataset.action];
-      if (btn.dataset.part) btn.setAttribute('aria-pressed', String(btn.dataset.part === chosenPart[target]));
+      btn.textContent = text[btn.dataset.part];
+      btn.setAttribute('aria-pressed', String(btn.dataset.part === chosenPart[target]));
     });
 
     listBrands(view.models);
@@ -213,7 +209,11 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
       clearTimeout(timer);
       onRepeat(false);
     };
-    const send = () => step[activeStep()](direction);
+    const send = () => {
+      const key = target === 'color' ? colorEditor.chosen : null;
+      if (key) setColor(key, nextSwatch(getView().colors[key], direction));
+      else step[activeStep()](direction);
+    };
     const repeat = () => {
       onRepeat(true);
       send();
@@ -236,14 +236,14 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
 
   targets.forEach((btn) => btn.addEventListener('click', () => {
     target = btn.dataset.target;
+    colorEditor.clear();
     onFocus(focusKey());
     refresh();
     btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }));
 
   partsEl.addEventListener('click', (e) => {
-    const { part, action } = e.target.dataset;
-    if (action === 'shuffle') shuffleColors();
+    const { part } = e.target.dataset;
     if (!part) return;
     chosenPart[target] = part;
     onFocus(focusKey());

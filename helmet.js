@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { loftGeometry } from './meshes.js';
 
-const shellMat = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.05, flatShading: true });
+export const shellMat = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.05, flatShading: true });
 const ventMat = new THREE.MeshStandardMaterial({ color: 0x2b2d30, roughness: 0.9, flatShading: true });
 
 // 後ろ → 前の断面 [前後位置, 左右の半幅, 上端の高さ, 縁の高さ]。原点は頭の中心

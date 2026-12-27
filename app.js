@@ -13,10 +13,10 @@ import {
   heldTorsoAngle,
   elbowStatus,
 } from './kinematics.js';
-import { createCockpit } from './cockpit.js';
+import { createCockpit, tapeMat } from './cockpit.js';
 import { createHand, createDropsHand } from './hands.js';
 import { createShoe } from './shoe.js';
-import { createHelmet } from './helmet.js';
+import { createHelmet, shellMat } from './helmet.js';
 import { initLanguageSwitcher, formatFitWarning, getUnreachableText } from './i18n.js';
 import { createFork } from './fork.js';
 import { createWheel } from './wheel.js';
@@ -34,7 +34,7 @@ import {
 } from './defaults.js';
 import { encodeShareParams, applyShareParams, LEGACY_RIDER } from './share.js';
 import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepValue, shiftValue, lerpPose } from './selection.js';
-import { PALETTES, findPalette, randomColors } from './palettes.js';
+import { PALETTES, describePalette, luminance, randomColors } from './palettes.js';
 import { createGhost } from './ghost.js';
 import { createHistory } from './history.js';
 import { createMobileDock, formatSigned } from './mobile-dock.js';
@@ -587,6 +587,41 @@ function holdTorso(pose, heldAngle) {
  * pose の姿を描く。省略すると state を描き、判定と画面の数値も更新する。
  * 変形の途中では、判定と数値は行き先のものを保つ。
  */
+const PAINT_TARGETS = {
+  frameColor: [frameMat.color, forkMat.color],
+  frameColor2: [twoTone.uColor2.value],
+  logoColor: [MATS.logo.color],
+  barTapeColor: [tapeMat.color],
+  helmetColor: [shellMat.color],
+  jerseyColor: [MATS.jersey.color],
+  shortsColor: [MATS.shorts.color],
+  sockColor: [MATS.sock.color],
+  shoeColor: [MATS.shoe.color],
+};
+const FLASH_MS = 700;
+const FLASH_COUNT = 2;
+const flashColor = new THREE.Color();
+let flash = null; // 選んだ場所を知らせる点滅 { key, startedAt }
+
+/** 塗装とウェアの色を塗る。strength (0〜1) は、点滅している場所をどれだけ光らせるか */
+function paint(strength = 0) {
+  Object.entries(PAINT_TARGETS).forEach(([key, colors]) => colors.forEach((color) => {
+    color.set(state[key]);
+    if (color === forkMat.color) color.multiplyScalar(0.85);
+    if (!strength || key !== flash?.key) return;
+    // 明るい色は暗く、暗い色は明るくして、どの色でも点滅が分かるようにする
+    color.lerp(flashColor.set(luminance(state[key]) > 0.4 ? 0x1f2937 : 0xffffff), strength);
+  }));
+}
+
+function updateFlash(now) {
+  if (!flash) return;
+  const progress = (now - flash.startedAt) / FLASH_MS;
+  if (progress >= 1) flash = null;
+  paint(flash ? 0.75 * Math.sin(Math.max(0, progress) * FLASH_COUNT * Math.PI) ** 2 : 0);
+  invalidate();
+}
+
 function rebuildScene(pose = state) {
   const isFinal = pose === state;
   if (isFinal) {
@@ -617,16 +652,9 @@ function rebuildScene(pose = state) {
   // --- 塗装 ---
   const isVertical = state.frameColorMode === 'vertical';
   const isTwoTone = isVertical || state.frameColorMode === 'horizontal';
-  frameMat.color.set(state.frameColor);
-  forkMat.color.set(state.frameColor).multiplyScalar(0.85);
-  twoTone.uColor2.value.set(state.frameColor2);
+  paint();
   twoTone.uIsVertical.value = isVertical ? 1 : 0;
   twoTone.uSplit.value = !isTwoTone ? SOLID_COLOR_SPLIT : isVertical ? f.stack * 0.52 : f.reach * 0.35;
-  MATS.logo.color.set(state.logoColor);
-  MATS.jersey.color.set(state.jerseyColor);
-  MATS.shorts.color.set(state.shortsColor);
-  MATS.sock.color.set(state.sockColor);
-  MATS.shoe.color.set(state.shoeColor);
 
   // --- フレーム描画（全チューブを1つのメッシュにまとめる） ---
   const tubes = frameTubes(bike, { ...f, seatstayJoinPct: s.seatstayJoinPct ?? 85 });
@@ -1537,6 +1565,7 @@ function animate(now = performance.now()) {
 
   updateMorph(now);
   if (ghost.update(now)) invalidate();
+  updateFlash(now);
 
   updateViewMove(now);
   if (state.rider.autoRotate || spinRemaining > 0) {
@@ -1781,7 +1810,7 @@ dock = createMobileDock({
       previous: previousValues,
       colors: currentColors(),
       palettes: PALETTES,
-      paletteIndex: findPalette(currentColors()),
+      palette: describePalette(currentColors()),
       canUndo: !history.isEmpty,
       playing: state.rider.autoRotate,
       height: state.rider.height,
@@ -1835,9 +1864,9 @@ dock = createMobileDock({
       const next = stepValue(state.setup.crankLength, direction, crankRange);
       if (next !== state.setup.crankLength) morphTo(() => chooseCrankLength(next));
     },
-    // 端まで行ったら反対側へ回る。おまかせなど一覧にない色からは、端のセットに移る
+    // 端まで行ったら反対側へ回る。おまかせなど元のセットがない色からは、端のセットに移る
     color(direction) {
-      const index = findPalette(currentColors());
+      const { index } = describePalette(currentColors());
       const next = index < 0 ? (direction > 0 ? 0 : PALETTES.length - 1) : index + direction;
       applyColors(PALETTES[(next + PALETTES.length) % PALETTES.length]);
     },
@@ -1847,6 +1876,8 @@ dock = createMobileDock({
   selectModel,
   onFocus: setFocus,
   shuffleColors: () => applyColors(randomColors()),
+  setColor: (key, color) => applyColors({ frameColorMode: state.frameColorMode, colors: { [key]: color } }),
+  flashPart(key) { flash = { key, startedAt: performance.now() }; },
   undo,
   togglePlaying: () => setPlaying(!state.rider.autoRotate),
   onRepeat: (repeating) => { mergeChanges = repeating; },

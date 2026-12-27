@@ -95,6 +95,41 @@ export function findPalette({ frameColorMode, ...colors }) {
       colors[key].toLowerCase() === p.colors[key] || (key === 'frameColor2' && frameColorMode === 'solid')));
 }
 
+/** 見えている色の項目。単色のフレームでは2色目を除く */
+export const visibleColorKeys = ({ frameColorMode }) =>
+  Object.keys(DEFAULT_COLORS).filter((key) => key !== 'frameColor2' || frameColorMode !== 'solid');
+
+// これだけ同じ色が残っていれば、そのセットを手直ししたものとみなす
+const MIN_SHARED_COLORS = 5;
+
+/**
+ * いまの色の元になった配色セット。手直しした後も「Sakura +」のように元が分かるようにする
+ * @returns {{ index: number, edited: boolean }} 元が分からなければ index は -1
+ */
+export function describePalette(colors) {
+  const exact = findPalette(colors);
+  if (exact >= 0) return { index: exact, edited: false };
+  const keys = visibleColorKeys(colors);
+  const shared = PALETTES.map((p) => keys.filter((key) => colors[key].toLowerCase() === p.colors[key]).length
+    + (p.frameColorMode === colors.frameColorMode ? 0.5 : 0));
+  const best = Math.max(...shared);
+  return { index: best >= MIN_SHARED_COLORS ? shared.indexOf(best) : -1, edited: true };
+}
+
+/** 1か所ずつ変えるときの色見本。無彩色のあと、虹の順に並べる */
+export const SWATCHES = [
+  '#f4f5f6', '#b4bac2', '#6b7280', '#1b1c1f', '#c8102e', '#f26a1b', '#ffc915', '#d7ff3e',
+  '#5fc21e', '#2f5d43', '#7fd1c1', '#4fc3f7', '#1550c0', '#1d2b64', '#6b3fa0', '#e20074',
+  '#f3a6bd', '#c9b48a', '#7a4b2a',
+];
+
+/** 隣の色見本。端では反対側へ回り、見本にない色からは端に移る */
+export function nextSwatch(color, direction) {
+  const index = SWATCHES.indexOf(color.toLowerCase());
+  if (index < 0) return SWATCHES[direction > 0 ? 0 : SWATCHES.length - 1];
+  return SWATCHES[(index + direction + SWATCHES.length) % SWATCHES.length];
+}
+
 function hslToHex(h, s, l) {
   const a = s * Math.min(l, 1 - l);
   const channel = (n) => {

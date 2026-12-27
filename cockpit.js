@@ -3,7 +3,7 @@ import * as THREE from 'three';
 const mat = (color, roughness, metalness) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness, flatShading: true });
 const barMat = mat(0x2b2d30, 0.45, 0.15); // カーボン
-const tapeMat = mat(0x222630, 0.85, 0.04);
+export const tapeMat = mat(0x222630, 0.85, 0.04);
 const bodyMat = mat(0x1f2022, 0.9, 0.02); // ゴムのブラケット
 const leverMat = mat(0x44474c, 0.4, 0.2);
 

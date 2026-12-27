@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PALETTES, findPalette, luminance, randomColors } from '../palettes.js';
+import { PALETTES, SWATCHES, describePalette, findPalette, luminance, nextSwatch, randomColors } from '../palettes.js';
 import { DEFAULT_COLORS, NEUTRAL_BIKES } from '../defaults.js';
 
 const contrast = (a, b) => {
@@ -35,4 +35,31 @@ test('おまかせの配色は、いつも正しい色で、ロゴが読める',
   let seed = 1;
   const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   for (let i = 0; i < 2000; i++) assertValid(randomColors(random), `${i}回目`);
+});
+
+test('1〜3か所を手直ししても、元の配色セットが分かる', () => {
+  PALETTES.forEach((p, index) => {
+    const colors = { frameColorMode: p.frameColorMode, ...p.colors };
+    assert.deepEqual(describePalette(colors), { index, edited: false });
+    const edited = { ...colors, jerseyColor: '#123456', sockColor: '#123456', helmetColor: '#123456' };
+    assert.deepEqual(describePalette(edited), { index, edited: true }, p.name);
+  });
+});
+
+test('おまかせの配色は、配色セットの手直しとは表示しない', () => {
+  let seed = 7;
+  const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 2000; i++) {
+    const { frameColorMode, colors } = randomColors(random);
+    assert.equal(describePalette({ frameColorMode, ...colors }).index, -1);
+  }
+});
+
+test('色見本は矢印で一周し、見本にない色からは端に移る', () => {
+  assert.equal(new Set(SWATCHES).size, SWATCHES.length);
+  let color = SWATCHES[0];
+  for (let i = 0; i < SWATCHES.length; i++) color = nextSwatch(color, 1);
+  assert.equal(color, SWATCHES[0]);
+  assert.equal(nextSwatch('#123456', 1), SWATCHES[0]);
+  assert.equal(nextSwatch('#123456', -1), SWATCHES.at(-1));
 });

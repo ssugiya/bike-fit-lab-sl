@@ -186,6 +186,7 @@ body {
 .stage-actions,
 .stage-stats,
 .stage-parts,
+.color-editor,
 .joint-label,
 .mobile-dock {
   display: none;
@@ -729,6 +730,114 @@ body {
     transform: translateX(-50%);
   }
 
+  /* 色を選ぶ間は計測値を隠し、同じ場所に色の操作を重ねる */
+  .color-editor:not([hidden]) ~ .stage-stats {
+    display: none;
+  }
+
+  body:not(.details-open) .color-editor:not([hidden]) {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .color-line:not([hidden]) {
+    display: flex;
+    max-width: 100%;
+    padding: 0 4px;
+    border-radius: 22px;
+    background: rgba(24, 27, 36, 0.88);
+  }
+
+  .color-swatches {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .color-swatches::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* 丸は小さめに見せ、押せる範囲は広く取る */
+  .color-dot,
+  .color-picker {
+    position: relative;
+    flex: none;
+    width: 40px;
+    height: 42px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .color-parts .color-dot {
+    flex: 0 1 40px;
+    min-width: 0;
+  }
+
+  .color-swatches .color-dot {
+    touch-action: pan-x;
+  }
+
+  .color-dot::before,
+  .color-picker::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--dot);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.4);
+    transform: translate(-50%, -50%);
+  }
+
+  .color-dot[aria-pressed="true"]::before {
+    box-shadow: 0 0 0 2px #181b24, 0 0 0 5px #fff;
+  }
+
+  .color-picker {
+    margin-left: 4px;
+  }
+
+  .color-picker::before {
+    background: conic-gradient(#f43f5e, #facc15, #22c55e, #38bdf8, #8b5cf6, #f43f5e);
+  }
+
+  .color-picker input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+  }
+
+  .color-shuffle:not([hidden]) {
+    height: 42px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 21px;
+    background: rgba(24, 27, 36, 0.88);
+    color: #fff;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    touch-action: manipulation;
+  }
+
+  .color-shuffle:active {
+    background: var(--accent-hover);
+  }
+
   .stage-stats div {
     display: flex;
     align-items: baseline;
@@ -871,20 +980,6 @@ body {
     height: 7px;
     border-radius: 50%;
     background: #4a5164;
-  }
-
-  .dock-dots i.swatch {
-    width: 16px;
-    height: 16px;
-    border: 1px solid rgba(255, 255, 255, 0.35);
-  }
-
-  .stage-parts button[data-action] {
-    color: #fff;
-  }
-
-  .stage-parts button[data-action]:active {
-    background: var(--accent-hover);
   }
 
   .dock-dots i.current {
