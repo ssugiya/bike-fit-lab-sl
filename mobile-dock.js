@@ -13,12 +13,14 @@ import { KNEE_MAX_LIMITS, ELBOW_LIMITS } from './kinematics.js';
 const PARTS = { bike: ['model', 'size', 'wheel', 'stay'], saddle: ['saddleHeight', 'setback'], bar: ['stemLength', 'spacerHeight'] };
 const REPEAT_DELAY_MS = 380;
 const REPEAT_INTERVAL_MS = 130;
+const TOAST_MS = 1800;
+const CLOSE_UP_TARGETS = ['saddle', 'bar', 'pedal']; // カメラが寄る項目
 
 /** 符号つきの数。マイナスは数字と幅のそろう記号を使う */
 export const formatSigned = (value, digits = 0) =>
   `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(digits)}`;
 
-export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat, shuffleColors, setColor, flashPart, garage, undo, togglePlaying, resetView, getShareUrl }) {
+export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat, shuffleColors, setColor, flashPart, garage, undo, togglePlaying, returnView, getShareUrl }) {
   const byId = (id) => document.getElementById(id);
   const dockEl = byId('mobile-dock');
   const arrows = [...dockEl.querySelectorAll('.dock-arrow')];
@@ -34,6 +36,10 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   let listedModels = null;
   let targetBeforeGarage = target;
   const garageBtn = byId('stage-garage');
+  const garageCount = byId('stage-garage-count');
+  const saveBtn = byId('stage-save');
+  const toastEl = byId('stage-toast');
+  let toastTimer = 0;
   const renameBtn = byId('dock-rename');
   const garageStripEl = byId('garage-strip');
   const garageStrip = createGarageStrip(garageStripEl, { ...garage, onPickingChange: () => refresh() });
@@ -198,8 +204,12 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     garageStrip.refresh(view.garage, text);
     renameBtn.hidden = target !== 'garage' || !view.garage.current;
     renameBtn.setAttribute('aria-label', text.rename);
-    garageBtn.textContent = view.garage.current ? '♥' : '♡';
-    garageBtn.setAttribute('aria-label', text.garage);
+    const count = usedSlots(view.garage.slots).length;
+    byId('stage-garage-label').textContent = text.garage;
+    garageCount.textContent = count;
+    garageCount.hidden = count === 0;
+    saveBtn.textContent = view.garage.current ? '♥' : '♡';
+    saveBtn.setAttribute('aria-label', view.garage.current ? text.saved : text.save);
     garageBtn.setAttribute('aria-pressed', String(target === 'garage'));
     colorEditorEl.hidden = target !== 'color';
     colorEditor.refresh(view.colors, text);
@@ -262,7 +272,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     byId('stage-play').setAttribute('aria-label', view.playing ? text.stop : text.play);
     byId('stage-undo').hidden = !view.canUndo;
     byId('stage-undo').setAttribute('aria-label', text.undo);
-    byId('stage-reset').setAttribute('aria-label', text.resetView);
+    byId('stage-reset-label').textContent = CLOSE_UP_TARGETS.includes(target) ? text.viewClose : text.viewSide;
     detailsBtn.setAttribute('aria-label', isDetailsOpen() ? text.close : text.details);
   }
 
@@ -301,6 +311,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   });
 
   targets.forEach((btn) => btn.addEventListener('click', () => {
+    if (btn.dataset.target === target) returnView(); // 選択中の項目をもう一度押すと、視点を戻す
     target = btn.dataset.target;
     garageStrip.cancelPicking();
     colorEditor.clear();
@@ -310,7 +321,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   }));
 
   // もう一度押すと、ガレージを開く前に選んでいた項目へ戻る
-  garageBtn.addEventListener('click', () => {
+  function toggleGarage() {
     garageStrip.cancelPicking();
     if (target === 'garage') target = targetBeforeGarage;
     else {
@@ -320,6 +331,35 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     colorEditor.clear();
     onFocus(focusKey());
     refresh();
+  }
+  garageBtn.addEventListener('click', toggleGarage);
+
+  function showToast(message) {
+    toastEl.textContent = message;
+    toastEl.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastEl.hidden = true; }, TOAST_MS);
+  }
+
+  // 迷わず保存できるときは1回で済ませる。上書きか追加かを選ぶ必要があれば、ガレージを開いて選んでもらう
+  saveBtn.addEventListener('click', () => {
+    const { slots, current, opened } = getView().garage;
+    const text = getDockText();
+    if (current) {
+      showToast(text.saved);
+      return;
+    }
+    const isFull = usedSlots(slots).length === SLOT_KEYS.length;
+    if (!isFull && (!opened || target === 'garage')) {
+      garage.save();
+      showToast(text.savedToGarage);
+      garageCount.classList.remove('bump');
+      void garageCount.offsetWidth; // 続けて保存しても、毎回動かし直す
+      garageCount.classList.add('bump');
+      return;
+    }
+    if (target !== 'garage') toggleGarage();
+    else garageStrip.startOverwrite();
   });
 
   partsEl.addEventListener('click', (e) => {
@@ -351,7 +391,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     refresh();
   });
 
-  byId('stage-reset').addEventListener('click', resetView);
+  byId('stage-reset').addEventListener('click', returnView);
   byId('stage-play').addEventListener('click', togglePlaying);
   byId('stage-undo').addEventListener('click', undo);
 

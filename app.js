@@ -118,6 +118,13 @@ function resetView() {
   document.body.classList.remove('view-moved');
 }
 
+/** 手で変えた向きをやめ、選んでいる項目に合う真横の視点へ滑らかに戻す */
+function returnView() {
+  viewMoved = false;
+  document.body.classList.remove('view-moved');
+  glideView();
+}
+
 /** 注目箇所へカメラを寄せる。自分で視点を動かした後は、勝手に動かさない */
 function glideView() {
   if (viewMoved) return;
@@ -138,14 +145,31 @@ function updateViewMove(now) {
   const t = Math.min(1, Math.max(0, (now - start) / VIEW_MS));
   const eased = THREE.MathUtils.smoothstep(t, 0, 1);
   controls.target.lerpVectors(from.target, to.target, eased);
-  camera.position.lerpVectors(from.position, to.position, eased);
+  // 直線で結ぶと反対側から戻るときに自転車を突き抜けるので、注視点の周りを回す
+  const [a, b] = [from, to].map((view) => new THREE.Spherical().setFromVector3(view.position.clone().sub(view.target)));
+  camera.position.setFromSphericalCoords(
+    THREE.MathUtils.lerp(a.radius, b.radius, eased),
+    THREE.MathUtils.lerp(a.phi, b.phi, eased),
+    THREE.MathUtils.lerp(a.theta, b.theta, eased),
+  ).add(controls.target);
   if (t === 1) viewMove = null;
 }
 
+// 触れただけでは向きを変えたとみなさず、これだけ動いてから寄せるのをやめる
+const VIEW_MOVED_MM = 40;
+let dragStart = null;
 controls.addEventListener('start', () => {
   viewMove = null;
+  dragStart = camera.position.clone();
+});
+controls.addEventListener('change', () => {
+  if (!dragStart || viewMoved || camera.position.distanceTo(dragStart) < VIEW_MOVED_MM) return;
   viewMoved = true;
   document.body.classList.add('view-moved');
+});
+controls.addEventListener('end', () => {
+  dragStart = null;
+  if (mobileQuery.matches) glideView(); // 触れて止まった移動の続き
 });
 
 // ライティング（空と地面の色で、下向きの面も黒くつぶさない）
@@ -2046,7 +2070,7 @@ dock = createMobileDock({
   undo,
   togglePlaying: () => setPlaying(!state.rider.autoRotate),
   onRepeat: (repeating) => { mergeChanges = repeating; },
-  resetView,
+  returnView,
   getShareUrl: buildShareUrl,
 });
 
@@ -2063,9 +2087,11 @@ initLanguageSwitcher(() => {
   rebuildScene();
 });
 // 開いた直後だけ「Language」の文字を添え、使い始めたら地球儀だけにする
-document.getElementById('mobile-dock').addEventListener('pointerdown', () => {
-  document.getElementById('stage-lang').classList.add('compact');
-}, { once: true });
+for (const id of ['mobile-dock', 'stage-save', 'stage-garage']) {
+  document.getElementById(id).addEventListener('pointerdown', () => {
+    document.getElementById('stage-lang').classList.add('compact');
+  }, { once: true });
+}
 updateMemoryButtonsUI();
 syncAllSlidersFromState();
 rebuildScene();

@@ -1,10 +1,11 @@
 // ==========================================
-// ガレージのカードの列。先頭が「いまの1台を保存」、その後に保存した自転車が並ぶ
+// ガレージのカードの列。未保存なら先頭に保存と上書き、その後に保存した自転車が並ぶ
 // ==========================================
 import { SLOT_KEYS, usedSlots } from './garage.js';
 
 export function createGarageStrip(root, { save, load, remove, onPickingChange }) {
   let shown = '';
+  let startOverwrite = () => {};
   let picking = false; // 上書きするカードを選んでいる途中か
 
   const button = (className, label, onClick) => {
@@ -62,6 +63,7 @@ export function createGarageStrip(root, { save, load, remove, onPickingChange })
   return {
     get picking() { return picking; },
     cancelPicking() { picking = false; },
+    startOverwrite: () => startOverwrite(),
     /** opened は最後に出した（保存した）1台。current が null なら、そこから手を加えた状態 */
     refresh({ slots, current, opened, revision, nameOf }, text) {
       if (current) picking = false;
@@ -70,18 +72,21 @@ export function createGarageStrip(root, { save, load, remove, onPickingChange })
       shown = key;
       const used = usedSlots(slots);
       const isFull = used.length === SLOT_KEYS.length;
-      const label = current ? text.saved : text.save;
-      const saveBtn = button('garage-save', label, () => save());
-      saveBtn.textContent = label;
-      saveBtn.dataset.icon = current ? '♥' : '♡';
-      saveBtn.disabled = Boolean(current);
-      const buttons = !current && isFull ? [] : [saveBtn]; // いっぱいなら、上書きだけを出す
+      const buttons = [];
+      if (!current && !isFull) {
+        const label = opened ? text.saveNew : text.save;
+        const saveBtn = button('garage-save', label, () => save());
+        saveBtn.textContent = label;
+        saveBtn.dataset.icon = opened ? '＋' : '♡';
+        buttons.push(saveBtn);
+      }
+      startOverwrite = () => {
+        if (picking) setPicking(false);
+        else if (opened) overwrite(opened, nameOf(slots[opened]), text);
+        else setPicking(true);
+      };
       if (!current && used.length) {
-        const overwriteBtn = button('garage-save', text.overwrite, () => {
-          if (picking) setPicking(false);
-          else if (opened) overwrite(opened, nameOf(slots[opened]), text);
-          else setPicking(true);
-        });
+        const overwriteBtn = button('garage-save', text.overwrite, startOverwrite);
         overwriteBtn.textContent = picking ? text.cancel : text.overwrite;
         overwriteBtn.dataset.icon = picking ? '✕' : '↻';
         buttons.push(overwriteBtn);
@@ -89,7 +94,7 @@ export function createGarageStrip(root, { save, load, remove, onPickingChange })
       const actions = document.createElement('div');
       actions.className = 'garage-actions';
       actions.append(...buttons);
-      root.replaceChildren(actions, ...used.map((slot) => createCard(slot, slots[slot], {
+      root.replaceChildren(...(buttons.length ? [actions] : []), ...used.map((slot) => createCard(slot, slots[slot], {
         isCurrent: slot === current,
         isEdited: !current && slot === opened,
         name: nameOf(slots[slot]),
