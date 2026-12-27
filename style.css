@@ -181,6 +181,13 @@ body {
   display: none;
 }
 
+/* 狭い画面だけで使う部品 */
+.stage-actions,
+.stage-stats,
+.mobile-dock {
+  display: none;
+}
+
 /* 右側 コントロールパネル (約30%) */
 .control-panel {
   width: 360px;
@@ -488,37 +495,30 @@ body {
 }
 
 @media (max-width: 700px) {
-  body {
-    overflow: auto;
-    overflow-x: hidden;
-  }
-
+  /* 画面全体はスクロールさせず、自転車を常に見せる */
   .app-container {
-    display: flex;
     flex-direction: column;
     width: 100%;
-    min-height: 100vh;
-    min-height: 100dvh;
-    height: auto;
   }
 
   .viewport-area {
-    flex: none;
+    flex: 1;
     width: 100%;
+    min-height: 0;
+  }
+
+  /* 詳細設定を開いている間は、下のパネルの中だけをスクロールする */
+  .details-open .viewport-area {
+    flex: none;
     height: clamp(240px, 42dvh, 390px);
-    min-height: 240px;
   }
 
-  .camera-gizmo {
-    top: 8px;
-    right: 8px;
-    width: 84px;
-    height: 84px;
-  }
-
-  #gizmo-canvas {
-    width: 84px;
-    height: 84px;
+  .camera-gizmo,
+  .details-open .mobile-dock,
+  .details-open .stage-stats,
+  body:not(.details-open) .hud-panel,
+  body:not(.details-open) .control-panel {
+    display: none;
   }
 
   .hud-panel {
@@ -544,9 +544,17 @@ body {
 
   .hud-warning {
     bottom: 8px;
+    width: max-content;
     max-width: calc(100% - 16px);
     white-space: normal;
     text-align: center;
+  }
+
+  /* 操作中は車輪に重ならないよう、上の余白に出す */
+  body:not(.details-open) .hud-warning {
+    top: calc(64px + env(safe-area-inset-top));
+    bottom: auto;
+    font-size: 11px;
   }
 
   .control-panel {
@@ -554,10 +562,11 @@ body {
     min-width: 0;
     max-width: none;
     height: auto;
-    flex: 1 0 auto;
+    flex: 1;
     border-left: 0;
     border-top: 1px solid var(--panel-border);
-    overflow: visible;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .panel-header {
@@ -598,6 +607,194 @@ body {
   .mem-load-btn,
   .mem-save-btn {
     min-height: 38px;
+  }
+
+  .stage-actions {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top));
+    right: 10px;
+    z-index: 11;
+    display: flex;
+    gap: 8px;
+  }
+
+  .stage-btn {
+    min-width: 44px;
+    height: 44px;
+    padding: 0 12px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 22px;
+    background: rgba(24, 27, 36, 0.82);
+    color: var(--text-main);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    touch-action: manipulation;
+  }
+
+  #stage-reset {
+    font-size: 22px;
+  }
+
+  body:not(.view-moved) #stage-reset,
+  .details-open #stage-reset,
+  .details-open #stage-share {
+    display: none;
+  }
+
+  .stage-stats {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 10px;
+    display: flex;
+    justify-content: center;
+    gap: 28px;
+    color: #1f2530;
+    pointer-events: none;
+  }
+
+  .stage-stats div {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .stage-stats dt {
+    font-size: 12px;
+  }
+
+  .stage-stats dd {
+    font-size: 18px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mobile-dock {
+    display: block;
+    flex: none;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    background: var(--panel-bg);
+    border-top: 1px solid var(--panel-border);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .mobile-dock button {
+    border: 0;
+    font: inherit;
+    color: var(--text-main);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .dock-stepper {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mobile-dock .dock-arrow {
+    flex: none;
+    width: 68px;
+    height: 68px;
+    border-radius: 16px;
+    background: #2a3040;
+    font-size: 22px;
+    touch-action: none;
+  }
+
+  .mobile-dock .dock-arrow:active {
+    background: var(--accent-hover);
+  }
+
+  .mobile-dock .dock-arrow[aria-disabled="true"] {
+    color: #5b6275;
+    background: #1f2431;
+  }
+
+  .dock-current {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 68px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    text-align: center;
+  }
+
+  .dock-value {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 21px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dock-note {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .dock-note:empty,
+  .dock-dots:empty {
+    display: none;
+  }
+
+  .dock-dots {
+    display: flex;
+    gap: 6px;
+  }
+
+  .dock-dots i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #4a5164;
+  }
+
+  .dock-dots i.current {
+    background: var(--accent);
+  }
+
+  /* 見た目は中段の文字のまま、タップすると端末の選択画面を開く */
+  .dock-brand {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    font-size: 16px;
+  }
+
+  .dock-brand:focus-visible {
+    opacity: 1;
+  }
+
+  .dock-targets {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .mobile-dock .dock-targets button {
+    flex: 1;
+    min-height: 44px;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .mobile-dock .dock-targets button[aria-pressed="true"] {
+    background: rgba(59, 130, 246, 0.22);
+    color: #fff;
   }
 }
 

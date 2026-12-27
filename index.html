@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>bIKe Fit Lab SL</title>
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="style.css" />
@@ -74,10 +74,40 @@
       <div id="hud-warning" class="hud-warning hidden">
         ⚠️ リーチオーバー / 関節の伸び切りを検出
       </div>
+
+      <!-- 狭い画面だけに出す、共有・詳細設定・主な計測値 -->
+      <div class="stage-actions">
+        <button type="button" id="stage-reset" class="stage-btn">⟲</button>
+        <button type="button" id="stage-share" class="stage-btn"></button>
+        <button type="button" id="stage-details" class="stage-btn" aria-expanded="false" aria-controls="control-panel">⋯</button>
+      </div>
+      <dl class="stage-stats">
+        <div><dt id="stage-drop-label"></dt><dd id="stage-drop"></dd></div>
+        <div><dt id="stage-torso-label"></dt><dd id="stage-torso"></dd></div>
+      </dl>
     </main>
 
+    <!-- 狭い画面の操作部: 下段で対象を選び、中段の矢印で変える -->
+    <section class="mobile-dock" id="mobile-dock">
+      <div class="dock-stepper">
+        <button type="button" class="dock-arrow" data-direction="-1">◀</button>
+        <div class="dock-current">
+          <div class="dock-value" id="dock-value" aria-live="polite"></div>
+          <div class="dock-note" id="dock-note"></div>
+          <div class="dock-dots" id="dock-dots" aria-hidden="true"></div>
+          <select class="dock-brand" id="dock-brand"></select>
+        </div>
+        <button type="button" class="dock-arrow" data-direction="1">▶</button>
+      </div>
+      <div class="dock-targets" role="group">
+        <button type="button" data-target="height"></button>
+        <button type="button" data-target="model"></button>
+        <button type="button" data-target="size"></button>
+      </div>
+    </section>
+
     <!-- 右側: コントロールパネル (約30%) -->
-    <aside class="control-panel">
+    <aside class="control-panel" id="control-panel">
       <header class="panel-header">
         <div class="panel-header-top">
           <div>

@@ -1,0 +1,44 @@
+// ==========================================
+// 矢印で選ぶときの「次の値」を決める計算（DOM に依存しない）
+// ==========================================
+
+/** サイズ名を小さい順に並べる。frames.json には L, M, S, XL のように大きさ順でないモデルもある */
+export function orderedSizeKeys(model) {
+  const { sizes } = model;
+  return Object.keys(sizes).sort((a, b) =>
+    sizes[a].stack - sizes[b].stack || sizes[a].reach - sizes[b].reach);
+}
+
+/** スタックとリーチが target に一番近いサイズ */
+export function nearestSizeKey(model, target) {
+  const distance = (key) =>
+    Math.hypot(model.sizes[key].stack - target.stack, model.sizes[key].reach - target.reach);
+  return orderedSizeKeys(model).reduce((best, key) => (distance(key) < distance(best) ? key : best));
+}
+
+/** 隣のサイズ。端ではその場にとどまる。一覧にないサイズ（カスタム）からは、一番近いサイズに移る */
+export function neighborSizeKey(model, sizeKey, direction, frame) {
+  const keys = orderedSizeKeys(model);
+  const index = keys.indexOf(sizeKey);
+  if (index < 0) return nearestSizeKey(model, frame);
+  return keys[Math.min(keys.length - 1, Math.max(0, index + direction))];
+}
+
+/** step の倍数にそろえながら1段階進める。1785 から +10 なら 1790 */
+export function stepValue(value, direction, { step, min, max }) {
+  const next = direction > 0
+    ? (Math.floor(value / step) + 1) * step
+    : (Math.ceil(value / step) - 1) * step;
+  return Math.min(max, Math.max(min, next));
+}
+
+/** 2つの姿の中間。数値だけを補間し、それ以外は行き先の値にする */
+export function lerpPose(from, to, t) {
+  return Object.fromEntries(Object.entries(to).map(([group, values]) => [
+    group,
+    Object.fromEntries(Object.entries(values).map(([key, value]) => {
+      const start = from[group][key];
+      return [key, Number.isFinite(value) && Number.isFinite(start) ? start + (value - start) * t : value];
+    })),
+  ]));
+}

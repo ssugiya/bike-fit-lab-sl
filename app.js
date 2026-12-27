@@ -29,6 +29,8 @@ import {
   changeCrankLength,
 } from './defaults.js';
 import { encodeShareParams, applyShareParams, LEGACY_RIDER } from './share.js';
+import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepValue, lerpPose } from './selection.js';
+import { createMobileDock } from './mobile-dock.js';
 
 const toVec3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
@@ -68,6 +70,32 @@ controls.target.set(150, 350, 0);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.update();
+
+// 狭い画面では、自転車とライダーの全身が収まる距離から見る。
+// 身長195cmまで入る固定の枠に合わせるので、身長を変えると伸び縮みがそのまま見える。
+const mobileQuery = window.matchMedia('(max-width: 700px)');
+const MOBILE_VIEW = { x: 90, y: 590, halfWidth: 880, halfHeight: 900, depth: 250 };
+let viewMoved = false;
+
+function resetView() {
+  viewMoved = false;
+  if (mobileQuery.matches) {
+    const { x, y, halfWidth, halfHeight, depth } = MOBILE_VIEW;
+    const tan = Math.tan(deg2rad(camera.fov / 2));
+    const distance = Math.max(halfWidth / (tan * camera.aspect), halfHeight / tan) + depth;
+    controls.target.set(x, y, 0);
+    camera.position.set(x, y + distance * 0.06, distance);
+  } else {
+    controls.target.set(150, 350, 0);
+    camera.position.set(150, 550, 3200);
+  }
+  controls.update();
+  document.body.classList.remove('view-moved');
+}
+controls.addEventListener('start', () => {
+  viewMoved = true;
+  document.body.classList.add('view-moved');
+});
 
 // ライティング（空と地面の色で、下向きの面も黒くつぶさない）
 scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa3ad, 1.7));
@@ -396,18 +424,56 @@ groundGroup.add(new THREE.GridHelper(GRID_HALF_SIZE * 2, 30, 0x5f7fb0, 0x98a2ae)
 // ==========================================
 // 4. ジオメトリ計算 & 3Dモデル再構築
 // ==========================================
-function rebuildScene() {
-  updateCrankNote();
+const copyPose = ({ frame, setup, rider }) => ({ frame: { ...frame }, setup: { ...setup }, rider: { ...rider } });
+const MORPH_MS = 220;
+const SPIN_AFTER_CHANGE_DEG = 720;
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let shownPose = null;   // いま画面に出ている姿
+let morph = null;       // 変形中の { from, to, start }
+let spinRemaining = 0;  // 変更後に漕ぐ残りの角度
+let fitOfState = null;  // state に対する判定
+let summary = { drop: 0, torsoAngle: 0 };
+let dock = null;
+
+/** state を変え、いま見えている姿から新しい姿へなめらかに変形させる */
+function morphTo(change) {
+  const from = shownPose;
+  change();
+  rebuildScene();
+  if (!from || reducedMotion.matches) return;
+  morph = { from, to: copyPose(state), start: performance.now() };
+  rebuildScene(from);
+  if (mobileQuery.matches) spinRemaining = SPIN_AFTER_CHANGE_DEG;
+}
+
+function updateMorph(now) {
+  if (!morph) return;
+  const t = Math.min(1, Math.max(0, (now - morph.start) / MORPH_MS));
+  const { from, to } = morph;
+  if (t === 1) morph = null;
+  rebuildScene(lerpPose(from, to, 1 - (1 - t) ** 3));
+}
+
+/**
+ * pose の姿を描く。省略すると state を描き、判定と画面の数値も更新する。
+ * 変形の途中では、判定と数値は行き先のものを保つ。
+ */
+function rebuildScene(pose = state) {
+  const isFinal = pose === state;
+  if (isFinal) {
+    morph = null;
+    updateCrankNote();
+  }
   disposeGroup(bikeGroup);
   disposeGroup(riderGroup);
 
-  const f = state.frame;
-  const s = state.setup;
-  const r = state.rider;
+  const f = pose.frame;
+  const s = pose.setup;
+  const r = pose.rider;
 
   // --- 座標計算 (BB = 0, 0, 0) ---
   const bike = computeBikeGeometry(f, s);
-  syncSliderUI('noseSetback', Math.round(bike.metrics.noseSetback), ' mm');
+  if (isFinal) syncSliderUI('noseSetback', Math.round(bike.metrics.noseSetback), ' mm');
   const BB = toVec3(bike.BB);
   const ST_top = toVec3(bike.ST_top);
   const dirST = ST_top.clone().sub(BB).normalize();
@@ -475,12 +541,10 @@ function rebuildScene() {
   // ==========================================
   // 5. ライダー簡易3Dモデル（上半身・腕IK）
   // ==========================================
-  if (r.torsoMode === 'auto') {
+  if (isFinal && r.torsoMode === 'auto') {
     r.torsoAngle = solveTorsoAngle(bike, s, r);
     syncSliderUI('torsoAngle', r.torsoAngle, '°');
   }
-  document.getElementById('inp-torsoAuto').checked = r.torsoMode === 'auto';
-  document.getElementById('hud-torso').textContent = `${Math.round(r.torsoAngle)}°`;
   const landmarks = computeRiderLandmarks(bike, s, r);
   const HipCenter = toVec3(landmarks.HipCenter);
   const ShoulderCenter = toVec3(landmarks.ShoulderCenter);
@@ -488,11 +552,10 @@ function rebuildScene() {
   const shoulderL = toVec3(landmarks.shoulderL);
   const elbowIK_R = { ...landmarks.elbowIK_R, C: toVec3(landmarks.elbowIK_R.C) };
   const elbowIK_L = { ...landmarks.elbowIK_L, C: toVec3(landmarks.elbowIK_L.C) };
-  const armOverreach = landmarks.armOverreach;
   const wristR = toVec3(landmarks.wristR);
   const wristL = toVec3(landmarks.wristL);
-  const armFlexionDeg = landmarks.elbowFlexionDeg;
-  const fit = evaluateJointFit(s, r, landmarks);
+  if (isFinal) fitOfState = evaluateJointFit(s, r, landmarks);
+  const fit = fitOfState;
   const armWarning = fit.items.find((i) => i.key === 'elbow').status === 'red';
 
   const armMat = armWarning ? MATS.warning : MATS.skin;
@@ -546,20 +609,22 @@ function rebuildScene() {
     );
   });
 
-  // HUD静的値更新
-  const dropMm = Math.round(Saddle.y - StemTip.y);
+  buildCrankAndLegs(landmarks, fit, s, r);
+  updatePedaling();
+  shownPose = copyPose(pose);
+  if (isFinal) updateHud(bike, fit);
+}
+
+/** 計測値と警告の表示を state に合わせる */
+function updateHud(bike, fit) {
+  const r = state.rider;
+  document.getElementById('inp-torsoAuto').checked = r.torsoMode === 'auto';
+  document.getElementById('hud-torso').textContent = `${Math.round(r.torsoAngle)}°`;
+  const dropMm = Math.round(bike.Saddle.y - bike.StemTip.y);
   const reachMm = Math.round(bike.metrics.noseToHoodX);
-  const elbowFlexDeg = Math.round(armFlexionDeg);
 
   document.getElementById('hud-drop').textContent = `${dropMm} mm`;
   document.getElementById('hud-reach').textContent = `${reachMm} mm`;
-
-  // const elbowEl = document.getElementById('hud-elbow');
-  // elbowEl.textContent = armOverreach ? '到達不能' : `${elbowFlexDeg}°`;
-  // elbowEl.className = 'hud-value ' + (
-  //   armWarning ? 'status-red' :
-  //   elbowFlexDeg >= 15 && elbowFlexDeg <= 35 ? 'status-green' : 'status-yellow'
-  // );
 
   const setHud = (id, item) => {
     const el = document.getElementById(id);
@@ -570,7 +635,7 @@ function rebuildScene() {
   setHud('hud-knee-min', fit.items.find((i) => i.key === 'kneeMin'));
   setHud('hud-hip-min', fit.items.find((i) => i.key === 'hipMin'));
   const elbowEl = document.getElementById('hud-elbow');
-  elbowEl.textContent = armOverreach ? getUnreachableText() : `${elbowFlexDeg}°`;
+  elbowEl.textContent = fit.armOverreach ? getUnreachableText() : `${Math.round(fit.elbowFlexDeg)}°`;
   elbowEl.className = `hud-value status-${fit.items.find((i) => i.key === 'elbow').status}`;
 
   const warnEl = document.getElementById('hud-warning');
@@ -584,9 +649,8 @@ function rebuildScene() {
     warnEl.classList.add('hidden');
   }
 
-
-  buildCrankAndLegs(landmarks, fit);
-  updatePedaling();
+  summary = { drop: dropMm, torsoAngle: Math.round(r.torsoAngle) };
+  dock?.refresh();
 }
 
 /** BBから +X へ伸びる、先細りのクランクアーム */
@@ -610,10 +674,9 @@ function spiderArmGeometry(angle, z) {
 }
 
 /** 寸法が変わったときだけ、クランクと脚のメッシュを作り直す */
-function buildCrankAndLegs(landmarks, fit) {
+function buildCrankAndLegs(landmarks, fit, s, r) {
   disposeGroup(crankLegGroup);
 
-  const s = state.setup;
   const { pedalOffsetZ } = landmarks;
   const crankInward = 55;
   const armZ = pedalOffsetZ - crankInward;
@@ -638,7 +701,7 @@ function buildCrankAndLegs(landmarks, fit) {
   crankset.add(chainring);
   crankLegGroup.add(crankset);
 
-  const footLength = computePedalingFrame(s, state.rider, landmarks, state.rider.crankAngle).footLength;
+  const footLength = computePedalingFrame(s, r, landmarks, state.rider.crankAngle).footLength;
   const legs = [landmarks.hipR, landmarks.hipL].map((hip) => {
     const meshes = {
       shorts: new THREE.Mesh(LIMBS.shorts, MATS.shorts),
@@ -653,7 +716,7 @@ function buildCrankAndLegs(landmarks, fit) {
     return { hip: toVec3(hip), ...meshes };
   });
 
-  pedalingContext = { landmarks, fit, crankset, legs };
+  pedalingContext = { landmarks, fit, crankset, legs, setup: s, rider: r };
 }
 
 /**
@@ -663,8 +726,8 @@ function updatePedaling() {
   if (!pedalingContext) return;
   invalidate();
 
-  const { landmarks, fit, crankset, legs } = pedalingContext;
-  const pedaling = computePedalingFrame(state.setup, state.rider, landmarks, state.rider.crankAngle);
+  const { landmarks, fit, crankset, legs, setup, rider } = pedalingContext;
+  const pedaling = computePedalingFrame(setup, rider, landmarks, state.rider.crankAngle);
   crankset.rotation.z = Math.atan2(pedaling.PedalR.y, pedaling.PedalR.x);
 
   const legWarning = pedaling.legOverreach || fit.items.some(
@@ -870,7 +933,7 @@ function syncSliderUI(id, value, unit) {
 }
 
 // ライダー体型
-bindSlider('height', state.rider, 'height', ' mm', (h) => {
+function applyHeight(h) {
   const derived = deriveFromHeight(h, state.setup.crankLength);
   Object.assign(state.rider, derived.rider);
   Object.assign(state.setup, derived.setup);
@@ -882,7 +945,8 @@ bindSlider('height', state.rider, 'height', ' mm', (h) => {
   syncSliderUI('forearmLength', state.rider.forearmLength, ' mm');
   syncSliderUI('torsoLength', state.rider.torsoLength, ' mm');
   syncSliderUI('saddleHeight', state.setup.saddleHeight, ' mm');
-});
+}
+bindSlider('height', state.rider, 'height', ' mm', applyHeight);
 bindSlider('inseam', state.rider, 'inseam', ' mm', (v) => {
   state.rider.thighLength = Math.round(v * 0.54);
   state.rider.shinLength = Math.round(v * 0.54);
@@ -951,9 +1015,14 @@ function updateCrankNote() {
   document.getElementById('crank-note').hidden = !geom || Number.isFinite(geom.crankLength);
 }
 
+// モデルを順に見ていく間、サイズ選びの基準にする寸法。サイズを選び直すまで保つので、
+// 何台見ても大きさが少しずつずれていかない
+let sizeAnchor = null;
+
 function applyFrameGeometry(model, sizeKey) {
   const geom = model?.sizes?.[sizeKey];
   if (!geom) return;
+  sizeAnchor = null;
   const { crankLength, ...frame } = geom;
   Object.assign(state.frame, frame, { name: `${model.brand} ${model.name} (${sizeKey})` });
   // 完成車の公表値があるサイズだけ反映。未掲載なら現在の設定を維持する。
@@ -976,7 +1045,7 @@ function populateFrameSizes(modelId, preferredSize = null) {
   const model = frameModels.find((m) => m.id === modelId);
   frameSizeSelect.innerHTML = '';
   if (!model) return;
-  const sizeKeys = Object.keys(model.sizes || {});
+  const sizeKeys = orderedSizeKeys(model);
   sizeKeys.forEach((sizeKey) => {
     const opt = document.createElement('option');
     opt.value = sizeKey;
@@ -1024,15 +1093,39 @@ async function loadFrames() {
   }
 }
 
-frameModelSelect.addEventListener('change', (e) => {
-  populateFrameSizes(e.target.value);
-});
+/** 直前の大きさに一番近いサイズで、モデルを切り替える */
+function selectModel(modelId) {
+  const model = frameModels.find((m) => m.id === modelId);
+  if (!model) return;
+  const anchor = sizeAnchor ?? { stack: state.frame.stack, reach: state.frame.reach };
+  morphTo(() => {
+    frameModelSelect.value = modelId;
+    populateFrameSizes(modelId, nearestSizeKey(model, anchor));
+  });
+  sizeAnchor = anchor;
+}
+
+function selectSize(sizeKey) {
+  const model = frameModels.find((m) => m.id === frameModelSelect.value);
+  if (!model?.sizes[sizeKey]) return;
+  morphTo(() => {
+    frameSizeSelect.value = sizeKey;
+    applyFrameGeometry(model, sizeKey);
+  });
+}
+
+function setHeight(height) {
+  morphTo(() => {
+    state.rider.height = height;
+    syncSliderUI('height', height, ' mm');
+    applyHeight(height);
+  });
+}
+
+frameModelSelect.addEventListener('change', (e) => selectModel(e.target.value));
 
 frameSizeSelect.addEventListener('change', (e) => {
-  const sizeKey = e.target.value;
-  if (sizeKey === 'custom') return;
-  const model = frameModels.find((m) => m.id === frameModelSelect.value);
-  if (model) applyFrameGeometry(model, sizeKey);
+  selectSize(e.target.value);
 });
 
 /** 色の入力欄を state に合わせる。2色目は塗り分けのときだけ表示する */
@@ -1060,6 +1153,7 @@ Object.keys(DEFAULT_COLORS).forEach((key) => {
 
 const markCustom = () => {
   frameSizeSelect.value = 'custom';
+  sizeAnchor = null;
 };
 bindSlider('stack', state.frame, 'stack', ' mm', markCustom);
 bindSlider('reach', state.frame, 'reach', ' mm', markCustom);
@@ -1101,13 +1195,18 @@ document.getElementById('inp-crankLength').addEventListener('input', (e) => {
 });
 bindSlider('rimHeight', state.setup, 'rimHeight', ' mm');
 
-// リサイズ対応
-window.addEventListener('resize', () => {
-  camera.aspect = container.clientWidth / container.clientHeight;
+// リサイズ対応（画面の大きさは変わらず、3D表示の枠だけが変わることもある）
+new ResizeObserver(() => {
+  const { clientWidth, clientHeight } = container;
+  if (!clientWidth || !clientHeight) return;
+  camera.aspect = clientWidth / clientHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setSize(clientWidth, clientHeight);
+  if (mobileQuery.matches && !viewMoved) resetView();
+  renderer.render(scene, camera); // 大きさを変えると絵が消えるので、すぐに描き直す
   invalidate();
-});
+}).observe(container);
+mobileQuery.addEventListener('change', resetView);
 
 // ==========================================
 // 8. アニメーションループ (80 RPM = 480 deg/sec)
@@ -1119,8 +1218,12 @@ function animate(now = performance.now()) {
   const dt = Math.min(0.1, (now - lastTime) / 1000);
   lastTime = now;
 
-  if (state.rider.autoRotate) {
-    state.rider.crankAngle = (state.rider.crankAngle + 480 * dt) % 360;
+  updateMorph(now);
+
+  if (state.rider.autoRotate || spinRemaining > 0) {
+    const turn = state.rider.autoRotate ? 480 * dt : Math.min(480 * dt, spinRemaining);
+    spinRemaining = Math.max(0, spinRemaining - turn);
+    state.rider.crankAngle = (state.rider.crankAngle + turn) % 360;
     document.getElementById('inp-crankAngle').value = state.rider.crankAngle;
     document.getElementById('val-crankAngle').textContent = `${Math.round(state.rider.crankAngle)}°`;
     updatePedaling();
@@ -1236,7 +1339,7 @@ document.querySelectorAll('.mem-save-btn').forEach((btn) => {
   btn.addEventListener('click', () => saveMemorySlot(btn.dataset.slot));
 });
 document.querySelectorAll('.mem-load-btn').forEach((btn) => {
-  btn.addEventListener('click', () => loadMemorySlot(btn.dataset.slot));
+  btn.addEventListener('click', () => morphTo(() => loadMemorySlot(btn.dataset.slot)));
 });
 
 // 数字キー 1〜6 でメモリー呼び出し（Shift + 1〜6 で保存）
@@ -1251,7 +1354,7 @@ window.addEventListener('keydown', (e) => {
   if (e.shiftKey) {
     saveMemorySlot(slot);
   } else {
-    loadMemorySlot(slot);
+    morphTo(() => loadMemorySlot(slot));
   }
 });
 
@@ -1267,10 +1370,12 @@ try {
 const hudPanelEl = document.getElementById('hud-panel');
 const hudToggleBtn = document.getElementById('hud-toggle');
 if (hudPanelEl && hudToggleBtn) {
-  hudToggleBtn.addEventListener('click', () => {
+  const toggleHud = () => {
     const collapsed = hudPanelEl.classList.toggle('collapsed');
     hudToggleBtn.textContent = collapsed ? '+' : '−';
-  });
+  };
+  hudToggleBtn.addEventListener('click', toggleHud);
+  if (mobileQuery.matches) toggleHud(); // 狭い画面では自転車を隠さないよう、畳んでおく
 }
 
 // 共有URLの生成 & 読み込み
@@ -1319,6 +1424,46 @@ if (shareBtn) {
     }
   });
 }
+
+// 狭い画面用の操作部。値の変更は、スライダーやプルダウンと同じ関数を通す
+const heightInput = document.getElementById('inp-height');
+const heightRange = { step: 10, min: Number(heightInput.min), max: Number(heightInput.max) };
+const currentModel = () => frameModels.find((m) => m.id === frameModelSelect.value);
+dock = createMobileDock({
+  getView() {
+    const model = currentModel();
+    return {
+      ...summary,
+      height: state.rider.height,
+      heightRange,
+      model,
+      modelIndex: frameModels.indexOf(model),
+      models: frameModels,
+      sizeKey: frameSizeSelect.value,
+      sizeKeys: model ? orderedSizeKeys(model) : [],
+    };
+  },
+  step: {
+    height(direction) {
+      const next = stepValue(state.rider.height, direction, heightRange);
+      if (next !== state.rider.height) setHeight(next);
+    },
+    model(direction) {
+      const index = frameModels.indexOf(currentModel());
+      if (index < 0) return;
+      selectModel(frameModels[(index + direction + frameModels.length) % frameModels.length].id);
+    },
+    size(direction) {
+      const model = currentModel();
+      if (!model) return;
+      const next = neighborSizeKey(model, frameSizeSelect.value, direction, state.frame);
+      if (next !== frameSizeSelect.value) selectSize(next);
+    },
+  },
+  selectModel,
+  resetView,
+  getShareUrl: buildShareUrl,
+});
 
 // サイズ別の初期値を適用した後で共有URLの手動設定を復元する。
 loadFrames().then(applyUrlParams);

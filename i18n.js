@@ -742,6 +742,25 @@ const DICT = {
   },
 };
 
+// 狭い画面の操作部で使う短い言葉
+const DOCK_TEXT = {
+  ja: { model: 'モデル', size: 'サイズ', share: '共有', copied: 'コピー済', details: '詳細設定', close: '閉じる', resetView: '視点を戻す', previous: '前へ', next: '次へ', chooseBrand: 'ブランドを選ぶ', custom: 'カスタム', drop: '落差', torso: '前傾' },
+  en: { model: 'Model', size: 'Size', share: 'Share', copied: 'Copied', details: 'Details', close: 'Close', resetView: 'Reset view', previous: 'Previous', next: 'Next', chooseBrand: 'Choose brand', custom: 'Custom', drop: 'Drop', torso: 'Torso' },
+  fr: { model: 'Modèle', size: 'Taille', share: 'Partager', copied: 'Copié', details: 'Détails', close: 'Fermer', resetView: 'Recentrer la vue', previous: 'Précédent', next: 'Suivant', chooseBrand: 'Choisir la marque', custom: 'Personnalisé', drop: 'Dénivelé', torso: 'Buste' },
+  it: { model: 'Modello', size: 'Taglia', share: 'Condividi', copied: 'Copiato', details: 'Dettagli', close: 'Chiudi', resetView: 'Ripristina vista', previous: 'Precedente', next: 'Successivo', chooseBrand: 'Scegli il marchio', custom: 'Personalizzata', drop: 'Dislivello', torso: 'Busto' },
+  es: { model: 'Modelo', size: 'Talla', share: 'Compartir', copied: 'Copiado', details: 'Detalles', close: 'Cerrar', resetView: 'Restablecer vista', previous: 'Anterior', next: 'Siguiente', chooseBrand: 'Elegir marca', custom: 'Personalizada', drop: 'Desnivel', torso: 'Torso' },
+  de: { model: 'Modell', size: 'Größe', share: 'Teilen', copied: 'Kopiert', details: 'Details', close: 'Schließen', resetView: 'Ansicht zurücksetzen', previous: 'Zurück', next: 'Weiter', chooseBrand: 'Marke wählen', custom: 'Benutzerdefiniert', drop: 'Überhöhung', torso: 'Rumpf' },
+  nl: { model: 'Model', size: 'Maat', share: 'Delen', copied: 'Gekopieerd', details: 'Details', close: 'Sluiten', resetView: 'Weergave herstellen', previous: 'Vorige', next: 'Volgende', chooseBrand: 'Merk kiezen', custom: 'Aangepast', drop: 'Drop', torso: 'Romp' },
+  'zh-CN': { model: '车型', size: '尺寸', share: '分享', copied: '已复制', details: '详细设置', close: '关闭', resetView: '重置视角', previous: '上一个', next: '下一个', chooseBrand: '选择品牌', custom: '自定义', drop: '落差', torso: '前倾' },
+  'zh-TW': { model: '車型', size: '尺寸', share: '分享', copied: '已複製', details: '詳細設定', close: '關閉', resetView: '重設視角', previous: '上一個', next: '下一個', chooseBrand: '選擇品牌', custom: '自訂', drop: '落差', torso: '前傾' },
+  ko: { model: '모델', size: '사이즈', share: '공유', copied: '복사됨', details: '상세 설정', close: '닫기', resetView: '시점 초기화', previous: '이전', next: '다음', chooseBrand: '브랜드 선택', custom: '사용자 지정', drop: '낙차', torso: '상체' },
+};
+
+export function getDockText() {
+  const lang = document.documentElement.lang;
+  return { height: (DICT[lang] || DICT.en).labels.height, ...(DOCK_TEXT[lang] || DOCK_TEXT.en) };
+}
+
 const setText = (selector, text) => {
   const el = document.querySelector(selector);
   if (el && text) el.textContent = text;

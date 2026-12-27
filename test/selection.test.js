@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { models } from './helpers.js';
+import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepValue, lerpPose } from '../selection.js';
+
+const tarmac = models.find((m) => m.id === 'tarmac_sl8');
+
+test('どのモデルも、矢印を押し続けると全サイズを小さい順に通る', () => {
+  for (const model of models) {
+    const keys = orderedSizeKeys(model);
+    const visited = [keys[0]];
+    for (let i = 1; i < keys.length; i++) visited.push(neighborSizeKey(model, visited.at(-1), 1));
+    assert.deepEqual([...visited].sort(), Object.keys(model.sizes).sort(), model.id);
+    const stacks = visited.map((key) => model.sizes[key].stack);
+    assert.deepEqual(stacks, [...stacks].sort((a, b) => a - b), model.id);
+  }
+});
+
+test('サイズの両端ではとどまる', () => {
+  assert.equal(neighborSizeKey(tarmac, '44', -1), '44');
+  assert.equal(neighborSizeKey(tarmac, '61', 1), '61');
+});
+
+test('カスタムからは一番近いサイズに移る', () => {
+  assert.equal(neighborSizeKey(tarmac, 'custom', 1, { stack: 546, reach: 385 }), '54');
+});
+
+test('自分自身の寸法に一番近いサイズは、同じ寸法のサイズになる', () => {
+  for (const model of models) {
+    for (const geometry of Object.values(model.sizes)) {
+      const { stack, reach } = model.sizes[nearestSizeKey(model, geometry)];
+      assert.deepEqual([stack, reach], [geometry.stack, geometry.reach], model.id);
+    }
+  }
+});
+
+test('身長は1cm単位にそろい、範囲を越えない', () => {
+  const range = { step: 10, min: 1500, max: 1950 };
+  assert.equal(stepValue(1780, 1, range), 1790);
+  assert.equal(stepValue(1785, 1, range), 1790);
+  assert.equal(stepValue(1785, -1, range), 1780);
+  assert.equal(stepValue(1950, 1, range), 1950);
+  assert.equal(stepValue(1500, -1, range), 1500);
+});
+
+test('姿の補間は数値だけを混ぜ、文字列は行き先に合わせる', () => {
+  const from = { setup: { stemLength: 100, gripMode: 'hoods' } };
+  const to = { setup: { stemLength: 120, gripMode: 'drops' } };
+  assert.deepEqual(lerpPose(from, to, 0.5), { setup: { stemLength: 110, gripMode: 'drops' } });
+  assert.deepEqual(lerpPose(from, to, 1), to);
+});
