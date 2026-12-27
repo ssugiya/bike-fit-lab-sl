@@ -15,6 +15,8 @@ const BAR_HINTS = { stemLength: ['closer', 'farther'], spacerHeight: ['lower', '
 const REPEAT_DELAY_MS = 380;
 const REPEAT_INTERVAL_MS = 130;
 const TOAST_MS = 1800;
+const HINT_MS = 4000;
+const SORT_HINT_KEY = 'bikeFitSortHint_v1';
 const SAME_WIDTH_MM = 10; // 肩幅との差がこれ以下なら、同じくらいとみなす
 const DETAILS_STORAGE_KEY = 'bikeFitDetailsOpen_v1';
 const CLOSE_UPS = ['saddle', 'setback', 'bar', 'pedal', 'lean', 'hands', 'handleWidth']; // カメラが寄る項目
@@ -45,7 +47,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   let toastTimer = 0;
   const renameBtn = byId('dock-rename');
   const garageStripEl = byId('garage-strip');
-  const garageStrip = createGarageStrip(garageStripEl, { ...garage, onPickingChange: () => refresh() });
+  const garageStrip = createGarageStrip(garageStripEl, { ...garage, onPickingChange: () => refresh(), onSortEnd: () => refresh() });
   const colorEditorEl = byId('color-editor');
   const colorEditor = createColorEditor(colorEditorEl, {
     setColor,
@@ -368,13 +370,29 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     onFocus(focusKey());
     refresh();
   }
-  garageBtn.addEventListener('click', toggleGarage);
+  garageBtn.addEventListener('click', () => {
+    toggleGarage();
+    if (target === 'garage') hintSorting();
+  });
 
-  function showToast(message) {
+  /** 長押しは見ただけでは気づけないので、2台以上あるガレージを初めて開いたときに一度だけ知らせる */
+  function hintSorting() {
+    if (usedSlots(getView().garage.slots).length < 2) return;
+    try {
+      if (localStorage.getItem(SORT_HINT_KEY)) return;
+      localStorage.setItem(SORT_HINT_KEY, '1');
+    } catch {
+      return; // 覚えておけない環境では、毎回出るのを避けて出さない
+    }
+    const text = getDockText();
+    showToast(window.matchMedia('(pointer: coarse)').matches ? text.holdToSort : text.dragToSort, HINT_MS);
+  }
+
+  function showToast(message, duration = TOAST_MS) {
     toastEl.textContent = message;
     toastEl.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toastEl.hidden = true; }, TOAST_MS);
+    toastTimer = setTimeout(() => { toastEl.hidden = true; }, duration);
   }
 
   // 迷わず保存できるときは1回で済ませる。上書きか追加かを選ぶ必要があれば、ガレージを開いて選んでもらう

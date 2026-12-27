@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SLOT_KEYS, cleanName, findSlot, freeSlot, isSameSetup, nextSlot } from '../garage.js';
+import { SLOT_KEYS, cleanName, findSlot, freeSlot, isSameSetup, moveSlot, nextSlot } from '../garage.js';
 
 const bike = (height, extra = {}) => ({
   frameColor: '#ffffff', frameSize: '54', rider: { height, crankAngle: 0 }, setup: { stemLength: 100 }, ...extra,
@@ -44,4 +44,17 @@ test('名前は前後の空白を除いて24文字までにし、空ならモデ
 
 test('名前を付けても、同じ設定と見分ける', () => {
   assert.equal(findSlot({ 2: bike(1780, { name: '通勤用' }) }, bike(1780)), '2');
+});
+
+test('並べ替えると空きを詰め、どの1台がどこへ移ったか分かる', () => {
+  const slots = { 1: bike(1), 4: bike(4), 6: bike(6) };
+  const heights = ({ slots: s }) => Object.values(s).map((b) => b.rider.height);
+  const toRight = moveSlot(slots, '1', 2);
+  assert.deepEqual(Object.keys(toRight.slots), ['1', '2', '3']);
+  assert.deepEqual(heights(toRight), [4, 6, 1]);
+  assert.deepEqual(toRight.slotOf, { 1: '3', 4: '1', 6: '2' });
+  assert.deepEqual(heights(moveSlot(slots, '6', 0)), [6, 1, 4]);
+  assert.deepEqual(heights(moveSlot(slots, '4', 1)), [1, 4, 6]);
+  assert.deepEqual(heights(moveSlot(slots, '2', 0)), [1, 4, 6]); // ない場所を指しても失わない
+  assert.deepEqual(Object.keys(slots), ['1', '4', '6']);
 });

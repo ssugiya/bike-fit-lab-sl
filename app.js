@@ -35,7 +35,7 @@ import {
 import { encodeShareParams, applyShareParams, LEGACY_RIDER } from './share.js';
 import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepLean, stepValue, shiftValue, lerpPose, WHEELS, nextWheel, wheelIndex } from './selection.js';
 import { PALETTES, describePalette, luminance, randomColors } from './palettes.js';
-import { cleanName, findSlot, freeSlot, nextSlot, usedSlots } from './garage.js';
+import { cleanName, findSlot, freeSlot, moveSlot, nextSlot, usedSlots } from './garage.js';
 import { BRIEF_GHOST, createGhost } from './ghost.js';
 import { findSmallerSize } from './crank-advice.js';
 import { createHistory } from './history.js';
@@ -1794,6 +1794,15 @@ function removeMemorySlot(slot) {
   dock.refresh();
 }
 
+/** 1台を左から index 番目へ移す */
+function moveMemorySlot(slot, index) {
+  const moved = moveSlot(memorySlots, slot, index);
+  memorySlots = moved.slots;
+  openedSlot = moved.slotOf[openedSlot] ?? null;
+  storeMemorySlots();
+  dock.refresh();
+}
+
 /** ガレージから1台を出す。画像がない以前の保存データには、変形が終わってから画像を付ける */
 function openMemorySlot(slot) {
   morphTo(() => loadMemorySlot(slot));
@@ -2102,6 +2111,7 @@ dock = createMobileDock({
     load: openMemorySlot,
     remove: removeMemorySlot,
     rename: renameMemorySlot,
+    move: moveMemorySlot,
   },
   flashPart(key) { flash = { key, startedAt: performance.now() }; },
   undo,

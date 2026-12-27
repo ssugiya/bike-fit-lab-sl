@@ -34,6 +34,19 @@ export const freeSlot = (slots) => SLOT_KEYS.find((slot) => !slots[slot]) ?? nul
 export const findSlot = (slots, snapshot) =>
   usedSlots(slots).find((slot) => isSameSetup(slots[slot], snapshot)) ?? null;
 
+/**
+ * slot の1台を左から index 番目（0 から）へ移した並び。次に保存する1台が右端に入るよう、空きは詰める。
+ * slotOf は移す前の場所から、移した後の場所を引く表
+ */
+export function moveSlot(slots, slot, index) {
+  const order = usedSlots(slots).filter((key) => key !== slot);
+  if (slots[slot]) order.splice(index, 0, slot);
+  return {
+    slots: Object.fromEntries(order.map((key, i) => [SLOT_KEYS[i], slots[key]])),
+    slotOf: Object.fromEntries(order.map((key, i) => [key, SLOT_KEYS[i]])),
+  };
+}
+
 /** 隣の1台。端では反対側へ回り、保存していない姿からは端に移る。1台もなければ null */
 export function nextSlot(slots, current, direction) {
   const used = usedSlots(slots);

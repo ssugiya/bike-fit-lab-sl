@@ -693,6 +693,35 @@ body:not(.view-moved) #stage-reset {
   flex: none;
 }
 
+/* 並べ替え。つかんだカードは指につき、ほかのカードがよける */
+.garage-strip.sorting .garage-card {
+  transition: transform 0.16s ease-out;
+}
+
+.garage-strip.sorting .garage-card.lifted {
+  z-index: 2;
+  transition: none;
+  cursor: grabbing;
+}
+
+.garage-strip.sorting .garage-card.settling {
+  transition: transform 0.16s ease-out;
+}
+
+.garage-card.lifted .garage-open {
+  filter: drop-shadow(0 3px 5px rgba(24, 27, 36, 0.55));
+}
+
+.garage-card.lifted .garage-remove {
+  visibility: hidden;
+}
+
+.garage-card {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .garage-save,
 .garage-open {
   flex: none;

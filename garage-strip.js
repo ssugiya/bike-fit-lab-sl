@@ -2,11 +2,22 @@
 // ガレージのカードの列。未保存なら先頭に保存と上書き、その後に保存した自転車が並ぶ
 // ==========================================
 import { SLOT_KEYS, usedSlots } from './garage.js';
+import { createGarageSort } from './garage-sort.js';
 
-export function createGarageStrip(root, { save, load, remove, onPickingChange }) {
+export function createGarageStrip(root, { save, load, remove, move, onPickingChange, onSortEnd }) {
   let shown = '';
   let startOverwrite = () => {};
   let picking = false; // 上書きするカードを選んでいる途中か
+  let keepScroll = false; // 並べ替えた直後は、列を動かさない
+
+  const sort = createGarageSort(root, {
+    canSort: () => !picking && root.querySelectorAll('.garage-card').length > 1,
+    onMove(slot, index) {
+      keepScroll = true;
+      move(slot, index);
+    },
+    onEnd: onSortEnd,
+  });
 
   const button = (className, label, onClick) => {
     const btn = document.createElement('button');
@@ -31,6 +42,7 @@ export function createGarageStrip(root, { save, load, remove, onPickingChange })
   function createCard(slot, saved, { isCurrent, isEdited, name, text }) {
     const card = document.createElement('div');
     card.className = 'garage-card';
+    card.dataset.slot = slot;
     const open = button('garage-open', name, () => (picking ? overwrite(slot, name, text) : load(slot)));
     open.setAttribute('aria-pressed', String(isCurrent));
     open.classList.toggle('edited', isEdited);
@@ -66,6 +78,7 @@ export function createGarageStrip(root, { save, load, remove, onPickingChange })
     startOverwrite: () => startOverwrite(),
     /** opened は最後に出した（保存した）1台。current が null なら、そこから手を加えた状態 */
     refresh({ slots, current, opened, revision, nameOf }, text) {
+      if (sort.active) return; // 動かしている間は作り直さない。終わったら onSortEnd で呼ばれる
       if (current) picking = false;
       const key = [revision, current, opened, picking, text.overwrite, text.save].join();
       if (key === shown) return;
@@ -100,7 +113,8 @@ export function createGarageStrip(root, { save, load, remove, onPickingChange })
         name: nameOf(slots[slot]),
         text,
       })));
-      root.querySelector('[aria-pressed="true"], .edited')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (!keepScroll) root.querySelector('[aria-pressed="true"], .edited')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      keepScroll = false;
     },
   };
 }
