@@ -1,0 +1,144 @@
+// ==========================================
+// 配色セットと「おまかせ」の配色（DOM に依存しない）
+// ==========================================
+import { DEFAULT_COLORS } from './defaults.js';
+
+const palette = (name, frameColorMode, colors) => ({ name, frameColorMode, colors: { ...DEFAULT_COLORS, ...colors } });
+
+/** 最初の2つは、起動時に出るニュートラルバイクの色 */
+export const PALETTES = [
+  palette('Neutral Yellow', 'solid', {}),
+  palette('Neutral Blue', 'solid', { frameColor: '#0085ca', logoColor: '#ffffff' }),
+  palette('Stealth', 'solid', {
+    frameColor: '#25272b', logoColor: '#8d939c', barTapeColor: '#1b1c1f', helmetColor: '#2b2d31',
+    jerseyColor: '#3a3d43', shortsColor: '#1f2125', sockColor: '#2b2d31', shoeColor: '#1b1c1f',
+  }),
+  palette('Snow', 'solid', {
+    frameColor: '#f4f5f6', logoColor: '#1f2937', barTapeColor: '#f4f5f6', helmetColor: '#f4f5f6',
+    jerseyColor: '#dfe5ea', shortsColor: '#27303d', sockColor: '#ffffff', shoeColor: '#f4f5f6',
+  }),
+  palette('Cherry', 'solid', {
+    frameColor: '#c8102e', logoColor: '#ffffff', barTapeColor: '#f4f5f6', helmetColor: '#c8102e',
+    jerseyColor: '#f1ede6', shortsColor: '#1f2125', sockColor: '#c8102e', shoeColor: '#f4f5f6',
+  }),
+  palette('Celeste', 'solid', {
+    frameColor: '#7fd1c1', logoColor: '#17313a', barTapeColor: '#1f2328', helmetColor: '#f4f5f6',
+    jerseyColor: '#17455c', shortsColor: '#1c2a35', sockColor: '#7fd1c1', shoeColor: '#f4f5f6',
+  }),
+  // ここから Seventies までは、名車や往年のチームを思わせる色。商標を避けるため、社名やチーム名は付けない
+  palette('Copper', 'solid', {
+    frameColor: '#b5633a', logoColor: '#f7ead7', barTapeColor: '#5a3422', helmetColor: '#f7ead7',
+    jerseyColor: '#7c2f2a', shortsColor: '#2a2220', sockColor: '#f7ead7', shoeColor: '#5a3422',
+  }),
+  palette('Vintage Orange', 'solid', {
+    frameColor: '#f26a1b', logoColor: '#17243f', barTapeColor: '#1b1c1f', helmetColor: '#f4f5f6',
+    jerseyColor: '#f26a1b', shortsColor: '#1b1c1f', sockColor: '#ffffff', shoeColor: '#1b1c1f',
+  }),
+  palette('Azzurro', 'solid', {
+    frameColor: '#1550c0', logoColor: '#ffffff', barTapeColor: '#f4f5f6', helmetColor: '#f4f5f6',
+    jerseyColor: '#1550c0', shortsColor: '#1b1f2a', sockColor: '#ffffff', shoeColor: '#1b1c1f',
+  }),
+  palette('Rubino', 'solid', {
+    frameColor: '#8e1023', logoColor: '#e2bd6a', barTapeColor: '#1b1c1f', helmetColor: '#f4f5f6',
+    jerseyColor: '#8e1023', shortsColor: '#1f1a1c', sockColor: '#e2bd6a', shoeColor: '#f4f5f6',
+  }),
+  palette('Rosso Nero', 'horizontal', {
+    frameColor: '#d3121f', frameColor2: '#17181b', logoColor: '#ffffff', barTapeColor: '#17181b', helmetColor: '#17181b',
+    jerseyColor: '#d3121f', shortsColor: '#17181b', sockColor: '#f4f5f6', shoeColor: '#d3121f',
+  }),
+  palette('Magenta', 'horizontal', {
+    frameColor: '#e20074', frameColor2: '#f4f5f6', logoColor: '#ffffff', barTapeColor: '#f4f5f6', helmetColor: '#f4f5f6',
+    jerseyColor: '#e20074', shortsColor: '#1f2125', sockColor: '#ffffff', shoeColor: '#f4f5f6',
+  }),
+  palette('Lime', 'solid', {
+    frameColor: '#5fc21e', logoColor: '#14301a', barTapeColor: '#f4f5f6', helmetColor: '#5fc21e',
+    jerseyColor: '#f4f5f6', shortsColor: '#17452a', sockColor: '#5fc21e', shoeColor: '#f4f5f6',
+  }),
+  palette('Bumblebee', 'vertical', {
+    frameColor: '#1c1d20', frameColor2: '#ffc915', logoColor: '#ffc915', barTapeColor: '#1c1d20', helmetColor: '#ffc915',
+    jerseyColor: '#ffc915', shortsColor: '#1c1d20', sockColor: '#1c1d20', shoeColor: '#1c1d20',
+  }),
+  palette('Seventies', 'vertical', {
+    frameColor: '#c3141d', frameColor2: '#17181b', logoColor: '#ffd02e', barTapeColor: '#17181b', helmetColor: '#f4f5f6',
+    jerseyColor: '#ffd02e', shortsColor: '#17181b', sockColor: '#ffffff', shoeColor: '#17181b',
+  }),
+  palette('Sunset', 'horizontal', {
+    frameColor: '#ff6b35', frameColor2: '#6a2c70', logoColor: '#2b1230', barTapeColor: '#6a2c70', helmetColor: '#ff6b35',
+    jerseyColor: '#b83b5e', shortsColor: '#33203b', sockColor: '#f9b572', shoeColor: '#33203b',
+  }),
+  palette('Forest', 'vertical', {
+    frameColor: '#2f5d43', frameColor2: '#c9b48a', logoColor: '#c9b48a', barTapeColor: '#7a4b2a', helmetColor: '#efe8d8',
+    jerseyColor: '#8a9a5b', shortsColor: '#2d352f', sockColor: '#efe8d8', shoeColor: '#7a4b2a',
+  }),
+  palette('Sakura', 'horizontal', {
+    frameColor: '#f3a6bd', frameColor2: '#ffffff', logoColor: '#7a2f49', barTapeColor: '#ffffff', helmetColor: '#ffffff',
+    jerseyColor: '#d96c8f', shortsColor: '#3a3342', sockColor: '#f3a6bd', shoeColor: '#ffffff',
+  }),
+  palette('Midnight', 'vertical', {
+    frameColor: '#1d2b64', frameColor2: '#4fc3f7', logoColor: '#4fc3f7', barTapeColor: '#16181d', helmetColor: '#1d2b64',
+    jerseyColor: '#2d6cdf', shortsColor: '#141a33', sockColor: '#4fc3f7', shoeColor: '#f4f5f6',
+  }),
+  palette('Neon', 'solid', {
+    frameColor: '#23262b', logoColor: '#d7ff3e', barTapeColor: '#d7ff3e', helmetColor: '#d7ff3e',
+    jerseyColor: '#ff3d81', shortsColor: '#1b1d21', sockColor: '#d7ff3e', shoeColor: '#23262b',
+  }),
+  palette('Grape', 'vertical', {
+    frameColor: '#6b3fa0', frameColor2: '#2a1a40', logoColor: '#ffffff', barTapeColor: '#2a1a40', helmetColor: '#f4f5f6',
+    jerseyColor: '#e0b3ff', shortsColor: '#2a1a40', sockColor: '#6b3fa0', shoeColor: '#f4f5f6',
+  }),
+];
+
+/** いまの色と同じ配色セットの番号。なければ -1。単色のときは、見えない2色目の違いを無視する */
+export function findPalette({ frameColorMode, ...colors }) {
+  return PALETTES.findIndex((p) => p.frameColorMode === frameColorMode
+    && Object.keys(DEFAULT_COLORS).every((key) =>
+      colors[key].toLowerCase() === p.colors[key] || (key === 'frameColor2' && frameColorMode === 'solid')));
+}
+
+function hslToHex(h, s, l) {
+  const a = s * Math.min(l, 1 - l);
+  const channel = (n) => {
+    const k = (n + h / 30) % 12;
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0');
+  };
+  return `#${channel(0)}${channel(8)}${channel(4)}`;
+}
+
+/** WCAG の相対輝度 (0〜1) */
+export function luminance(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * まとまりのある配色を作る。主役の色と差し色の2色に絞り、残りは白か黒に近い色にする
+ */
+export function randomColors(random = Math.random) {
+  const pick = (items) => items[Math.floor(random() * items.length)];
+  const hue = random() * 360;
+  const accentHue = (hue + pick([0, 30, 150, 180, 210])) % 360;
+  const main = hslToHex(hue, 0.5 + random() * 0.3, 0.38 + random() * 0.24);
+  const accent = hslToHex(accentHue, 0.35 + random() * 0.3, 0.45 + random() * 0.25);
+  const dark = hslToHex(hue, 0.18, 0.14);
+  const white = '#f4f5f6';
+
+  const frameColor = pick([main, main, main, dark, white]);
+  const frameColorMode = pick(['solid', 'solid', 'vertical', 'horizontal']);
+  return {
+    frameColorMode,
+    colors: {
+      frameColor,
+      frameColor2: pick([accent, dark, white].filter((c) => c !== frameColor)),
+      logoColor: luminance(frameColor) > 0.3 ? dark : white,
+      barTapeColor: pick([dark, dark, white, accent]),
+      helmetColor: pick([white, dark, main, accent]),
+      jerseyColor: frameColor === main ? pick([accent, white, main]) : main,
+      shortsColor: dark,
+      sockColor: pick([white, accent, main]),
+      shoeColor: pick([white, dark]),
+    },
+  };
+}

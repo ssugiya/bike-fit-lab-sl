@@ -34,6 +34,7 @@ import {
 } from './defaults.js';
 import { encodeShareParams, applyShareParams, LEGACY_RIDER } from './share.js';
 import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepValue, shiftValue, lerpPose } from './selection.js';
+import { PALETTES, findPalette, randomColors } from './palettes.js';
 import { createGhost } from './ghost.js';
 import { createHistory } from './history.js';
 import { createMobileDock, formatSigned } from './mobile-dock.js';
@@ -518,8 +519,7 @@ let previousValues = null; // 「元に戻す」で戻る先の計測値。扇�
 /** いまの設定のコピー。メモリーと「元に戻す」に使う */
 function takeSnapshot() {
   return {
-    ...Object.fromEntries(Object.keys(DEFAULT_COLORS).map((key) => [key, state[key]])),
-    frameColorMode: state.frameColorMode,
+    ...currentColors(),
     frameModel: frameModelSelect.value,
     frameSize: frameSizeSelect.value,
     ...copyPose(state),
@@ -1441,6 +1441,19 @@ Object.keys(DEFAULT_COLORS).forEach((key) => {
   });
 });
 
+const currentColors = () => ({
+  frameColorMode: state.frameColorMode,
+  ...Object.fromEntries(Object.keys(DEFAULT_COLORS).map((key) => [key, state[key]])),
+});
+
+/** 自転車とウェアの色をまとめて変える。形は変わらないので、変形も影も出さない */
+function applyColors({ frameColorMode, colors }) {
+  recordHistory();
+  Object.assign(state, colors, { frameColorMode });
+  syncColorUI();
+  rebuildScene();
+}
+
 const markCustom = () => {
   frameSizeSelect.value = 'custom';
   sizeAnchor = null;
@@ -1766,6 +1779,9 @@ dock = createMobileDock({
     return {
       ...summary,
       previous: previousValues,
+      colors: currentColors(),
+      palettes: PALETTES,
+      paletteIndex: findPalette(currentColors()),
       canUndo: !history.isEmpty,
       playing: state.rider.autoRotate,
       height: state.rider.height,
@@ -1819,11 +1835,18 @@ dock = createMobileDock({
       const next = stepValue(state.setup.crankLength, direction, crankRange);
       if (next !== state.setup.crankLength) morphTo(() => chooseCrankLength(next));
     },
+    // 端まで行ったら反対側へ回る。おまかせなど一覧にない色からは、端のセットに移る
+    color(direction) {
+      const index = findPalette(currentColors());
+      const next = index < 0 ? (direction > 0 ? 0 : PALETTES.length - 1) : index + direction;
+      applyColors(PALETTES[(next + PALETTES.length) % PALETTES.length]);
+    },
     stemLength: stepBarPart('stemLength'),
     spacerHeight: stepBarPart('spacerHeight'),
   },
   selectModel,
   onFocus: setFocus,
+  shuffleColors: () => applyColors(randomColors()),
   undo,
   togglePlaying: () => setPlaying(!state.rider.autoRotate),
   onRepeat: (repeating) => { mergeChanges = repeating; },

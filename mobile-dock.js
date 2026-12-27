@@ -7,6 +7,8 @@ import { KNEE_MAX_LIMITS, ELBOW_LIMITS } from './kinematics.js';
 
 // 1つの対象に部品が2つあるときの内訳。3D表示の下端で切り替える
 const PARTS = { saddle: ['saddleHeight', 'setback'], bar: ['stemLength', 'spacerHeight'] };
+// 矢印とは別に、押すとすぐ働くボタン
+const ACTIONS = { color: ['shuffle'] };
 const REPEAT_DELAY_MS = 380;
 const REPEAT_INTERVAL_MS = 130;
 
@@ -14,7 +16,7 @@ const REPEAT_INTERVAL_MS = 130;
 export const formatSigned = (value, digits = 0) =>
   `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(digits)}`;
 
-export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat, undo, togglePlaying, resetView, getShareUrl }) {
+export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat, shuffleColors, undo, togglePlaying, resetView, getShareUrl }) {
   const byId = (id) => document.getElementById(id);
   const dockEl = byId('mobile-dock');
   const arrows = [...dockEl.querySelectorAll('.dock-arrow')];
@@ -57,6 +59,17 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
         hints: [text.lower, text.higher],
         atStart: saddleHeight <= saddleRange.min,
         atEnd: saddleHeight >= saddleRange.max,
+      };
+    }
+    if (target === 'color') {
+      const { colors, palettes, paletteIndex } = view;
+      const { frameColor, frameColor2, helmetColor, jerseyColor, shortsColor, sockColor } = colors;
+      return {
+        value: palettes[paletteIndex]?.name ?? text.custom,
+        swatches: [
+          frameColor, ...(colors.frameColorMode === 'solid' ? [] : [frameColor2]),
+          helmetColor, jerseyColor, shortsColor, sockColor,
+        ],
       };
     }
     if (target === 'pedal') {
@@ -124,7 +137,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   function refresh() {
     const view = getView();
     const text = getDockText();
-    const { value, note = '', status = '', hints = ['', ''], dots = [], atStart = false, atEnd = false } = describe(view, text);
+    const { value, note = '', status = '', hints = ['', ''], dots = [], swatches = [], atStart = false, atEnd = false } = describe(view, text);
 
     byId('dock-value').textContent = value;
     byId('dock-note').textContent = note;
@@ -134,6 +147,11 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
       const dot = document.createElement('i');
       dot.classList.toggle('current', current);
       return dot;
+    }), ...swatches.map((color) => {
+      const swatch = document.createElement('i');
+      swatch.className = 'swatch';
+      swatch.style.background = color;
+      return swatch;
     }));
     [[arrows[0], text.previous, atStart], [arrows[1], text.next, atEnd]].forEach(([arrow, label, disabled]) => {
       arrow.setAttribute('aria-label', `${text[target]}: ${label}`);
@@ -145,7 +163,8 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     });
 
     const parts = PARTS[target] ?? [];
-    partsEl.hidden = parts.length === 0;
+    const actions = ACTIONS[target] ?? [];
+    partsEl.hidden = parts.length + actions.length === 0;
     if (partsEl.dataset.target !== target) {
       partsEl.dataset.target = target;
       partsEl.replaceChildren(...parts.map((part) => {
@@ -153,11 +172,16 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
         btn.type = 'button';
         btn.dataset.part = part;
         return btn;
+      }), ...actions.map((action) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.action = action;
+        return btn;
       }));
     }
     [...partsEl.children].forEach((btn) => {
-      btn.textContent = text[btn.dataset.part];
-      btn.setAttribute('aria-pressed', String(btn.dataset.part === chosenPart[target]));
+      btn.textContent = text[btn.dataset.part ?? btn.dataset.action];
+      if (btn.dataset.part) btn.setAttribute('aria-pressed', String(btn.dataset.part === chosenPart[target]));
     });
 
     listBrands(view.models);
@@ -215,7 +239,8 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   }));
 
   partsEl.addEventListener('click', (e) => {
-    const { part } = e.target.dataset;
+    const { part, action } = e.target.dataset;
+    if (action === 'shuffle') shuffleColors();
     if (!part) return;
     chosenPart[target] = part;
     onFocus(focusKey());

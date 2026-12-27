@@ -867,6 +867,20 @@ body {
     background: #4a5164;
   }
 
+  .dock-dots i.swatch {
+    width: 16px;
+    height: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+  }
+
+  .stage-parts button[data-action] {
+    color: #fff;
+  }
+
+  .stage-parts button[data-action]:active {
+    background: var(--accent-hover);
+  }
+
   .dock-dots i.current {
     background: var(--accent);
   }
@@ -886,7 +900,7 @@ body {
 
   .dock-targets {
     display: flex;
-    gap: 4px;
+    gap: 2px;
     margin-top: 10px;
     overflow-x: auto;
     scrollbar-width: none;
@@ -894,7 +908,7 @@ body {
 
   .mobile-dock .dock-targets button {
     flex: 1 0 auto;
-    padding: 0 8px;
+    padding: 0 5px;
     min-height: 44px;
     border-radius: 12px;
     background: transparent;
