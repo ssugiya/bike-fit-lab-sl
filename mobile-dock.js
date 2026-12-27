@@ -5,10 +5,16 @@
 import { getDockText } from './i18n.js';
 import { KNEE_MAX_LIMITS, ELBOW_LIMITS } from './kinematics.js';
 
+// 1つの対象に部品が2つあるときの内訳。3D表示の下端で切り替える
+const PARTS = { saddle: ['saddleHeight', 'setback'], bar: ['stemLength', 'spacerHeight'] };
 const REPEAT_DELAY_MS = 380;
 const REPEAT_INTERVAL_MS = 130;
 
-export function createMobileDock({ getView, step, selectModel, onFocus, resetView, getShareUrl }) {
+/** 符号つきの数。マイナスは数字と幅のそろう記号を使う */
+export const formatSigned = (value, digits = 0) =>
+  `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(digits)}`;
+
+export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat, undo, resetView, getShareUrl }) {
   const byId = (id) => document.getElementById(id);
   const dockEl = byId('mobile-dock');
   const arrows = [...dockEl.querySelectorAll('.dock-arrow')];
@@ -17,15 +23,28 @@ export function createMobileDock({ getView, step, selectModel, onFocus, resetVie
   const shareBtn = byId('stage-share');
   const detailsBtn = byId('stage-details');
   const partsEl = byId('stage-parts');
-  const parts = [...partsEl.querySelectorAll('[data-part]')];
   let target = 'height';
-  let part = 'stemLength'; // ハンドルのうち、いま動かす部品
+  const chosenPart = { saddle: 'saddleHeight', bar: 'stemLength' };
+  const activeStep = () => chosenPart[target] ?? target;
+  const focusKey = () => (activeStep() === 'setback' ? 'setback' : target);
   let listedModels = null;
 
   function describe(view, text) {
     const { height, heightRange, model, modelIndex, models, sizeKey, sizeKeys } = view;
     if (target === 'height') {
       return { value: `${height / 10} cm`, atStart: height <= heightRange.min, atEnd: height >= heightRange.max };
+    }
+    if (activeStep() === 'setback') {
+      const { noseSetback, setbackRange, kneeOffset, kneeOffsetChange } = view;
+      const place = kneeOffset < 0 ? text.kneeBehind : kneeOffset > 0 ? text.kneeAhead : text.kneeOver;
+      const suffix = kneeOffsetChange ? ` (${formatSigned(kneeOffsetChange)})` : '';
+      return {
+        value: `${noseSetback} mm`,
+        note: place.replace('{n}', Math.abs(kneeOffset)) + suffix,
+        hints: [text.backward, text.forward],
+        atStart: noseSetback >= setbackRange.max,
+        atEnd: noseSetback <= setbackRange.min,
+      };
     }
     if (target === 'saddle') {
       const { saddleHeight, saddleRange, kneeDeg, kneeStatus } = view;
@@ -40,7 +59,21 @@ export function createMobileDock({ getView, step, selectModel, onFocus, resetVie
         atEnd: saddleHeight >= saddleRange.max,
       };
     }
+    if (target === 'pedal') {
+      const { setup: { crankLength }, crankRange, kneeMin } = view;
+      const message = kneeMin.status === 'green' ? text.bendGood
+        : kneeMin.cause === 'saddle' ? text.saddleLow : text.bendDeep;
+      return {
+        value: `${crankLength} mm`,
+        note: message,
+        status: kneeMin.status,
+        hints: [text.shorter, text.longer],
+        atStart: crankLength <= crankRange.min,
+        atEnd: crankLength >= crankRange.max,
+      };
+    }
     if (target === 'bar') {
+      const part = chosenPart.bar;
       const value = view.setup[part];
       const range = view.barRanges[part];
       return {
@@ -70,8 +103,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, resetVie
       return { note: elbowFlex > ELBOW_LIMITS.high ? text.elbowBent : text.elbowStraight, status: elbowStatus };
     }
     const change = Math.round(torso.change * 10) / 10;
-    const sign = change > 0 ? '+' : '−';
-    const suffix = change === 0 ? '' : ` (${sign}${Math.abs(change).toFixed(1)}°)`;
+    const suffix = change === 0 ? '' : ` (${formatSigned(change, 1)}°)`;
     return { note: `${text.torso} ${torso.angle.toFixed(1)}°${suffix}`, status: 'green' };
   }
 
@@ -105,10 +137,20 @@ export function createMobileDock({ getView, step, selectModel, onFocus, resetVie
       btn.setAttribute('aria-pressed', String(btn.dataset.target === target));
     });
 
-    partsEl.hidden = target !== 'bar';
-    parts.forEach((btn) => {
+    const parts = PARTS[target] ?? [];
+    partsEl.hidden = parts.length === 0;
+    if (partsEl.dataset.target !== target) {
+      partsEl.dataset.target = target;
+      partsEl.replaceChildren(...parts.map((part) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.part = part;
+        return btn;
+      }));
+    }
+    [...partsEl.children].forEach((btn) => {
       btn.textContent = text[btn.dataset.part];
-      btn.setAttribute('aria-pressed', String(btn.dataset.part === part));
+      btn.setAttribute('aria-pressed', String(btn.dataset.part === chosenPart[target]));
     });
 
     listBrands(view.models);
@@ -121,6 +163,8 @@ export function createMobileDock({ getView, step, selectModel, onFocus, resetVie
     byId('stage-torso-label').textContent = text.torso;
     byId('stage-torso').textContent = `${view.torsoAngle}°`;
     shareBtn.textContent = text.share;
+    byId('stage-undo').hidden = !view.canUndo;
+    byId('stage-undo').setAttribute('aria-label', text.undo);
     byId('stage-reset').setAttribute('aria-label', text.resetView);
     detailsBtn.setAttribute('aria-label', isDetailsOpen() ? text.close : text.details);
   }
@@ -129,9 +173,13 @@ export function createMobileDock({ getView, step, selectModel, onFocus, resetVie
   arrows.forEach((arrow) => {
     const direction = Number(arrow.dataset.direction);
     let timer = 0;
-    const stop = () => clearTimeout(timer);
-    const send = () => step[target === 'bar' ? part : target](direction);
+    const stop = () => {
+      clearTimeout(timer);
+      onRepeat(false);
+    };
+    const send = () => step[activeStep()](direction);
     const repeat = () => {
+      onRepeat(true);
       send();
       timer = setTimeout(repeat, REPEAT_INTERVAL_MS);
     };
@@ -152,15 +200,18 @@ export function createMobileDock({ getView, step, selectModel, onFocus, resetVie
 
   targets.forEach((btn) => btn.addEventListener('click', () => {
     target = btn.dataset.target;
-    onFocus(target);
+    onFocus(focusKey());
     refresh();
     btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }));
 
-  parts.forEach((btn) => btn.addEventListener('click', () => {
-    part = btn.dataset.part;
+  partsEl.addEventListener('click', (e) => {
+    const { part } = e.target.dataset;
+    if (!part) return;
+    chosenPart[target] = part;
+    onFocus(focusKey());
     refresh();
-  }));
+  });
 
   brandSelect.addEventListener('change', () => {
     const first = getView().models.find((m) => m.brand === brandSelect.value);
@@ -172,11 +223,12 @@ export function createMobileDock({ getView, step, selectModel, onFocus, resetVie
     const open = document.body.classList.toggle('details-open');
     detailsBtn.textContent = open ? '✕' : '⋯';
     detailsBtn.setAttribute('aria-expanded', String(open));
-    onFocus(open ? null : target);
+    onFocus(open ? null : focusKey());
     refresh();
   });
 
   byId('stage-reset').addEventListener('click', resetView);
+  byId('stage-undo').addEventListener('click', undo);
 
   shareBtn.addEventListener('click', async () => {
     const url = getShareUrl();

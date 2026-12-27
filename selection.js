@@ -32,6 +32,11 @@ export function stepValue(value, direction, { step, min, max }) {
   return Math.min(max, Math.max(min, next));
 }
 
+/** そろえずに、いつも同じ幅だけ動かす。前後と高さが連動するサドルのように、値が半端になるもの向け */
+export function shiftValue(value, direction, { step, min, max }) {
+  return Math.min(max, Math.max(min, Math.round((value + direction * step) * 10) / 10));
+}
+
 /** 2つの姿の中間。数値だけを補間し、それ以外は行き先の値にする */
 export function lerpPose(from, to, t) {
   return Object.fromEntries(Object.entries(to).map(([group, values]) => [

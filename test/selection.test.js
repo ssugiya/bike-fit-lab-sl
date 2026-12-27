@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { models } from './helpers.js';
-import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepValue, lerpPose } from '../selection.js';
+import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepValue, shiftValue, lerpPose } from '../selection.js';
 
 const tarmac = models.find((m) => m.id === 'tarmac_sl8');
 
@@ -48,4 +48,11 @@ test('姿の補間は数値だけを混ぜ、文字列は行き先に合わせ�
   const to = { setup: { stemLength: 120, gripMode: 'drops' } };
   assert.deepEqual(lerpPose(from, to, 0.5), { setup: { stemLength: 110, gripMode: 'drops' } });
   assert.deepEqual(lerpPose(from, to, 1), to);
+});
+
+test('半端な値でも同じ幅だけ動き、範囲を越えない', () => {
+  const range = { step: 5, min: 560, max: 880 };
+  assert.equal(shiftValue(716.3, -1, range), 711.3);
+  assert.equal(shiftValue(716.3, 1, range), 721.3);
+  assert.equal(shiftValue(562, -1, range), 560);
 });

@@ -163,6 +163,17 @@ export function saddleSetbackFromNose(frame, setup, noseSetback) {
 }
 
 /**
+ * 座面の高さを保ったまま、サドルをレールに沿って前後にずらす。
+ * BBから座面までの距離が変わるので、サドル高も一緒に変わる
+ */
+export function slideSaddle(frame, setup, noseSetback) {
+  const seatY = computeBikeGeometry(frame, setup).Saddle.y;
+  const saddleHeight = Math.round(Math.hypot(noseSetback + setup.saddleLength / 2, seatY) * 10) / 10;
+  const saddleSetback = Math.round(saddleSetbackFromNose(frame, { ...setup, saddleHeight }, noseSetback) * 10) / 10;
+  return { saddleHeight, saddleSetback };
+}
+
+/**
  * 3D 2リンク逆運動学ソルバー（骨格長L1, L2を厳密維持）
  */
 export function solve2LinkIK3D(A, B, L1, L2, bendRefDir, extensionMargin = 0.5) {
@@ -459,18 +470,40 @@ export function computeMaxKneeAngle(setup, rider, landmarks) {
   return maxKneeDeg;
 }
 
-/** 右膝が一番伸びるクランク角と、そのときの膝の角度 */
-export function findKneeExtension(setup, rider, landmarks) {
-  let best = { crankAngle: 0, kneeDeg: 0 };
-  for (let deg = 0; deg < 360; deg += 1) {
-    const kneeDeg = computePedalingFrame(setup, rider, landmarks, deg).kneeIK_R.interiorAngleDeg;
-    if (kneeDeg > best.kneeDeg) best = { crankAngle: deg, kneeDeg };
+/** 右膝が一番伸びる位置 (max) と一番曲がる位置 (min) の、クランク角と膝の角度 */
+export function findKneeExtremes(setup, rider, landmarks) {
+  const max = { crankAngle: 0, kneeDeg: 0 };
+  const min = { crankAngle: 0, kneeDeg: 180 };
+  for (let crankAngle = 0; crankAngle < 360; crankAngle += 1) {
+    const kneeDeg = computePedalingFrame(setup, rider, landmarks, crankAngle).kneeIK_R.interiorAngleDeg;
+    if (kneeDeg > max.kneeDeg) Object.assign(max, { crankAngle, kneeDeg });
+    if (kneeDeg < min.kneeDeg) Object.assign(min, { crankAngle, kneeDeg });
   }
-  return best;
+  return { max, min };
+}
+
+/**
+ * 右クランクが前へ水平になったときの、膝とペダル軸の位置。offset は膝が前なら正、後ろなら負 (mm)。
+ * 膝は関節の中心なので、膝の前側から糸を垂らす測り方とは基準が異なる
+ */
+export function kneeOverPedal(setup, rider, landmarks) {
+  const crankAngle = 0;
+  const { kneeIK_R, PedalR } = computePedalingFrame(setup, rider, landmarks, crankAngle);
+  return { crankAngle, knee: kneeIK_R.C, pedal: PedalR, offset: kneeIK_R.C.x - PedalR.x };
 }
 
 /** 膝が一番伸びたときの角度の境目。low〜high が緑、locked 以上が赤 */
 export const KNEE_MAX_LIMITS = { low: 132, high: 155, locked: 168 };
+
+/**
+ * 膝が一番曲がったときの角度の境目。low 以上が緑、locked 以下が赤。
+ * ASSUMPTION: 経験値。上死点の膝角度の推奨範囲を示す文献は見つかっていない (docs/accuracy-issues.md 課題5)
+ */
+export const KNEE_MIN_LIMITS = { locked: 55, low: 70 };
+
+// 膝の伸びがこれより小さいときは、膝の曲がりすぎをクランクよりサドルの低さのせいと見る。
+// ASSUMPTION: 身長から求めたサドル高では約142°になるので、それより少し低い値
+const SADDLE_LOW_KNEE_DEG = 140;
 
 /** 肘の曲げ角の境目。low〜high が緑、locked 以下が赤 */
 export const ELBOW_LIMITS = { locked: 3, low: 15, high: 35 };
@@ -519,6 +552,8 @@ export function evaluateJointFit(setup, rider, landmarks) {
   const [kneeMax, kneeMin, hipMin, elbowFlex] =
     [kneeMaxDeg, kneeMinDeg, hipMinDeg, elbowFlexDeg].map(Math.round);
 
+  const kneeMinCause = kneeMax < SADDLE_LOW_KNEE_DEG ? 'saddle' : 'crank';
+
   const items = [
     {
       key: 'kneeMax',
@@ -537,12 +572,13 @@ export function evaluateJointFit(setup, rider, landmarks) {
       key: 'kneeMin',
       label: '膝 最大屈曲 (上死点)',
       valueDeg: kneeMinDeg,
-      status: kneeMin <= 55 ? 'red'
-        : kneeMin < 70 ? 'yellow'
+      status: kneeMin <= KNEE_MIN_LIMITS.locked ? 'red'
+        : kneeMin < KNEE_MIN_LIMITS.low ? 'yellow'
           : 'green',
-      reason: kneeMin <= 55 ? '膝の屈曲可動域の限界に近い。クランクが長すぎる可能性があります'
-        : kneeMin < 70 ? '膝が深く曲がっています。クランクが長すぎる可能性があります'
-          : '',
+      cause: kneeMinCause,
+      reason: kneeMin >= KNEE_MIN_LIMITS.low ? ''
+        : (kneeMin <= KNEE_MIN_LIMITS.locked ? '膝の屈曲可動域の限界に近い。' : '膝が深く曲がる。')
+          + (kneeMinCause === 'saddle' ? 'サドルを上げると楽になる' : '短いクランクのほうが楽な可能性'),
     },
     {
       key: 'hipMin',

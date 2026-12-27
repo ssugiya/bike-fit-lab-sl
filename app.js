@@ -3,12 +3,13 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   deg2rad,
   computeBikeGeometry,
-  saddleSetbackFromNose,
   computeRiderLandmarks,
   solveTorsoAngle,
   computePedalingFrame,
   evaluateJointFit,
-  findKneeExtension,
+  findKneeExtremes,
+  kneeOverPedal,
+  slideSaddle,
   heldTorsoAngle,
   elbowStatus,
 } from './kinematics.js';
@@ -32,9 +33,11 @@ import {
   changeCrankLength,
 } from './defaults.js';
 import { encodeShareParams, applyShareParams, LEGACY_RIDER } from './share.js';
-import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepValue, lerpPose } from './selection.js';
-import { createMobileDock } from './mobile-dock.js';
-import { createJointFan, KNEE_FAN, ELBOW_FAN } from './joint-fan.js';
+import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepValue, shiftValue, lerpPose } from './selection.js';
+import { createHistory } from './history.js';
+import { createMobileDock, formatSigned } from './mobile-dock.js';
+import { createJointFan, KNEE_MAX_FAN, KNEE_MIN_FAN, ELBOW_FAN } from './joint-fan.js';
+import { createPlumbLine } from './plumb-line.js';
 
 const toVec3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
@@ -81,14 +84,15 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const mobileQuery = window.matchMedia('(max-width: 700px)');
 const MOBILE_VIEW = { x: 90, y: 590, halfWidth: 880, halfHeight: 900, depth: 250 };
 const LEG_VIEW = { x: 0, y: 370, halfWidth: 450, halfHeight: 620, depth: 150 }; // 腰からペダルまで
+const SADDLE_VIEW = { x: 20, y: 230, halfWidth: 450, halfHeight: 720, depth: 150 }; // 下端の部品選びに足元が隠れない範囲
 const ARM_VIEW = { x: 190, y: 870, halfWidth: 500, halfHeight: 560, depth: 200 }; // 腰からハンドルと頭まで
 const VIEW_MS = 350;
 let viewMoved = false;
 let viewMove = null; // カメラの移動中の { from, to, start }
-let focus = null;    // 注目している調整。'saddle' は膝、'bar' は肘に寄り、扇を重ねる
-const FOCUS_VIEWS = { saddle: LEG_VIEW, bar: ARM_VIEW };
+let focus = null;    // 注目している調整。'saddle' 'pedal' 'setback' は膝、'bar' は肘に寄り、扇や線を重ねる
+const FOCUS_VIEWS = { saddle: SADDLE_VIEW, setback: SADDLE_VIEW, bar: ARM_VIEW, pedal: LEG_VIEW };
 const activeFocus = () => (mobileQuery.matches && focus in FOCUS_VIEWS ? focus : null);
-const isKneeFocus = () => activeFocus() === 'saddle';
+const isKneeFocus = () => ['saddle', 'pedal', 'setback'].includes(activeFocus());
 
 /** いまの画面と注目箇所に合う、カメラの位置と注視点 */
 function idealView() {
@@ -215,9 +219,7 @@ const bikeGroup = new THREE.Group();
 const riderGroup = new THREE.Group();
 const crankLegGroup = new THREE.Group();
 const groundGroup = new THREE.Group();
-const kneeFan = createJointFan(KNEE_FAN);
-const elbowFan = createJointFan(ELBOW_FAN);
-scene.add(groundGroup, bikeGroup, riderGroup, crankLegGroup, kneeFan.group, elbowFan.group);
+scene.add(groundGroup, bikeGroup, riderGroup, crankLegGroup);
 
 // ==========================================
 // 3. ユーティリティ
@@ -424,6 +426,7 @@ function createTorsoLoft(sections, material) {
 
 // ペダリング更新用に共有する座標・マテリアル
 let pedalingContext = null;
+let kneeGuides = []; // 脚が計測位置 crankAngle を通る間だけ白い線を出すもの { fan, crankAngle }
 let wheelGroups = [];
 let wheelAngle = 0;
 const roadDashes = [];
@@ -481,7 +484,7 @@ let shownPose = null;   // いま画面に出ている姿
 let morph = null;       // 変形中の { from, to, held, start }。held は上体だけ元の角度に残した途中の姿
 let spinRemaining = 0;  // 変更後に漕ぐ残りの角度
 let fitOfState = null;  // state に対する判定
-let summary = { drop: 0, torsoAngle: 0 };
+let summary = { drop: 0, torsoAngle: 0, noseSetback: 0, kneeOffset: 0 };
 let dock = null;
 
 const easeOut = (t) => 1 - (1 - t) ** 3;
@@ -491,6 +494,11 @@ const easeOut = (t) => 1 - (1 - t) ** 3;
  * handsFirst なら、上体を残して手だけ先に動かし、その後で上体を合わせる。
  */
 function morphTo(change, { handsFirst = false } = {}) {
+  recordHistory();
+  animateChange(change, handsFirst);
+}
+
+function animateChange(change, handsFirst = false) {
   const from = shownPose;
   change();
   rebuildScene();
@@ -499,6 +507,47 @@ function morphTo(change, { handsFirst = false } = {}) {
   morph = { from, to, held: handsFirst ? holdTorso(to, from.rider.torsoAngle) : null, start: performance.now() };
   rebuildScene(from);
   if (mobileQuery.matches && !activeFocus()) spinRemaining = SPIN_AFTER_CHANGE_DEG;
+}
+
+// 「元に戻す」。長押しやスライダーのドラッグは、始める前の設定を1回分として残す
+const history = createHistory();
+let mergeChanges = false;
+let previousAngles = null; // 「元に戻す」で戻る先の関節の角度。扇に印として出す
+
+/** いまの設定のコピー。メモリーと「元に戻す」に使う */
+function takeSnapshot() {
+  return {
+    ...Object.fromEntries(Object.keys(DEFAULT_COLORS).map((key) => [key, state[key]])),
+    frameColorMode: state.frameColorMode,
+    frameModel: frameModelSelect.value,
+    frameSize: frameSizeSelect.value,
+    ...copyPose(state),
+  };
+}
+
+/** 漕ぐ動きは設定ではないので、履歴に含めない */
+function takeHistorySnapshot() {
+  const { rider: { crankAngle, autoRotate, ...rider }, ...snapshot } = takeSnapshot();
+  return { ...snapshot, rider, sizeAnchor };
+}
+
+function recordHistory() {
+  if (mergeChanges || !fitOfState) return;
+  history.record(takeHistorySnapshot());
+  previousAngles = { kneeMax: fitOfState.kneeMaxDeg, kneeMin: fitOfState.kneeMinDeg, elbow: fitOfState.elbowFlexDeg };
+}
+
+function undo() {
+  const saved = history.undo(takeHistorySnapshot());
+  previousAngles = null;
+  torsoChange = 0;
+  kneeOffsetChange = 0;
+  if (saved) {
+    animateChange(() => applySnapshot(saved));
+    sizeAnchor = saved.sizeAnchor;
+    updateMemoryButtonsUI();
+  }
+  dock.refresh();
 }
 
 function updateMorph(now) {
@@ -679,18 +728,15 @@ function rebuildScene(pose = state) {
     );
   });
 
-  // 膝に注目している間は、膝が一番伸びる位置でペダルを止めておく
-  if (isKneeFocus() && spinRemaining === 0) {
-    state.rider.crankAngle = findKneeExtension(s, r, landmarks).crankAngle;
-  }
+  updateJointFan(landmarks, fit, s, r);
   buildCrankAndLegs(landmarks, fit, s, r);
   updatePedaling();
   shownPose = copyPose(pose);
-  if (isFinal) updateHud(bike, fit);
+  if (isFinal) updateHud(bike, fit, Math.round(kneeOverPedal(s, r, landmarks).offset));
 }
 
 /** 計測値と警告の表示を state に合わせる */
-function updateHud(bike, fit) {
+function updateHud(bike, fit, kneeOffset) {
   const r = state.rider;
   document.getElementById('inp-torsoAuto').checked = r.torsoMode === 'auto';
   document.getElementById('hud-torso').textContent = `${Math.round(r.torsoAngle)}°`;
@@ -714,7 +760,7 @@ function updateHud(bike, fit) {
 
   const warnEl = document.getElementById('hud-warning');
   // 扇を出している関節は、扇と操作部の言葉で伝える
-  const fanKey = { saddle: 'kneeMax', bar: 'elbow' }[activeFocus()];
+  const fanKey = { saddle: 'kneeMax', setback: 'kneeMax', bar: 'elbow', pedal: 'kneeMin' }[activeFocus()];
   const problems = fit.items.filter((i) => i.status !== 'green' && i.key !== fanKey);
   if (problems.length > 0) {
     warnEl.innerHTML = problems
@@ -725,7 +771,12 @@ function updateHud(bike, fit) {
     warnEl.classList.add('hidden');
   }
 
-  summary = { drop: dropMm, torsoAngle: Math.round(r.torsoAngle) };
+  summary = {
+    drop: dropMm,
+    torsoAngle: Math.round(r.torsoAngle),
+    noseSetback: Math.round(bike.metrics.noseSetback),
+    kneeOffset,
+  };
   dock?.refresh();
 }
 
@@ -831,33 +882,90 @@ function updatePedaling() {
     leg.lowerThigh.material = legWarning ? MATS.warning : MATS.skin;
     leg.knee.material = legWarning ? MATS.warning : MATS.skin;
   });
+  updateKneeGuide();
+}
 
-  const showKnee = isKneeFocus() && spinRemaining === 0;
-  const showElbow = activeFocus() === 'bar';
-  kneeFan.group.visible = showKnee;
-  elbowFan.group.visible = showElbow;
-  jointLabel.hidden = !showKnee && !showElbow;
-  if (showKnee) {
-    const { C, interiorAngleDeg } = pedaling.kneeIK_R;
-    kneeFan.update(legs[0].hip, toVec3(C), toVec3(pedaling.ankleR), interiorAngleDeg);
-    jointLabel.textContent = `${Math.round(interiorAngleDeg)}°`;
-    jointLabel.dataset.status = fit.items.find((i) => i.key === 'kneeMax').status;
-  }
-  if (showElbow) {
-    const { shoulderR, gripR, elbowIK_R, elbowFlexionDeg, armOverreach } = landmarks;
-    elbowFan.update(toVec3(shoulderR), toVec3(elbowIK_R.C), toVec3(gripR), elbowIK_R.interiorAngleDeg);
-    jointLabel.textContent = `${Math.round(elbowFlexionDeg)}°`;
-    jointLabel.dataset.status = elbowStatus(elbowFlexionDeg, armOverreach);
-  }
+// 白い線は、クランクが計測位置からこの角度まで近づいたら出始め、内側の角度ではっきり出る
+const GUIDE_FULL_DEG = 25;
+const GUIDE_FADE_DEG = 50;
+
+/** 脚が計測位置を通る間だけ、白い線を出す */
+function updateKneeGuide() {
+  kneeGuides.forEach(({ fan, crankAngle }) => {
+    const turned = Math.abs(((state.rider.crankAngle - crankAngle + 540) % 360) - 180);
+    fan.setGuide(1 - THREE.MathUtils.smoothstep(turned, GUIDE_FULL_DEG, GUIDE_FADE_DEG));
+  });
 }
 
 const jointLabel = document.getElementById('joint-label');
+const jointLabelPoint = new THREE.Vector3();
+const kneeMaxTarget = { fan: createJointFan(KNEE_MAX_FAN), side: 'max', key: 'kneeMax' };
+const KNEE_TARGETS = {
+  saddle: kneeMaxTarget,
+  setback: kneeMaxTarget, // 前後にずらすと膝の伸びも変わる。縦線と一緒に出す
+  pedal: { fan: createJointFan(KNEE_MIN_FAN), side: 'min', key: 'kneeMin' },
+};
+const elbowFan = createJointFan(ELBOW_FAN);
+const plumbLine = createPlumbLine();
+const jointFans = [kneeMaxTarget.fan, KNEE_TARGETS.pedal.fan, elbowFan];
+scene.add(plumbLine.group, ...jointFans.map((fan) => fan.group));
+
+/** 注目している関節の扇と数字を、描いた姿に合わせる */
+function updateJointFan(landmarks, fit, s, r) {
+  const current = activeFocus();
+  const target = KNEE_TARGETS[current];
+  const shown = target?.fan ?? (current === 'bar' ? elbowFan : null);
+  jointFans.forEach((fan) => { fan.group.visible = fan === shown; });
+  plumbLine.group.visible = current === 'setback';
+  jointLabel.hidden = !shown;
+  kneeGuides = [];
+  if (!shown) return;
+
+  if (target) {
+    const extreme = findKneeExtremes(s, r, landmarks)[target.side];
+    if (reducedMotion.matches) state.rider.crankAngle = extreme.crankAngle;
+    // 扇は膝が一番伸びる（曲がる）位置に置いたままにし、回る脚が1周ごとに重なるようにする
+    const { kneeIK_R, ankleR } = computePedalingFrame(s, r, landmarks, extreme.crankAngle);
+    shown.update(toVec3(landmarks.hipR), toVec3(kneeIK_R.C), toVec3(ankleR), extreme.kneeDeg);
+    showJointAngle(shown, extreme.kneeDeg, previousAngles?.[target.key], (deg) => deg);
+    jointLabel.dataset.status = fit.items.find((i) => i.key === target.key).status;
+    jointLabelPoint.copy(shown.labelPosition());
+    kneeGuides.push({ fan: shown, crankAngle: extreme.crankAngle });
+    if (current === 'setback') {
+      const { crankAngle, knee, pedal } = kneeOverPedal(s, r, landmarks);
+      plumbLine.update(knee, pedal);
+      kneeGuides.push({ fan: plumbLine, crankAngle });
+    }
+    return;
+  }
+
+  const { shoulderR, gripR, elbowIK_R, elbowFlexionDeg, armOverreach } = landmarks;
+  shown.update(toVec3(shoulderR), toVec3(elbowIK_R.C), toVec3(gripR), elbowIK_R.interiorAngleDeg);
+  // 上体が合わせる途中の揺れに惑わされないよう、最後の角度が前と違うときだけ印を出す
+  const settled = previousAngles && Math.round(previousAngles.elbow) === Math.round(fit.elbowFlexDeg);
+  showJointAngle(shown, elbowFlexionDeg, settled ? null : previousAngles?.elbow, (deg) => 180 - deg);
+  jointLabel.dataset.status = elbowStatus(elbowFlexionDeg, armOverreach);
+  jointLabelPoint.copy(shown.labelPosition());
+}
+
+/** 関節の角度と、直前からの差を出す。toFan は、表示する角度を扇の上の角度に直す */
+function showJointAngle(fan, deg, previousDeg, toFan) {
+  const change = Number.isFinite(previousDeg) ? Math.round(deg) - Math.round(previousDeg) : 0;
+  fan.setMark(change ? toFan(previousDeg) : null);
+  jointLabel.textContent = `${Math.round(deg)}°`;
+  if (change) {
+    const small = document.createElement('small');
+    small.textContent = `${formatSigned(change)}°`;
+    jointLabel.append(small);
+  }
+}
 
 /** 関節の角度の数字を、扇の横に置く */
 function placeJointLabel() {
   if (jointLabel.hidden) return;
-  const p = (elbowFan.group.visible ? elbowFan : kneeFan).labelPosition().project(camera);
-  const x = ((p.x + 1) / 2) * container.clientWidth;
+  const p = jointLabelPoint.clone().project(camera);
+  const maxX = container.clientWidth - jointLabel.offsetWidth - 6; // 右端で切れないようにする
+  const x = Math.min(maxX, ((p.x + 1) / 2) * container.clientWidth);
   const y = ((1 - p.y) / 2) * container.clientHeight;
   jointLabel.style.transform = `translate(${x}px, ${y}px) translateY(-50%)`;
 }
@@ -865,15 +973,12 @@ function placeJointLabel() {
 /** 注目する調整を切り替える。null なら全身に戻る */
 function setFocus(next) {
   if (next === focus) return;
+  // サドルの高さと前後は同じ扇を使うので、切り替えても印を残す
+  if (KNEE_TARGETS[next]?.fan !== KNEE_TARGETS[focus]?.fan || !KNEE_TARGETS[next]) previousAngles = null;
   focus = next;
   torsoChange = 0;
+  kneeOffsetChange = 0;
   spinRemaining = 0;
-  if (isKneeFocus() && !reducedMotion.matches) {
-    // 膝が一番伸びる位置まで、ペダルを回してから止める
-    const { landmarks, setup, rider } = pedalingContext;
-    const { crankAngle } = findKneeExtension(setup, rider, landmarks);
-    spinRemaining = (crankAngle - state.rider.crankAngle + 360) % 360;
-  }
   glideView();
   rebuildScene();
 }
@@ -1218,10 +1323,14 @@ async function loadFrames() {
 function selectModel(modelId) {
   const model = frameModels.find((m) => m.id === modelId);
   if (!model) return;
-  const anchor = sizeAnchor ?? { stack: state.frame.stack, reach: state.frame.reach };
+  const anchor = sizeAnchor
+    ?? { stack: state.frame.stack, reach: state.frame.reach, crankLength: state.setup.crankLength };
+  const sizeKey = nearestSizeKey(model, anchor);
   morphTo(() => {
     frameModelSelect.value = modelId;
-    populateFrameSizes(modelId, nearestSizeKey(model, anchor));
+    // 標準のクランク長が未掲載なら、途中で見たモデルの値ではなく、見始めたときの値に戻す
+    if (!Number.isFinite(model.sizes[sizeKey].crankLength)) setCrankLength(anchor.crankLength);
+    populateFrameSizes(modelId, sizeKey);
   });
   sizeAnchor = anchor;
 }
@@ -1248,6 +1357,20 @@ function setSaddleHeight(saddleHeight) {
     state.setup.saddleHeight = saddleHeight;
     syncSliderUI('saddleHeight', saddleHeight, ' mm');
   });
+}
+
+/** 利用者がクランク長を選んだとき。モデルを見ていく間も、この値を引き継ぐ */
+function chooseCrankLength(crankLength) {
+  setCrankLength(crankLength);
+  if (sizeAnchor) sizeAnchor.crankLength = crankLength;
+}
+
+let kneeOffsetChange = 0; // 直前のサドル前後の調整で、膝がペダル軸に対してどれだけ動いたか
+function setNoseSetback(noseSetback) {
+  const before = summary.kneeOffset;
+  morphTo(() => applyNoseSetback(noseSetback));
+  kneeOffsetChange = summary.kneeOffset - before;
+  dock.refresh();
 }
 
 let torsoChange = 0; // 直前のハンドル調整で、前傾角がどれだけ変わったか
@@ -1309,12 +1432,22 @@ bindSlider('seatstayJoinPct', state.setup, 'seatstayJoinPct', '%');
 // ポジション・パーツ
 bindSlider('saddleHeight', state.setup, 'saddleHeight', ' mm');
 // 実車で測れる先端の後退量で入力し、シートチューブ基準の値に換算して持つ。
+// 実車のレールと同じく座面の高さを保つので、サドル高も一緒に変わる。
 // フレームを替えたときは、シートポストごと付け替えた位置になる。
-document.getElementById('inp-noseSetback').addEventListener('input', (e) => {
-  const setback = saddleSetbackFromNose(state.frame, state.setup, parseFloat(e.target.value));
-  state.setup.saddleSetback = Math.round(setback * 10) / 10;
-  rebuildScene();
-});
+function applyNoseSetback(noseSetback, base = state.setup) {
+  Object.assign(state.setup, slideSaddle(state.frame, base, noseSetback));
+  syncSliderUI('saddleHeight', state.setup.saddleHeight, ' mm');
+}
+{
+  const slider = document.getElementById('inp-noseSetback');
+  let base = null; // ドラッグを始めたときの設定。丸めの誤差がたまらないよう、ここから計算する
+  slider.addEventListener('input', () => {
+    base ??= { ...state.setup };
+    applyNoseSetback(parseFloat(slider.value), base);
+    rebuildScene();
+  });
+  slider.addEventListener('change', () => { base = null; });
+}
 bindSlider('saddleLength', state.setup, 'saddleLength', ' mm');
 bindSlider('spacerHeight', state.setup, 'spacerHeight', ' mm');
 bindSlider('stemLength', state.setup, 'stemLength', ' mm');
@@ -1331,7 +1464,7 @@ if (gripModeSel) {
   });
 }
 document.getElementById('inp-crankLength').addEventListener('input', (e) => {
-  setCrankLength(parseFloat(e.target.value));
+  chooseCrankLength(parseFloat(e.target.value));
   rebuildScene();
 });
 bindSlider('rimHeight', state.setup, 'rimHeight', ' mm');
@@ -1356,6 +1489,7 @@ mobileQuery.addEventListener('change', () => {
 // ==========================================
 // 8. アニメーションループ (80 RPM = 480 deg/sec)
 // ==========================================
+const FOCUS_DEG_PER_SEC = 270; // 45 RPM。膝の動きを目で追える速さ
 let lastTime = performance.now();
 
 function animate(now = performance.now()) {
@@ -1366,9 +1500,12 @@ function animate(now = performance.now()) {
   updateMorph(now);
 
   updateViewMove(now);
-  const autoRotate = state.rider.autoRotate && !activeFocus();
+  // 膝に注目している間は、いつもゆっくり漕ぎ続ける。漕ぎながら調整できるのは、画面の中だからこそ
+  const slow = isKneeFocus();
+  const autoRotate = slow ? !reducedMotion.matches : state.rider.autoRotate;
+  const degPerSec = slow ? FOCUS_DEG_PER_SEC : 480;
   if (autoRotate || spinRemaining > 0) {
-    const turn = autoRotate ? 480 * dt : Math.min(480 * dt, spinRemaining);
+    const turn = autoRotate ? degPerSec * dt : Math.min(degPerSec * dt, spinRemaining);
     spinRemaining = Math.max(0, spinRemaining - turn);
     state.rider.crankAngle = (state.rider.crankAngle + turn) % 360;
     document.getElementById('inp-crankAngle').value = state.rider.crankAngle;
@@ -1376,7 +1513,7 @@ function animate(now = performance.now()) {
     updatePedaling();
 
     // 時速30km想定でホイールを回転（進行方向+Xのためrotation.zはマイナス）
-    const speedMmPerSec = (33 * 1000 * 1000) / 3600;
+    const speedMmPerSec = ((33 * 1000 * 1000) / 3600) * (degPerSec / 480);
     const wheelOmega = speedMmPerSec / state.setup.wheelOuterRadius;
     wheelAngle = (wheelAngle - wheelOmega * dt) % (Math.PI * 2);
     wheelGroups.forEach((w) => {
@@ -1434,13 +1571,7 @@ function updateMemoryButtonsUI(activeSlot = null) {
 function saveMemorySlot(slot) {
   memorySlots[slot] = {
     label: state.frame.name || `M${slot}`,
-    ...Object.fromEntries(Object.keys(DEFAULT_COLORS).map((key) => [key, state[key]])),
-    frameColorMode: state.frameColorMode,
-    frameModel: frameModelSelect?.value || '',
-    frameSize: frameSizeSelect?.value || '',
-    frame: { ...state.frame },
-    setup: { ...state.setup },
-    rider: { ...state.rider },
+    ...takeSnapshot(),
   };
   try {
     localStorage.setItem(MEMORY_STORAGE_KEY, JSON.stringify(memorySlots));
@@ -1453,6 +1584,11 @@ function saveMemorySlot(slot) {
 function loadMemorySlot(slot) {
   const saved = memorySlots[slot];
   if (!saved) return;
+  applySnapshot(saved);
+  updateMemoryButtonsUI(slot);
+}
+
+function applySnapshot(saved) {
   // 色の項目がない以前の保存データは、その項目を初期の色で表示する
   Object.entries(DEFAULT_COLORS).forEach(([key, color]) => { state[key] = saved[key] || color; });
   if (saved.frameColorMode) state.frameColorMode = saved.frameColorMode;
@@ -1480,7 +1616,6 @@ function loadMemorySlot(slot) {
   Object.assign(state.setup, { saddleLength: DEFAULT_SETUP.saddleLength }, saved.setup);
   syncAllSlidersFromState();
   rebuildScene();
-  updateMemoryButtonsUI(slot);
 }
 
 document.querySelectorAll('.mem-save-btn').forEach((btn) => {
@@ -1488,6 +1623,23 @@ document.querySelectorAll('.mem-save-btn').forEach((btn) => {
 });
 document.querySelectorAll('.mem-load-btn').forEach((btn) => {
   btn.addEventListener('click', () => morphTo(() => loadMemorySlot(btn.dataset.slot)));
+});
+
+// 詳細設定のパネルで値を変える直前の設定を残す。各項目の処理より先に受け取る
+{
+  const panel = document.getElementById('control-panel');
+  const notSettings = ['inp-lang', 'inp-autoRotate', 'inp-crankAngle'];
+  panel.addEventListener('input', (e) => {
+    if (notSettings.includes(e.target.id)) return;
+    recordHistory();
+    mergeChanges = true;
+  }, true);
+  panel.addEventListener('change', () => { mergeChanges = false; }, true);
+}
+window.addEventListener('keydown', (e) => {
+  if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return;
+  e.preventDefault();
+  undo();
 });
 
 // 数字キー 1〜6 でメモリー呼び出し（Shift + 1〜6 で保存）
@@ -1580,6 +1732,8 @@ const sliderRange = (id, step) => {
 };
 const heightRange = sliderRange('height', 10);
 const saddleRange = sliderRange('saddleHeight', 5);
+const setbackRange = sliderRange('noseSetback', 5);
+const crankRange = sliderRange('crankLength', 2.5);
 const barRanges = { stemLength: sliderRange('stemLength', 10), spacerHeight: sliderRange('spacerHeight', 5) };
 const stepBarPart = (key) => (direction) => {
   const next = stepValue(state.setup[key], direction, barRanges[key]);
@@ -1591,11 +1745,16 @@ dock = createMobileDock({
     const model = currentModel();
     return {
       ...summary,
+      canUndo: !history.isEmpty,
       height: state.rider.height,
       heightRange,
       saddleHeight: state.setup.saddleHeight,
       saddleRange,
       setup: state.setup,
+      crankRange,
+      setbackRange,
+      kneeOffsetChange,
+      kneeMin: fitOfState.items.find((i) => i.key === 'kneeMin'),
       barRanges,
       torso: { angle: state.rider.torsoAngle, change: torsoChange },
       elbowFlex: Math.round(fitOfState.elbowFlexDeg),
@@ -1625,15 +1784,26 @@ dock = createMobileDock({
       const next = neighborSizeKey(model, frameSizeSelect.value, direction, state.frame);
       if (next !== frameSizeSelect.value) selectSize(next);
     },
-    saddle(direction) {
-      const next = stepValue(state.setup.saddleHeight, direction, saddleRange);
+    saddleHeight(direction) {
+      const next = shiftValue(state.setup.saddleHeight, direction, saddleRange);
       if (next !== state.setup.saddleHeight) setSaddleHeight(next);
+    },
+    // 自転車は右を向いているので、右の矢印で前へ動かす。前へ動くと後退量は減る
+    setback(direction) {
+      const next = shiftValue(summary.noseSetback, -direction, setbackRange);
+      if (next !== summary.noseSetback) setNoseSetback(next);
+    },
+    pedal(direction) {
+      const next = stepValue(state.setup.crankLength, direction, crankRange);
+      if (next !== state.setup.crankLength) morphTo(() => chooseCrankLength(next));
     },
     stemLength: stepBarPart('stemLength'),
     spacerHeight: stepBarPart('spacerHeight'),
   },
   selectModel,
   onFocus: setFocus,
+  undo,
+  onRepeat: (repeating) => { mergeChanges = repeating; },
   resetView,
   getShareUrl: buildShareUrl,
 });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { solve2LinkIK3D, saddleSetbackFromNose, findKneeExtension, heldTorsoAngle, computeRiderLandmarks, TARGET_ELBOW_FLEX_DEG } from '../kinematics.js';
+import { solve2LinkIK3D, saddleSetbackFromNose, findKneeExtremes, kneeOverPedal, slideSaddle, heldTorsoAngle, computeRiderLandmarks, TARGET_ELBOW_FLEX_DEG } from '../kinematics.js';
 import { DEFAULT_FRAME, DEFAULT_SETUP, changeCrankLength } from '../defaults.js';
 import { simulate, simulateHeight, distance, assertClose } from './helpers.js';
 
@@ -198,7 +198,8 @@ test('膝の扇が示す角度は、判定に使う最大膝角度と一致し�
   let previous = 0;
   for (const saddleHeight of [680, 700, 720, 740]) {
     const { setup, rider, landmarks, fit, pedalAt } = simulate({ setup: { saddleHeight } });
-    const { crankAngle, kneeDeg } = findKneeExtension(setup, rider, landmarks);
+    const { max: { crankAngle, kneeDeg }, min } = findKneeExtremes(setup, rider, landmarks);
+    close(min.kneeDeg, fit.kneeMinDeg, 0.01, '最小');
     close(kneeDeg, fit.kneeMaxDeg, 0.01, `サドル高${saddleHeight}mm`);
     close(pedalAt(crankAngle).kneeIK_R.interiorAngleDeg, kneeDeg, 0.01, 'クランク角');
     assert.ok(kneeDeg > previous);
@@ -218,4 +219,45 @@ test('ハンドルを遠ざけた直後は肘が伸び、上体が合わせる�
     assert.ok(flex >= 6, '途中でも手がハンドルから離れない');
     close(sim.fit.elbowFlexDeg, TARGET_ELBOW_FLEX_DEG, 1, '最後の肘');
   }
+});
+
+test('膝の曲がりすぎは、サドルが低いときはサドル、そうでなければクランクのせいとする', () => {
+  const kneeMin = (sim) => sim.fit.items.find((i) => i.key === 'kneeMin');
+  const lowSaddle = kneeMin(simulate({ setup: { saddleHeight: 675 } }));
+  assert.equal(lowSaddle.status, 'yellow');
+  assert.equal(lowSaddle.cause, 'saddle');
+  assert.match(lowSaddle.reason, /サドル/);
+  const shortRider = kneeMin(simulateHeight(1650, 'tarmac_sl8', '54'));
+  assert.equal(shortRider.status, 'yellow');
+  assert.equal(shortRider.cause, 'crank');
+  assert.match(shortRider.reason, /クランク/);
+});
+
+test('サドルを後ろへ動かすと、膝もペダル軸に対して後ろへ動き、クランクは前へ水平', () => {
+  let previous = Infinity;
+  for (const saddleSetback of [0, 10, 20, 30]) {
+    const { setup, rider, landmarks } = simulate({ setup: { saddleSetback } });
+    const { offset, pedal } = kneeOverPedal(setup, rider, landmarks);
+    close(pedal.x, setup.crankLength, 0.01, 'ペダルは一番前');
+    close(pedal.y, 0, 0.01, 'ペダルはBBと同じ高さ');
+    assert.ok(offset < previous - 5, `後退量${saddleSetback}mm: ${offset}`);
+    previous = offset;
+  }
+});
+
+test('サドルを前後にずらしても座面の高さは変わらず、後ろほど膝が伸び、戻すと元の値になる', () => {
+  const base = simulate();
+  const startNose = Math.round(base.bike.metrics.noseSetback);
+  let setup = base.setup;
+  let previousKnee = 0;
+  for (const nose of [startNose - 20, startNose, startNose + 20]) {
+    const sim = simulate({ setup: { ...base.setup, ...slideSaddle(DEFAULT_FRAME, base.setup, nose) } });
+    close(sim.bike.Saddle.y, base.bike.Saddle.y, 0.15, '座面の高さ');
+    close(sim.bike.metrics.noseSetback, nose, 0.15, '先端の位置');
+    assert.ok(sim.fit.kneeMaxDeg > previousKnee + 1);
+    previousKnee = sim.fit.kneeMaxDeg;
+  }
+  const noses = Array.from({ length: 12 }, (_, i) => startNose + 5 * (i < 6 ? i + 1 : 11 - i));
+  for (const nose of noses) setup = { ...setup, ...slideSaddle(DEFAULT_FRAME, setup, nose) };
+  close(setup.saddleHeight, base.setup.saddleHeight, 0.3, '往復後のサドル高');
 });

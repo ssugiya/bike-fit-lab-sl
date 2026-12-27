@@ -2,7 +2,7 @@
 // 関節に重ねる角度の扇。体に近い側の骨を0°として、先の骨が今どの範囲にあるかを針で示す
 // ==========================================
 import * as THREE from 'three';
-import { KNEE_MAX_LIMITS, ELBOW_LIMITS, deg2rad } from './kinematics.js';
+import { KNEE_MAX_LIMITS, KNEE_MIN_LIMITS, ELBOW_LIMITS, deg2rad } from './kinematics.js';
 
 const COLORS = { green: 0x22c55e, yellow: 0xeab308, red: 0xef4444 };
 const zones = (first, low, high, locked) =>
@@ -11,17 +11,29 @@ const zones = (first, low, high, locked) =>
 // 判定と同じ境目を使う。肘の判定は曲げ角（まっすぐで0°）なので、骨どうしの角度に直す
 const knee = KNEE_MAX_LIMITS;
 const elbow = ELBOW_LIMITS;
-export const KNEE_FAN = { inner: 135, outer: 215, labelDeg: 205, labelRadius: 215, zones: zones(105, knee.low, knee.high, knee.locked) };
+export const KNEE_MAX_FAN = { showRoot: true, inner: 135, outer: 215, labelDeg: 205, labelRadius: 215, zones: zones(105, knee.low, knee.high, knee.locked) };
+export const KNEE_MIN_FAN = {
+  showRoot: true,
+  inner: 135,
+  outer: 215,
+  labelDeg: 255,
+  labelRadius: 150,
+  zones: [
+    [40, KNEE_MIN_LIMITS.locked, 'red'],
+    [KNEE_MIN_LIMITS.locked, KNEE_MIN_LIMITS.low, 'yellow'],
+    [KNEE_MIN_LIMITS.low, 105, 'green'],
+  ],
+};
 export const ELBOW_FAN = {
   inner: 120, outer: 190, labelDeg: 104, labelRadius: 215, zones: zones(120, 180 - elbow.high, 180 - elbow.low, 180 - elbow.locked),
 };
 
 // 脚や車体に隠れないよう、奥行きを無視して最後に描く
-const overlayMat = (color, opacity) => new THREE.MeshBasicMaterial({
+export const overlayMat = (color, opacity) => new THREE.MeshBasicMaterial({
   color, opacity, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
 });
 
-export function createJointFan({ inner, outer, labelDeg, labelRadius, zones: ranges }) {
+export function createJointFan({ inner, outer, labelDeg, labelRadius, showRoot = false, zones: ranges }) {
   const group = new THREE.Group();
   group.matrixAutoUpdate = false;
   group.visible = false;
@@ -42,14 +54,42 @@ export function createJointFan({ inner, outer, labelDeg, labelRadius, zones: ran
     group.add(mesh);
   });
 
-  const needle = new THREE.Group();
-  [[18, 0x111827, 11], [9, 0xffffff, 12]].forEach(([width, color, order]) => {
-    const length = outer + 15 + width;
-    const bar = new THREE.Mesh(new THREE.PlaneGeometry(length, width).translate(length / 2, 0, 0), overlayMat(color, 1));
-    bar.renderOrder = order;
-    needle.add(bar);
+  // 直前の値の印。扇の外側から指す三角
+  const mark = new THREE.Group();
+  mark.visible = false;
+  [[25, 0x111827, 11], [16, 0xe2e8f0, 12]].forEach(([size, color, order]) => {
+    const triangle = new THREE.Mesh(new THREE.CircleGeometry(size, 3, Math.PI), overlayMat(color, 1));
+    triangle.position.x = outer + 27;
+    triangle.renderOrder = order;
+    mark.add(triangle);
   });
-  group.add(needle);
+  group.add(mark);
+
+  // 骨の向きを示す白い線。扇とは別に、出したり消したりできる
+  const guide = new THREE.Group();
+  group.add(guide);
+  const createBar = () => {
+    const bar = new THREE.Group();
+    [[18, 0x111827, 11], [9, 0xffffff, 12]].forEach(([width, color, order]) => {
+      const length = outer + 15 + width;
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(length, width).translate(length / 2, 0, 0), overlayMat(color, 1));
+      mesh.renderOrder = order;
+      bar.add(mesh);
+    });
+    guide.add(bar);
+    return bar;
+  };
+  const needle = createBar();
+
+  // 体が扇から離れる関節では、体に近い側の骨と関節も描き、何の角度かを残す
+  if (showRoot) {
+    createBar();
+    [[17, 0x111827, 11], [12, 0xffffff, 12]].forEach(([radius, color, order]) => {
+      const dot = new THREE.Mesh(new THREE.CircleGeometry(radius, 20), overlayMat(color, 1));
+      dot.renderOrder = order;
+      guide.add(dot);
+    });
+  }
 
   // 数値を置く場所。扇の端より少し外で、体や車体に重なりにくい側
   const labelLocal = new THREE.Vector3(Math.cos(deg2rad(labelDeg)), Math.sin(deg2rad(labelDeg)), 0)
@@ -67,6 +107,16 @@ export function createJointFan({ inner, outer, labelDeg, labelRadius, zones: ran
       group.matrix.makeBasis(near, across, near.clone().cross(across)).setPosition(joint);
       group.matrixWorldNeedsUpdate = true;
       needle.rotation.z = deg2rad(angleDeg);
+    },
+    /** 直前の値の印を置く。null なら消す */
+    setMark(angleDeg) {
+      mark.visible = angleDeg !== null;
+      if (mark.visible) mark.rotation.z = deg2rad(angleDeg);
+    },
+    /** 白い線の濃さ。0 で消える */
+    setGuide(strength) {
+      guide.visible = strength > 0;
+      guide.traverse(({ material }) => { if (material) material.opacity = strength; });
     },
     labelPosition: () => labelLocal.clone().applyMatrix4(group.matrix),
   };
