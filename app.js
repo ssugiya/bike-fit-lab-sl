@@ -479,10 +479,9 @@ const MORPH_MS = 220;
 const HAND_MS = 240;
 const PAUSE_MS = 260;
 const LEAN_MS = 420;
-const SPIN_AFTER_CHANGE_DEG = 720;
 let shownPose = null;   // いま画面に出ている姿
 let morph = null;       // 変形中の { from, to, held, start }。held は上体だけ元の角度に残した途中の姿
-let spinRemaining = 0;  // 変更後に漕ぐ残りの角度
+let spinRemaining = 0;  // 止めた後、計測位置まで回す残りの角度
 let fitOfState = null;  // state に対する判定
 let summary = { drop: 0, torsoAngle: 0, noseSetback: 0, kneeOffset: 0 };
 let dock = null;
@@ -506,7 +505,6 @@ function animateChange(change, handsFirst = false) {
   const to = copyPose(state);
   morph = { from, to, held: handsFirst ? holdTorso(to, from.rider.torsoAngle) : null, start: performance.now() };
   rebuildScene(from);
-  if (mobileQuery.matches && !activeFocus()) spinRemaining = SPIN_AFTER_CHANGE_DEG;
 }
 
 // 「元に戻す」。長押しやスライダーのドラッグは、始める前の設定を1回分として残す
@@ -923,7 +921,8 @@ function updateJointFan(landmarks, fit, s, r) {
 
   if (target) {
     const extreme = findKneeExtremes(s, r, landmarks)[target.side];
-    if (reducedMotion.matches) state.rider.crankAngle = extreme.crankAngle;
+    // 止めている間は、扇と脚が重なる計測位置に置く
+    if (!state.rider.autoRotate && spinRemaining === 0) state.rider.crankAngle = extreme.crankAngle;
     // 扇は膝が一番伸びる（曲がる）位置に置いたままにし、回る脚が1周ごとに重なるようにする
     const { kneeIK_R, ankleR } = computePedalingFrame(s, r, landmarks, extreme.crankAngle);
     shown.update(toVec3(landmarks.hipR), toVec3(kneeIK_R.C), toVec3(ankleR), extreme.kneeDeg);
@@ -970,6 +969,15 @@ function placeJointLabel() {
   jointLabel.style.transform = `translate(${x}px, ${y}px) translateY(-50%)`;
 }
 
+/** 止めたときに、膝の扇の計測位置まであと何度回すか。扇を出していなければ、その場で止まる */
+function turnToMeasuringPosition() {
+  const target = KNEE_TARGETS[activeFocus()];
+  if (!target || !pedalingContext || reducedMotion.matches) return 0;
+  const { setup, rider, landmarks } = pedalingContext;
+  const { crankAngle } = findKneeExtremes(setup, rider, landmarks)[target.side];
+  return (crankAngle - state.rider.crankAngle + 360) % 360;
+}
+
 /** 注目する調整を切り替える。null なら全身に戻る */
 function setFocus(next) {
   if (next === focus) return;
@@ -978,7 +986,7 @@ function setFocus(next) {
   focus = next;
   torsoChange = 0;
   kneeOffsetChange = 0;
-  spinRemaining = 0;
+  spinRemaining = state.rider.autoRotate ? 0 : turnToMeasuringPosition();
   glideView();
   rebuildScene();
 }
@@ -1207,20 +1215,25 @@ document.getElementById('inp-torsoAuto').addEventListener('change', (e) => {
 });
 bindSlider('crankAngle', state.rider, 'crankAngle', '°');
 
-document.getElementById('inp-autoRotate').addEventListener('change', (e) => {
-  state.rider.autoRotate = e.target.checked;
-  try { localStorage.setItem('bikeFitAutoRotate_v1', String(state.rider.autoRotate)); } catch { }
-});
+const PLAYING_STORAGE_KEY = 'bikeFitAutoRotate_v1';
+
+/** 漕ぐ・止める。ボタン、チェックボックス、スペースキーのどれからも、ここを通す */
+function setPlaying(playing) {
+  state.rider.autoRotate = playing;
+  document.getElementById('inp-autoRotate').checked = playing;
+  try { localStorage.setItem(PLAYING_STORAGE_KEY, String(playing)); } catch { }
+  spinRemaining = playing ? 0 : turnToMeasuringPosition();
+  dock.refresh();
+}
+
+document.getElementById('inp-autoRotate').addEventListener('change', (e) => setPlaying(e.target.checked));
 
 window.addEventListener('keydown', (e) => {
   if (e.code !== 'Space') return;
   const tag = document.activeElement?.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(tag)) return;
   e.preventDefault();
-  state.rider.autoRotate = !state.rider.autoRotate;
-  const chk = document.getElementById('inp-autoRotate');
-  if (chk) chk.checked = state.rider.autoRotate;
-  try { localStorage.setItem('bikeFitAutoRotate_v1', String(state.rider.autoRotate)); } catch { }
+  setPlaying(!state.rider.autoRotate);
 });
 
 // フレーム（frames.json からモデル・サイズを読み込み）
@@ -1489,7 +1502,6 @@ mobileQuery.addEventListener('change', () => {
 // ==========================================
 // 8. アニメーションループ (80 RPM = 480 deg/sec)
 // ==========================================
-const FOCUS_DEG_PER_SEC = 270; // 45 RPM。膝の動きを目で追える速さ
 let lastTime = performance.now();
 
 function animate(now = performance.now()) {
@@ -1500,12 +1512,8 @@ function animate(now = performance.now()) {
   updateMorph(now);
 
   updateViewMove(now);
-  // 膝に注目している間は、いつもゆっくり漕ぎ続ける。漕ぎながら調整できるのは、画面の中だからこそ
-  const slow = isKneeFocus();
-  const autoRotate = slow ? !reducedMotion.matches : state.rider.autoRotate;
-  const degPerSec = slow ? FOCUS_DEG_PER_SEC : 480;
-  if (autoRotate || spinRemaining > 0) {
-    const turn = autoRotate ? degPerSec * dt : Math.min(degPerSec * dt, spinRemaining);
+  if (state.rider.autoRotate || spinRemaining > 0) {
+    const turn = state.rider.autoRotate ? 480 * dt : Math.min(480 * dt, spinRemaining);
     spinRemaining = Math.max(0, spinRemaining - turn);
     state.rider.crankAngle = (state.rider.crankAngle + turn) % 360;
     document.getElementById('inp-crankAngle').value = state.rider.crankAngle;
@@ -1513,7 +1521,7 @@ function animate(now = performance.now()) {
     updatePedaling();
 
     // 時速30km想定でホイールを回転（進行方向+Xのためrotation.zはマイナス）
-    const speedMmPerSec = ((33 * 1000 * 1000) / 3600) * (degPerSec / 480);
+    const speedMmPerSec = (33 * 1000 * 1000) / 3600;
     const wheelOmega = speedMmPerSec / state.setup.wheelOuterRadius;
     wheelAngle = (wheelAngle - wheelOmega * dt) % (Math.PI * 2);
     wheelGroups.forEach((w) => {
@@ -1594,10 +1602,9 @@ function applySnapshot(saved) {
   if (saved.frameColorMode) state.frameColorMode = saved.frameColorMode;
   Object.assign(state.frame, saved.frame);
   // 項目を持たない以前の保存データは、保存時の姿勢を維持する
-  Object.assign(state.rider, LEGACY_RIDER, saved.rider);
-
-  const autoChk = document.getElementById('inp-autoRotate');
-  if (autoChk) autoChk.checked = Boolean(state.rider.autoRotate);
+  // 漕ぐ・止まるは設定ではないので、いまの状態を保つ
+  const { autoRotate, crankAngle } = state.rider;
+  Object.assign(state.rider, LEGACY_RIDER, saved.rider, { autoRotate, crankAngle });
 
   if (saved.frameModel && frameModelSelect) {
     const modelExists = frameModels.some((m) => m.id === saved.frameModel);
@@ -1658,14 +1665,13 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-try {
-  const savedAuto = localStorage.getItem('bikeFitAutoRotate_v1');
-  if (savedAuto !== null) {
-    state.rider.autoRotate = savedAuto === 'true';
-    const autoChk = document.getElementById('inp-autoRotate');
-    if (autoChk) autoChk.checked = state.rider.autoRotate;
-  }
-} catch { }
+// 前回の状態を引き継ぐ。初めてなら、狭い画面では漕いだ状態から始める
+{
+  let saved = null;
+  try { saved = localStorage.getItem(PLAYING_STORAGE_KEY); } catch { }
+  state.rider.autoRotate = saved === null ? mobileQuery.matches && !reducedMotion.matches : saved === 'true';
+  document.getElementById('inp-autoRotate').checked = state.rider.autoRotate;
+}
 
 const hudPanelEl = document.getElementById('hud-panel');
 const hudToggleBtn = document.getElementById('hud-toggle');
@@ -1746,6 +1752,7 @@ dock = createMobileDock({
     return {
       ...summary,
       canUndo: !history.isEmpty,
+      playing: state.rider.autoRotate,
       height: state.rider.height,
       heightRange,
       saddleHeight: state.setup.saddleHeight,
@@ -1803,6 +1810,7 @@ dock = createMobileDock({
   selectModel,
   onFocus: setFocus,
   undo,
+  togglePlaying: () => setPlaying(!state.rider.autoRotate),
   onRepeat: (repeating) => { mergeChanges = repeating; },
   resetView,
   getShareUrl: buildShareUrl,

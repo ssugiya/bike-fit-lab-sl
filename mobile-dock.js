@@ -14,7 +14,7 @@ const REPEAT_INTERVAL_MS = 130;
 export const formatSigned = (value, digits = 0) =>
   `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(digits)}`;
 
-export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat, undo, resetView, getShareUrl }) {
+export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat, undo, togglePlaying, resetView, getShareUrl }) {
   const byId = (id) => document.getElementById(id);
   const dockEl = byId('mobile-dock');
   const arrows = [...dockEl.querySelectorAll('.dock-arrow')];
@@ -163,6 +163,8 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     byId('stage-torso-label').textContent = text.torso;
     byId('stage-torso').textContent = `${view.torsoAngle}°`;
     shareBtn.textContent = text.share;
+    byId('stage-play').dataset.playing = String(view.playing);
+    byId('stage-play').setAttribute('aria-label', view.playing ? text.stop : text.play);
     byId('stage-undo').hidden = !view.canUndo;
     byId('stage-undo').setAttribute('aria-label', text.undo);
     byId('stage-reset').setAttribute('aria-label', text.resetView);
@@ -228,6 +230,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   });
 
   byId('stage-reset').addEventListener('click', resetView);
+  byId('stage-play').addEventListener('click', togglePlaying);
   byId('stage-undo').addEventListener('click', undo);
 
   shareBtn.addEventListener('click', async () => {

@@ -182,6 +182,7 @@ body {
 }
 
 /* 狭い画面だけで使う部品 */
+.stage-play,
 .stage-actions,
 .stage-stats,
 .stage-parts,
@@ -632,6 +633,20 @@ body {
     font-size: 14px;
     font-weight: 600;
     touch-action: manipulation;
+  }
+
+  .stage-play {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top));
+    left: 10px;
+    z-index: 11;
+    display: block;
+  }
+
+  .details-open .stage-play,
+  .stage-play[data-playing="true"] .icon-play,
+  .stage-play:not([data-playing="true"]) .icon-stop {
+    display: none;
   }
 
   .stage-btn svg {
