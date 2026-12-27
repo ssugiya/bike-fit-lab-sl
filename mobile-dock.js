@@ -34,6 +34,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   let listedModels = null;
   let targetBeforeGarage = target;
   const garageBtn = byId('stage-garage');
+  const renameBtn = byId('dock-rename');
   const garageStripEl = byId('garage-strip');
   const garageStrip = createGarageStrip(garageStripEl, { ...garage, onPickingChange: () => refresh() });
   const colorEditorEl = byId('color-editor');
@@ -78,7 +79,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
       };
     }
     if (target === 'garage') {
-      const { slots, current, nameOf } = view.garage;
+      const { slots, current, nameOf, modelNameOf } = view.garage;
       const used = usedSlots(slots);
       if (!current) {
         return {
@@ -90,9 +91,13 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
         };
       }
       const { rider, setup } = slots[current];
+      const height = `${rider.height / 10} cm`;
       return {
-        value: nameOf(slots[current]),
-        note: `${rider.height / 10} cm · ${text.saddle} ${setup.saddleHeight} mm`,
+        value: `✎ ${nameOf(slots[current])}`,
+        // 名前を付けた1台は、代わりにモデルを添える
+        note: slots[current].name
+          ? `${modelNameOf(slots[current])} · ${height}`
+          : `${height} · ${text.saddle} ${setup.saddleHeight} mm`,
         dots: used.map((slot) => slot === current),
       };
     }
@@ -191,6 +196,8 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     const text = getDockText();
     garageStripEl.hidden = target !== 'garage';
     garageStrip.refresh(view.garage, text);
+    renameBtn.hidden = target !== 'garage' || !view.garage.current;
+    renameBtn.setAttribute('aria-label', text.rename);
     garageBtn.textContent = view.garage.current ? '♥' : '♡';
     garageBtn.setAttribute('aria-label', text.garage);
     garageBtn.setAttribute('aria-pressed', String(target === 'garage'));
@@ -204,6 +211,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     byId('dock-value').textContent = value;
     byId('dock-note').textContent = note;
     byId('dock-note').dataset.status = status;
+    byId('dock-note').classList.toggle('one-line', target === 'garage');
     arrows.forEach((arrow, i) => { arrow.querySelector('small').textContent = hints[i]; });
     byId('dock-dots').replaceChildren(...dots.map((current) => {
       const dot = document.createElement('i');
@@ -320,6 +328,13 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     chosenPart[target] = part;
     onFocus(focusKey());
     refresh();
+  });
+
+  renameBtn.addEventListener('click', () => {
+    const { slots, current, nameOf } = getView().garage;
+    if (!current) return;
+    const input = window.prompt(getDockText().renamePrompt, nameOf(slots[current]));
+    if (input !== null && input !== nameOf(slots[current])) garage.rename(current, input);
   });
 
   brandSelect.addEventListener('change', () => {

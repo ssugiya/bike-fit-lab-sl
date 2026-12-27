@@ -35,7 +35,7 @@ import {
 import { encodeShareParams, applyShareParams, LEGACY_RIDER } from './share.js';
 import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepValue, shiftValue, lerpPose, WHEELS, nextWheel, wheelIndex } from './selection.js';
 import { PALETTES, describePalette, luminance, randomColors } from './palettes.js';
-import { findSlot, freeSlot, nextSlot } from './garage.js';
+import { cleanName, findSlot, freeSlot, nextSlot } from './garage.js';
 import { createGhost } from './ghost.js';
 import { createHistory } from './history.js';
 import { createMobileDock, formatSigned } from './mobile-dock.js';
@@ -1677,11 +1677,14 @@ function updateMemoryButtonsUI(activeSlot = null) {
   updateMemoryTitles();
 }
 
-/** ガレージの1台の名前。モデルが見つからなければ、保存したときの名前 */
-function savedName(saved) {
+/** モデルとサイズ。モデルが見つからなければ、保存したときの名前 */
+function savedModelName(saved) {
   const name = frameModels.find((m) => m.id === saved.frameModel)?.name;
   return [name, saved.frameSize === 'custom' ? '' : saved.frameSize].filter(Boolean).join(' ') || saved.label;
 }
+
+/** ガレージの1台の名前。付けていなければモデルとサイズ */
+const savedName = (saved) => saved.name || savedModelName(saved);
 
 function updateMemoryTitles() {
   document.querySelectorAll('.mem-load-btn').forEach((btn) => {
@@ -1703,7 +1706,9 @@ function storeMemorySlots() {
 }
 
 function saveMemorySlot(slot) {
+  const name = memorySlots[slot]?.name; // 「通勤用」のような名前は、上書きしても残す
   memorySlots[slot] = {
+    ...(name && { name }),
     label: state.frame.name || `M${slot}`,
     ...takeSnapshot(),
     thumb: takeThumbnail(),
@@ -1711,6 +1716,15 @@ function saveMemorySlot(slot) {
   openedSlot = slot;
   storeMemorySlots();
   updateMemoryButtonsUI(slot);
+  dock.refresh();
+}
+
+function renameMemorySlot(slot, input) {
+  const name = cleanName(input);
+  if (name) memorySlots[slot].name = name;
+  else delete memorySlots[slot].name;
+  storeMemorySlots();
+  updateMemoryTitles();
   dock.refresh();
 }
 
@@ -1934,6 +1948,7 @@ dock = createMobileDock({
         opened: openedSlot,
         revision: `${garageRevision}/${frameModels.length}`,
         nameOf: savedName,
+        modelNameOf: savedModelName,
       },
       playing: state.rider.autoRotate,
       height: state.rider.height,
@@ -2025,6 +2040,7 @@ dock = createMobileDock({
     },
     load: openMemorySlot,
     remove: removeMemorySlot,
+    rename: renameMemorySlot,
   },
   flashPart(key) { flash = { key, startedAt: performance.now() }; },
   undo,

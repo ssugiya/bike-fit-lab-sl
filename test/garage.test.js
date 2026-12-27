@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SLOT_KEYS, findSlot, freeSlot, isSameSetup, nextSlot } from '../garage.js';
+import { SLOT_KEYS, cleanName, findSlot, freeSlot, isSameSetup, nextSlot } from '../garage.js';
 
 const bike = (height, extra = {}) => ({
   frameColor: '#ffffff', frameSize: '54', rider: { height, crankAngle: 0 }, setup: { stemLength: 100 }, ...extra,
@@ -33,4 +33,15 @@ test('矢印は空きを飛ばして一周し、未保存の姿からは端に�
   assert.equal(nextSlot(slots, null, 1), '1');
   assert.equal(nextSlot(slots, null, -1), '6');
   assert.equal(nextSlot({}, null, 1), null);
+});
+
+test('名前は前後の空白を除いて24文字までにし、空ならモデル名に戻す', () => {
+  assert.equal(cleanName('  通勤用  '), '通勤用');
+  assert.equal(cleanName('レース\n 用'), 'レース 用');
+  assert.equal(cleanName('   '), null);
+  assert.equal(cleanName('🚲'.repeat(30)), '🚲'.repeat(24)); // 絵文字を途中で切らない
+});
+
+test('名前を付けても、同じ設定と見分ける', () => {
+  assert.equal(findSlot({ 2: bike(1780, { name: '通勤用' }) }, bike(1780)), '2');
 });

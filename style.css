@@ -863,6 +863,21 @@ body {
     box-shadow: 0 0 0 3px #facc15;
   }
 
+  .garage-name {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 1px 4px 2px;
+    overflow: hidden;
+    border-radius: 0 0 14px 14px;
+    background: rgba(24, 27, 36, 0.8);
+    color: #fff;
+    font-size: 10px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .garage-open img {
     display: block;
     width: 100%;
@@ -1098,6 +1113,13 @@ body {
     color: var(--text-muted);
   }
 
+  .dock-note.one-line {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .dock-note[data-status="green"] { color: var(--green); }
   .dock-note[data-status="yellow"] { color: var(--yellow); }
   .dock-note[data-status="red"] { color: #f87171; }
@@ -1165,6 +1187,13 @@ body {
 
   .dock-dots i.current {
     background: var(--accent);
+  }
+
+  /* 見た目は中段の文字のまま、タップすると名前を変えられる */
+  .mobile-dock .dock-rename {
+    position: absolute;
+    inset: 0;
+    background: transparent;
   }
 
   /* 見た目は中段の文字のまま、タップすると端末の選択画面を開く */

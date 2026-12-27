@@ -42,6 +42,12 @@ export function createGarageStrip(root, { save, load, remove, onPickingChange })
     } else {
       open.textContent = `M${slot}`; // 画像がない以前の保存データ。一度開くと画像が付く
     }
+    if (saved.name) {
+      const caption = document.createElement('span');
+      caption.className = 'garage-name';
+      caption.textContent = saved.name;
+      open.append(caption);
+    }
     card.append(open);
     if (isCurrent) {
       const removeBtn = button('garage-remove', `${text.remove}: ${name}`, () => {

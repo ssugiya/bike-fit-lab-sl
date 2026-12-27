@@ -6,7 +6,7 @@
 export const SLOT_KEYS = ['1', '2', '3', '4', '5', '6'];
 
 // 設定ではないもの。同じ設定かどうかを比べるときに無視する
-const IGNORED = new Set(['label', 'thumb', 'sizeAnchor', 'crankAngle', 'autoRotate']);
+const IGNORED = new Set(['name', 'label', 'thumb', 'sizeAnchor', 'crankAngle', 'autoRotate']);
 
 /** 同じ設定か。片方にしかない項目（以前の保存データにない項目など）は比べない */
 export function isSameSetup(a, b) {
@@ -18,6 +18,12 @@ export function isSameSetup(a, b) {
     return x === y;
   });
 }
+
+const MAX_NAME_LENGTH = 24;
+
+/** 入力された名前を整える。空なら null（モデル名の表示に戻す） */
+export const cleanName = (input) =>
+  [...input.replace(/\s+/g, ' ').trim()].slice(0, MAX_NAME_LENGTH).join('').trim() || null;
 
 export const usedSlots = (slots) => SLOT_KEYS.filter((slot) => slots[slot]);
 
