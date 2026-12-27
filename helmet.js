@@ -16,6 +16,10 @@ const SECTIONS = [
 ];
 const ARCH_SEGMENTS = 7;
 
+// 目（頭の中心あたり）と縁の間に額が見える、かぶる位置。前の縁が目にかからないよう、少し後ろへ傾ける
+const RAISE_MM = 16;
+const TILT_BACK = 0.12;
+
 // 左の縁から頭頂を越えて右の縁へ。最後の辺が底面になる
 const rings = SECTIONS.map(([x, halfWidth, top, rim]) =>
   Array.from({ length: ARCH_SEGMENTS + 1 }, (_, i) => {
@@ -57,6 +61,8 @@ const ventGeo = ventGeometry();
 export function createHelmet(color) {
   shellMat.color.set(color);
   const group = new THREE.Group();
+  group.position.y = RAISE_MM;
+  group.rotation.z = TILT_BACK;
   group.add(new THREE.Mesh(shellGeo, shellMat), new THREE.Mesh(ventGeo, ventMat));
   return group;
 }
