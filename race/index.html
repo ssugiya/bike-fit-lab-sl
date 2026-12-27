@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>レースの試作</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="race.css" />
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <div id="view"></div>
+  <header id="top" hidden>
+    <canvas id="profile"></canvas>
+    <div class="facts"><b id="rank"></b><span id="left"></span><span id="speed"></span><span id="shelter"></span></div>
+  </header>
+  <div id="message" role="status"></div>
+  <footer id="controls" hidden>
+    <div id="now" role="status"></div>
+    <div class="gauge"><span>体力</span><div class="bar"><i id="stamina"></i><u id="lost"></u></div><b id="trend"></b></div>
+    <div class="gauge"><span>精神力</span><div class="bar"><i id="morale"></i></div><b id="spirit"></b></div>
+    <div id="power" class="switch" role="group" aria-label="パワー">
+      <button type="button" data-power="save" aria-pressed="false"><b>温存</b><small>回復</small></button>
+      <button type="button" data-power="steady" aria-pressed="true"><b>ふつう</b><small>維持</small></button>
+      <button type="button" data-power="push" aria-pressed="false"><b>踏む</b><small>体力を使う</small></button>
+    </div>
+    <div class="buttons">
+      <div id="posture" class="switch" role="group" aria-label="姿勢">
+        <button type="button" data-low="" aria-pressed="true"><b>上げる</b><small>上体・楽</small></button>
+        <button type="button" data-low="1" aria-pressed="false"><b>下げる</b><small>風に強い</small></button>
+      </div>
+      <button id="attack" type="button"><b>アタック</b><small>押す間、精神力を使う</small></button>
+    </div>
+  </footer>
+  <section id="menu" class="sheet">
+    <h1>ゴール前で抜け出せ</h1>
+    <p>上り → 下り → 平坦。約90秒、相手は10人。</p>
+    <ul>
+      <li><b>パワー</b>と<b>姿勢</b>を、走りながら切り替える</li>
+      <li>誰かのすぐ後ろは風よけになり、楽に走れる</li>
+      <li>上体を下げると風に強いが、体力を使う。上りでは不利</li>
+      <li><b>アタック</b>は精神力を燃やす</li>
+      <li>先頭から離されるほど、<b>精神力</b>がじりじり減る。追いつけば戻る</li>
+      <li><em class="climber">赤</em>は登り屋、<em class="breaker">青</em>は逃げ屋、<em class="sprinter">緑</em>はスプリンター、<em class="you">黄</em>があなた</li>
+    </ul>
+    <button id="start" class="go" type="button">スタート</button>
+  </section>
+  <section id="result" class="sheet" hidden>
+    <h1 id="place"></h1>
+    <p id="story"></p>
+    <ol id="table"></ol>
+    <p id="record"></p>
+    <button id="again" class="go" type="button">もう1回</button>
+  </section>
+  <script type="module" src="race.js"></script>
+</body>
+</html>

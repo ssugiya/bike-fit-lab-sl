@@ -1,0 +1,205 @@
+// 1人ぶんの自転車と体。部品を色ごとまとめて、描画回数を減らす
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { loftGeometry, limbGeometry, placeLimb, annulusGeometry } from '../meshes.js';
+import { frameTubes, frameDrums, stemRings, octagonRing } from '../shapes.js';
+import { createFork } from '../fork.js';
+import { createWheel } from '../wheel.js';
+import { createCockpit } from '../cockpit.js';
+import { createHand } from '../hands.js';
+import { createShoe } from '../shoe.js';
+import { createHelmet } from '../helmet.js';
+import { DEFAULT_FRAME, DEFAULT_SETUP, DEFAULT_RIDER, deriveFromHeight } from '../defaults.js';
+import { computeBikeGeometry, computeRiderLandmarks, solveTorsoAngle, computePedalingFrame, solve2LinkIK3D, ELBOW_BEND_DIR } from '../kinematics.js';
+import { DANCE_STYLES, danceMotion, mixPoses, mixStyles, rollAbout, standingPose } from '../dance.js';
+
+const vec = (p) => new THREE.Vector3(p.x, p.y, p.z);
+const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, flatShading: true });
+const SKIN = '#cdb5a2';
+const CARBON = '#2b2d30';
+
+function tint(geometry, color) {
+  const geo = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+  geo.deleteAttribute('uv');
+  if (!geo.attributes.normal) geo.computeVertexNormals();
+  const { r, g, b } = new THREE.Color(color);
+  const data = new Float32Array(geo.attributes.position.count * 3);
+  for (let i = 0; i < data.length; i += 3) data.set([r, g, b], i);
+  geo.setAttribute('color', new THREE.BufferAttribute(data, 3));
+  return geo;
+}
+
+/** グループの中のメッシュを、今の位置と材質の色のまま1つにまとめる */
+function flatten(object, color) {
+  object.updateMatrixWorld(true);
+  const parts = [];
+  object.traverse((o) => {
+    if (o.isMesh) parts.push(tint(o.geometry, color ?? o.material.color).applyMatrix4(o.matrixWorld));
+  });
+  return parts;
+}
+
+const merged = (parts) => new THREE.Mesh(mergeGeometries(parts), material);
+const block = (w, h, d, x, y, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+
+const LIMBS = {
+  shorts: limbGeometry([[-0.08, 58, 56], [0.08, 80, 74], [0.36, 76, 70], [0.74, 59, 56]]),
+  lowerThigh: limbGeometry([[0.68, 55, 52], [0.9, 49, 47], [1, 45, 45]]),
+  shin: limbGeometry([[-0.08, 30, 30], [0, 46, 45], [0.26, 50, 46, 9], [0.6, 36, 34, 5], [1, 27, 25]]),
+  sock: limbGeometry([[0.72, 36, 34, 4], [1.06, 30, 29]]),
+  sleeve: limbGeometry([[-0.14, 24, 22], [0, 46, 42], [0.3, 44, 41], [0.62, 37, 35]]),
+  upperArm: limbGeometry([[0.56, 33, 31], [1.04, 28, 27]]),
+  forearm: limbGeometry([[-0.06, 20, 20], [0, 29, 28], [0.28, 32, 30], [1, 20, 19]]),
+  neck: limbGeometry([[0, 50, 52], [0.5, 44, 44], [1, 42, 42]]),
+};
+
+const TUCK_DEG = 17; // 座ったまま上体を下げる角度。見た目で決めた値
+
+function torsoGeometry(hip, shoulder, torsoAngle, half, jersey, shorts) {
+  const profile = [[-0.1, 60, 90], [0, 74, 108], [0.16, 76, 107], [0.35, 82, 106], [0.48, 89, 114],
+    [0.6, 96, half * 0.67], [0.72, 100, half * 0.76], [0.86, 94, half * 0.88], [0.98, 74, half * 0.94], [1.08, 46, half * 0.4]];
+  const bulge = THREE.MathUtils.lerp(15, 50, 1 - THREE.MathUtils.smoothstep(torsoAngle, 20, 65));
+  const axis = shoulder.clone().sub(hip).normalize();
+  const back = new THREE.Vector3(-axis.y, axis.x, 0);
+  const rings = profile.map(([t, rx, rz]) => {
+    const p = hip.clone().lerp(shoulder, t).addScaledVector(back, bulge * Math.sin(Math.PI * Math.max(0, Math.min(1, t)) ** 1.2));
+    return Array.from({ length: 6 }, (_, i) => {
+      const a = (i / 6) * Math.PI * 2;
+      return { x: p.x + axis.y * Math.sin(a) * rx, y: p.y - axis.x * Math.sin(a) * rx, z: Math.cos(a) * rz };
+    });
+  });
+  return [tint(loftGeometry([rings.slice(0, 4)]), shorts), tint(loftGeometry([rings.slice(3)]), jersey)];
+}
+
+export function createRacer({ jersey, frame: paint, helmet = '#f1f2f3', height = 1780 }) {
+  const shorts = '#20262f';
+  const fitted = deriveFromHeight(height, DEFAULT_SETUP.crankLength);
+  const setup = { ...DEFAULT_SETUP, ...fitted.setup };
+  const rider = { ...DEFAULT_RIDER, ...fitted.rider };
+  const bike = computeBikeGeometry(DEFAULT_FRAME, setup);
+  rider.torsoAngle = solveTorsoAngle(bike, setup, rider);
+  const marks = computeRiderLandmarks(bike, setup, rider);
+  const groundY = bike.RearHub.y - setup.wheelOuterRadius;
+
+  const group = new THREE.Group();  // 地面に接する点が原点。単位は m
+  group.scale.setScalar(0.001);
+  const leaning = new THREE.Group();
+  group.add(leaning);
+  const body = new THREE.Group();   // BB が原点 (mm)
+  body.position.y = -groundY;
+  leaning.add(body);
+
+  // --- 自転車と手（動かない部分） ---
+  const saddle = vec(bike.Saddle);
+  const post = new THREE.Mesh(limbGeometry([[0, 15, 13], [1, 15, 13]]));
+  placeLimb(post, vec(bike.ST_top), vec(bike.seatpostTop));
+  const tubes = frameTubes(bike, { ...DEFAULT_FRAME, seatstayJoinPct: 85 });
+  const hands = new THREE.Group();
+  const handMat = new THREE.MeshStandardMaterial({ color: SKIN });
+  hands.add(createHand(vec(marks.gripR), 1, handMat), createHand(vec(marks.gripL), -1, handMat));
+  body.add(merged([
+    tint(loftGeometry([...tubes.map((t) => t.sections.map(octagonRing)), ...frameDrums(bike)]), paint),
+    ...flatten(createFork(bike, handMat), paint),
+    ...flatten(post, CARBON),
+    tint(block(150, 14, 120, saddle.x - 60, saddle.y - 10), '#232426'),
+    tint(block(140, 14, 44, saddle.x + 70, saddle.y - 10), '#232426'),
+    tint(loftGeometry([stemRings(bike)]), CARBON),
+    ...flatten(createCockpit(vec(bike.StemTip), vec(bike.Hood), setup)),
+    ...flatten(hands),
+  ]));
+  const wheels = [bike.RearHub, bike.FrontHub].map((hub, i) => {
+    const wheel = merged(flatten(createWheel(setup, i === 0)));
+    wheel.position.copy(vec(hub));
+    body.add(wheel);
+    return wheel;
+  });
+  const L = setup.crankLength;
+  const armZ = marks.pedalOffsetZ - 55;
+  const crank = merged([
+    tint(annulusGeometry(78, 105, 4, 4, 24).translate(0, 0, 45), '#55595f'),
+    tint(block(150, 14, 5, 0, 0, 45), CARBON), tint(block(14, 150, 5, 0, 0, 45), CARBON),
+    tint(block(L + 24, 26, 14, L / 2, 0, armZ), CARBON), tint(block(L + 24, 26, 14, -L / 2, 0, -armZ), CARBON),
+    tint(block(24, 24, armZ * 2, 0, 0), CARBON),
+    tint(block(50, 12, 60, L, 0, armZ + 40), CARBON), tint(block(50, 12, 60, -L, 0, -armZ - 40), CARBON),
+  ]);
+  body.add(crank);
+
+  // --- 体 ---
+  const hip = vec(marks.HipCenter);
+  const shoulder = vec(marks.ShoulderCenter);
+  const torso = merged(torsoGeometry(hip, shoulder, rider.torsoAngle, rider.shoulderWidth / 2, jersey, shorts));
+  torso.matrixAutoUpdate = false;
+  const head = merged([tint(new THREE.IcosahedronGeometry(82, 0).scale(1.08, 1.05, 0.88), SKIN), ...flatten(createHelmet(helmet))]);
+  const neckAngle = THREE.MathUtils.degToRad(Math.min(82, rider.torsoAngle + 26));
+  const headOffset = new THREE.Vector3(30 + Math.cos(neckAngle) * 80, 79 + Math.sin(neckAngle) * 80, 0);
+  head.rotation.z = -THREE.MathUtils.degToRad(Math.max(5, 28 - rider.torsoAngle * 0.35));
+  const neck = merged([tint(LIMBS.neck, SKIN)]);
+  body.add(torso, head, neck);
+
+  const thighGeo = [tint(LIMBS.shorts, shorts), tint(LIMBS.lowerThigh, SKIN)];
+  const shinGeo = [tint(LIMBS.shin, SKIN), tint(LIMBS.sock, '#eef0f2')];
+  const { footLength } = computePedalingFrame(setup, rider, marks, 0);
+  const shoeGeo = flatten(createShoe(new THREE.Vector3(), 0, handMat, footLength), '#eef0f2');
+  const legs = [0, 1].map(() => ({ thigh: merged(thighGeo), shin: merged(shinGeo), shoe: merged(shoeGeo) }));
+  const arms = [[marks.shoulderR, marks.wristR, marks.gripR], [marks.shoulderL, marks.wristL, marks.gripL]].map(([from, wrist]) => ({
+    from: vec(from), wrist: vec(wrist),
+    upper: merged([tint(LIMBS.sleeve, jersey), tint(LIMBS.upperArm, SKIN)]), fore: merged([tint(LIMBS.forearm, SKIN)]),
+  }));
+  legs.forEach((leg) => body.add(leg.thigh, leg.shin, leg.shoe));
+  arms.forEach((arm) => body.add(arm.upper, arm.fore));
+
+  const poses = [DANCE_STYLES.standing, DANCE_STYLES.attack].map((style) => standingPose(setup, rider, marks, groundY, style));
+  let low = 0; // 立った姿勢のうち、アタックの伏せた形に近い割合
+  let crankDeg = Math.random() * 360;
+  let up = 0;
+  const matrix = new THREE.Matrix4();
+
+  /** 1こま進める。rpm: 足の速さ / speed: m/s / stance: seated / standing / attack / tuck: 上体を下げる割合 */
+  function update(dt, { rpm, speed, stance, tuck = 0 }) {
+    crankDeg = (crankDeg + rpm * 6 * dt) % 360;
+    up += ((stance === 'seated' ? 0 : 1) - up) * Math.min(1, dt * 6);
+    if (stance !== 'seated') low += ((stance === 'attack' ? 1 : 0) - low) * Math.min(1, dt * 6);
+    const standing = mixPoses(...poses, low);
+    const style = mixStyles(DANCE_STYLES.standing, DANCE_STYLES.attack, low);
+    wheels.forEach((w) => { w.rotation.z -= (speed * dt) / (setup.wheelOuterRadius / 1000); });
+    crank.rotation.z = -THREE.MathUtils.degToRad(crankDeg);
+
+    const motion = danceMotion(crank.rotation.z, style);
+    const roll = motion.bodyRoll * up;
+    leaning.rotation.x = motion.lean * up;
+    const newHip = new THREE.Vector3(
+      THREE.MathUtils.lerp(hip.x, standing.hip.x, up), THREE.MathUtils.lerp(hip.y, standing.hip.y, up) + motion.bob * up, 0);
+    const straighten = THREE.MathUtils.degToRad((standing.torsoAngle - rider.torsoAngle) * up - TUCK_DEG * tuck * (1 - up));
+    torso.matrix.makeTranslation(-hip.x, -hip.y, 0)
+      .premultiply(matrix.makeRotationZ(straighten))
+      .premultiply(matrix.makeTranslation(newHip.x, newHip.y, 0))
+      .premultiply(matrix.makeTranslation(0, -groundY, 0))
+      .premultiply(matrix.makeRotationX(roll))
+      .premultiply(matrix.makeTranslation(0, groundY, 0));
+    torso.matrixWorldNeedsUpdate = true;
+    const neckBase = shoulder.clone().applyMatrix4(torso.matrix);
+    head.position.copy(neckBase).add(headOffset);
+    head.rotation.x = roll;
+    placeLimb(neck, neckBase, head.position);
+
+    const moved = (p) => rollAbout({ x: p.x - hip.x + newHip.x, y: p.y - hip.y + newHip.y, z: p.z }, roll, groundY);
+    const pose = computePedalingFrame(setup, rider, { ...marks, hipR: moved(marks.hipR), hipL: moved(marks.hipL) }, crankDeg);
+    [[moved(marks.hipR), pose.kneeIK_R.C, pose.ankleR, pose.shoeOriginR, pose.footPitchR],
+      [moved(marks.hipL), pose.kneeIK_L.C, pose.ankleL, pose.shoeOriginL, pose.footPitchL]].forEach(([h, k, a, shoe, pitch], i) => {
+      const [hipAt, knee, ankle] = [vec(h), vec(k), vec(a)];
+      placeLimb(legs[i].thigh, hipAt, knee);
+      placeLimb(legs[i].shin, knee, ankle);
+      legs[i].shoe.position.copy(vec(shoe));
+      legs[i].shoe.rotation.z = -pitch;
+    });
+    arms.forEach(({ from, wrist, upper, fore }) => {
+      const start = from.clone().applyMatrix4(torso.matrix);
+      const bend = { ...ELBOW_BEND_DIR, z: Math.sign(from.z) * style.elbowOut * up };
+      const elbow = vec(solve2LinkIK3D(start, wrist, rider.upperArmLength, rider.forearmLength, bend).C);
+      placeLimb(upper, start, elbow);
+      placeLimb(fore, elbow, wrist);
+    });
+  }
+  const dispose = () => group.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
+  return { group, update, dispose, torsoAngle: rider.torsoAngle };
+}
