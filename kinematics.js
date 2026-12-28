@@ -269,6 +269,11 @@ export function computeRiderLandmarks(bike, setup, rider) {
   const hoodR = vecAdd(bike.Hood, { x: 0, y: 0, z: halfW });
   const hoodL = vecAdd(bike.Hood, { x: 0, y: 0, z: -halfW });
 
+  // 上ハンドルは手前の横バー中心付近を握る。左右の拳の中心間は250 mm。
+  const flatHalfWidth = 125;
+  const flatR = vecAdd(bike.StemTip, { x: -18, y: 0, z: flatHalfWidth });
+  const flatL = vecAdd(bike.StemTip, { x: -18, y: 0, z: -flatHalfWidth });
+
   // 下ハンドル握り位置（クランプ中心から前へ handleReach - 42、下へ handleDrop の点を handleAngle+6 で回転）
   // ドロップはメーカー表記と同じく、クランプ中心から下ハン中心までの垂直距離
   const barAngleRad = deg2rad((setup.handleAngle || 0) + 6);
@@ -291,10 +296,10 @@ export function computeRiderLandmarks(bike, setup, rider) {
     return { ikR, ikL, overreach, flexDeg, warning: overreach || flexDeg < 10 };
   };
 
-  let gripUsed = 'hoods';
-  let handR = hoodR;
-  let handL = hoodL;
-  let armRes = solveFor(hoodR, hoodL);
+  let gripUsed = setup.gripMode === 'flat' ? 'flat' : 'hoods';
+  let handR = gripUsed === 'flat' ? flatR : hoodR;
+  let handL = gripUsed === 'flat' ? flatL : hoodL;
+  let armRes = solveFor(handR, handL);
 
   const gripMode = setup.gripMode || 'hoods';
   const needDrops = armRes.flexDeg > 45;

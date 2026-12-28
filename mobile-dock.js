@@ -80,13 +80,14 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
       };
     }
     if (activeStep() === 'hands') {
-      const isDrops = view.grip === 'drops';
+      const gripIndex = ['hoods', 'flat', 'drops'].indexOf(view.grip);
+      const gripLabels = [text.hoods, text.flat, text.drops];
       return {
-        value: isDrops ? text.drops : text.hoods,
+        value: gripLabels[gripIndex] ?? text.hoods,
         ...describeReach(view, text),
-        dots: [!isDrops, isDrops],
-        atStart: !isDrops,
-        atEnd: isDrops,
+        dots: [0, 1, 2].map((i) => i === gripIndex),
+        atStart: gripIndex <= 0,
+        atEnd: gripIndex >= 2,
       };
     }
     if (activeStep() === 'stance') {

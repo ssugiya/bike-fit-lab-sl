@@ -98,7 +98,7 @@ export function applyShareParams(params, state) {
     if (val) state[key] = val.startsWith('#') ? val : `#${val}`;
   });
   if (params.get('cm')) state.frameColorMode = params.get('cm');
-  if (['hoods', 'drops', 'auto'].includes(params.get('gm'))) state.setup.gripMode = params.get('gm');
+  if (['hoods', 'flat', 'drops', 'auto'].includes(params.get('gm'))) state.setup.gripMode = params.get('gm');
   if (params.get('sz') === 'custom') readNumbers(params, URL_FRAME_KEYS, state.frame);
   readNumbers(params, URL_SETUP_KEYS, state.setup);
   // 股関節の位置がない以前の共有URLは、当時の固定値で開く

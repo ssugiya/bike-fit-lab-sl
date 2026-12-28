@@ -2222,7 +2222,8 @@ dock = createMobileDock({
       if (next.angle !== lean.angle) setLean(next);
     },
     hands(direction) {
-      const next = direction > 0 ? 'drops' : 'hoods';
+      const grips = ['hoods', 'flat', 'drops'];
+      const next = grips[Math.max(0, Math.min(grips.length - 1, grips.indexOf(gripOfState) + direction))];
       if (next !== gripOfState) setGripMode(next);
     },
     stance(direction) {
