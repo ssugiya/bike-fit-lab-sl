@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_RIDER, DEFAULT_SETUP, deriveFromHeight } from '../defaults.js';
+import { DEFAULT_RIDER, DEFAULT_SETUP, NEUTRAL_BIKES, deriveFromHeight, pickNeutralBike } from '../defaults.js';
 
 test('初期体型とサドル高は、身長1780mmからの自動計算と一致する', () => {
   const { rider, setup } = deriveFromHeight(1780, DEFAULT_SETUP.crankLength);
@@ -34,4 +34,11 @@ test('体型で変わるのは肩幅だけで、モデルBの方が狭い', () =
     assert.deepEqual({ ...b.rider, shoulderWidth: 0 }, { ...a.rider, shoulderWidth: 0 });
     assert.deepEqual(b.setup, a.setup);
   }
+});
+
+test('新しい1台は、いま出ているモデルとは別のバイクになる', () => {
+  for (const { modelId } of NEUTRAL_BIKES) {
+    for (const random of [0, 0.5, 0.999]) assert.notEqual(pickNeutralBike(() => random, modelId).modelId, modelId);
+  }
+  assert.ok(pickNeutralBike(() => 0.999, 'tarmac_sl8'));
 });

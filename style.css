@@ -47,7 +47,6 @@ body {
   position: absolute;
   inset: 0;
   background: linear-gradient(#d8d3cb 0%, #cbc5bb 60%, #b9b1a5 100%);
-  opacity: 0;
 }
 
 #canvas-container {
@@ -481,6 +480,51 @@ body {
   gap: 8px;
 }
 
+/* 場所は2つ。道では走る操作だけ、ガレージでは調整の操作だけを出す */
+.on-road .mobile-dock,
+.on-road .stage-stats,
+.on-road #stage-to-road,
+.on-road #stage-garage,
+.on-road #stage-save,
+.on-road #stage-share,
+.on-road:not(.details-open) #stage-undo,
+body:not(.on-road) .pad-to-garage {
+  display: none;
+}
+
+/* 狭い画面では2段目。道では上の段に何もないので詰める */
+.stage-second {
+  position: absolute;
+  top: 52px;
+  left: 0;
+  display: flex;
+  gap: 8px;
+}
+
+.on-road .stage-second {
+  top: 0;
+}
+
+/* 道では、操作部のあった下端を丸ごと操作盤にする。自転車に重ねない */
+body {
+  --road-band: calc(164px + env(safe-area-inset-bottom));
+}
+
+.on-road #canvas-container {
+  height: calc(100% - var(--road-band));
+}
+
+.on-road .hud-warning {
+  bottom: calc(var(--road-band) + 16px);
+}
+
+.stage-to-road {
+  padding: 0 16px;
+  background: var(--accent-hover);
+  color: #fff;
+  white-space: nowrap;
+}
+
 .stage-garage {
   display: flex;
   align-items: center;
@@ -517,14 +561,10 @@ body {
   gap: 6px;
 }
 
-/* 視点を戻すボタンが出ている間は、その下に出す */
-.view-moved .stage-toast:not([hidden]) {
-  top: calc(114px + env(safe-area-inset-top));
-}
-
+/* 2段目のボタンの下に出す */
 .stage-toast:not([hidden]) {
   position: absolute;
-  top: calc(64px + env(safe-area-inset-top));
+  top: calc(114px + env(safe-area-inset-top));
   left: 50%;
   z-index: 12;
   display: block;
@@ -544,9 +584,7 @@ body {
 }
 
 .stage-lang {
-  position: absolute;
-  top: 52px;
-  left: 0;
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -627,6 +665,48 @@ body:not(.view-moved) #stage-reset {
   margin-left: auto;
 }
 
+.action-pad .pad-to-garage {
+  min-width: 0;
+  height: 48px;
+  margin: 0 auto;
+  padding: 0 20px;
+  border-radius: 24px;
+  background: var(--accent-hover);
+  font-size: 15px;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+
+.action-pad[data-mode="full"] {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  height: var(--road-band);
+  padding: 10px max(12px, calc(50% - 250px)) calc(10px + env(safe-area-inset-bottom));
+  align-items: center;
+  background: #181b24;
+  pointer-events: auto;
+}
+
+.action-pad[data-mode="full"] .pad-cross {
+  grid-template: repeat(3, 48px) / repeat(3, 48px);
+  grid-template-areas: ". up ." "left center right" ". down .";
+}
+
+.action-pad[data-mode="full"] .pad-cadence {
+  grid-template: repeat(3, 48px) / 60px;
+  margin-left: 0;
+}
+
+.action-pad[data-mode="full"] .pad-caption {
+  bottom: calc(100% + 16px);
+}
+
+.action-pad[data-mode="full"] [data-act] {
+  background: #2a3040;
+}
+
 .action-pad button {
   display: flex;
   flex-direction: column;
@@ -679,7 +759,7 @@ body:not(.view-moved) #stage-reset {
 .action-pad [data-act="leanDown"],
 .action-pad [data-act="slower"] { border-radius: 0 0 14px 14px; }
 
-.action-pad button:not([aria-disabled="true"]):active {
+.action-pad[data-mode] button:not([aria-disabled="true"]):active {
   background: var(--accent-hover);
 }
 
@@ -1394,10 +1474,20 @@ body:not(.view-moved) #stage-reset {
     bottom: 16px;
   }
 
+  .stage-second {
+    display: contents;
+  }
+
+  .stage-to-road {
+    order: -1;
+  }
+
   .stage-lang {
-    position: relative;
-    top: auto;
-    left: auto;
+    order: 1;
+  }
+
+  .stage-toast:not([hidden]) {
+    top: 64px;
   }
 
   .garage-strip {
@@ -1422,6 +1512,10 @@ body:not(.view-moved) #stage-reset {
     top: auto;
     right: 12px;
     bottom: 12px;
+  }
+
+  .on-road .camera-gizmo {
+    bottom: calc(var(--road-band) + 12px);
   }
 }
 
@@ -1544,7 +1638,7 @@ body:not(.view-moved) #stage-reset {
     top: calc(114px + env(safe-area-inset-top));
   }
 
-  .details-open .stage-lang,
+  .details-open .stage-second,
   .details-open .stage-garage,
   .details-open .stage-parts,
   .details-open .action-pad,
@@ -1554,6 +1648,10 @@ body:not(.view-moved) #stage-reset {
   .details-open #stage-save,
   .details-open #stage-share {
     display: none;
+  }
+
+  .details-open #canvas-container {
+    height: 100%;
   }
 
   /* 詳細設定では左上に計測パネルが出るので、「元に戻す」は閉じるボタンの隣へ移す */
@@ -1574,6 +1672,11 @@ body:not(.view-moved) #stage-reset {
     font-size: 13px;
   }
 
+  .action-pad .pad-to-garage {
+    padding: 0 12px;
+    font-size: 14px;
+  }
+
   /* 上端の左右の組がぶつからないようにする */
   .stage-actions {
     gap: 4px;
@@ -1586,7 +1689,7 @@ body:not(.view-moved) #stage-reset {
     font-size: 12px;
   }
 
-  .stage-lang {
+  body:not(.on-road) .stage-second {
     top: 46px;
   }
 

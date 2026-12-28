@@ -36,6 +36,7 @@ import {
   DEFAULT_RIDER,
   DEFAULT_COLORS,
   pickNeutralBike,
+  saddleHeightFor,
   UPPER_ARM_SHARE,
   deriveFromHeight,
 } from './defaults.js';
@@ -106,18 +107,19 @@ const LEG_VIEW = { x: 0, y: 370, halfWidth: 450, halfHeight: 620, depth: 150 }; 
 const SADDLE_VIEW = { x: 20, y: 230, halfWidth: 450, halfHeight: 720, depth: 150 }; // 下端の部品選びに足元が隠れない範囲
 const ARM_VIEW = { x: 190, y: 870, halfWidth: 500, halfHeight: 560, depth: 200 }; // 腰からハンドルと頭まで
 const FRONT_VIEW = { x: 400, y: 800, halfWidth: 380, halfHeight: 640, depth: 450, turnDeg: 80 }; // 幅は真横から見えないので、正面へ回る
-// 狭い画面の全身では、操作盤が車輪に重ならないよう、地面を操作盤の上端まで上げる (px)
+// 狭い画面のガレージの全身では、下端のボタンやカードが車輪に重ならないよう、地面を上げる (px)
 const PAD_ROOM_PX = 146;
 const TOP_ROOM_PX = 60; // 上端のボタン
 // 広い画面のガレージでは、三本ローラーが下端の部品選びに隠れないところまで引く
 const WORKSHOP_FLOOR_Y = -400; // 床のおおよその高さ
 const PARTS_ROOM_PX = 96;
+const ROAD_ROOM_PX = 28; // 道では操作盤が枠の外にあるので、影の分だけ
 const HEAD_ROOM_PX = 10;
 const WIDE_CLOSENESS = 0.5;
 const VIEW_MS = 350;
 let viewMoved = false;
 let viewMove = null; // カメラの移動中の { from, to, start }
-let focus = 'rider'; // 注目している調整。'saddle' 'pedal' 'setback' は膝、'bar' は上体に寄り、扇や線を重ねる
+let focus = 'rider'; // 注目している調整。'road' は道を走っている間。'saddle' 'pedal' 'setback' は膝、'bar' は上体に寄り、扇や線を重ねる
 const FOCUS_VIEWS = { saddle: SADDLE_VIEW, setback: SADDLE_VIEW, bar: ARM_VIEW, handleWidth: FRONT_VIEW, pedal: LEG_VIEW };
 const activeFocus = () => (focus in FOCUS_VIEWS ? focus : null);
 const isKneeFocus = () => ['saddle', 'pedal', 'setback'].includes(activeFocus());
@@ -135,15 +137,16 @@ function idealView() {
   if (mobileQuery.matches && !activeFocus() && !document.body.classList.contains('details-open')) {
     const halfHeight = tan * distance;
     const mmPerPx = (2 * halfHeight) / container.clientHeight;
-    const groundAtPad = GROUND_Y + halfHeight - PAD_ROOM_PX * mmPerPx;
+    const groundAtPad = GROUND_Y + halfHeight - (focus === 'road' ? ROAD_ROOM_PX : PAD_ROOM_PX) * mmPerPx;
     const headAtTop = HEAD_TOP_Y - halfHeight + TOP_ROOM_PX * mmPerPx; // 低い画面では、頭が隠れない方を優先する
     y = Math.min(y, Math.max(groundAtPad, headAtTop));
-  } else if (!mobileQuery.matches && !activeFocus() && focus !== 'rider') {
+  } else if (!mobileQuery.matches && !activeFocus()) {
+    const [bottomY, bottomRoom] = focus === 'road' ? [GROUND_Y, ROAD_ROOM_PX] : [WORKSHOP_FLOOR_Y, PARTS_ROOM_PX];
     const height = container.clientHeight;
-    const fitMmPerPx = (HEAD_TOP_Y - WORKSHOP_FLOOR_Y) / Math.max(100, height - PARTS_ROOM_PX - HEAD_ROOM_PX);
+    const fitMmPerPx = (HEAD_TOP_Y - bottomY) / Math.max(100, height - bottomRoom - HEAD_ROOM_PX);
     distance = Math.max(distance, (fitMmPerPx * height) / 2 / tan);
     const halfHeight = tan * distance;
-    y = Math.min(y, WORKSHOP_FLOOR_Y + halfHeight - PARTS_ROOM_PX * (2 * halfHeight) / height);
+    y = Math.min(y, bottomY + halfHeight - bottomRoom * (2 * halfHeight) / height);
   }
   const turn = deg2rad(close.turnDeg ?? 0);
   return {
@@ -181,6 +184,14 @@ function glideView() {
     to: idealView(),
     start: performance.now(),
   };
+}
+
+/** 枠の高さが変わっても、上端を基準に、同じ大きさで同じ場所に映す */
+function keepPicture(oldHeight, newHeight) {
+  const offset = camera.position.clone().sub(controls.target);
+  const mmPerPx = (2 * Math.tan(deg2rad(camera.fov / 2)) * offset.length()) / oldHeight;
+  controls.target.y -= ((newHeight - oldHeight) / 2) * mmPerPx;
+  camera.position.copy(controls.target).add(offset.multiplyScalar(newHeight / oldHeight));
 }
 
 function updateViewMove(now) {
@@ -546,10 +557,10 @@ groundGroup.add(roadGrid, roadShadow.mesh);
   updateRoadDashes();
 }
 
-// 「ライダー」は外を走り、それ以外の調整はガレージの三本ローラーの上でする
+// 道では走るだけ、調整はガレージの三本ローラーの上でする
 const INDOOR_MS = 350;
-let indoor = 0;       // 0 = 外、1 = ガレージの中
-let indoorGoal = 0;
+let indoor = 1;       // 0 = 外、1 = ガレージの中
+let indoorGoal = 1;
 
 function showIndoor(amount) {
   indoor = amount;
@@ -561,7 +572,7 @@ function showIndoor(amount) {
   document.getElementById('stage-indoor').style.opacity = amount;
   invalidate();
 }
-showIndoor(0);
+showIndoor(1);
 
 function updateIndoor(elapsedMs) {
   if (indoor === indoorGoal) return;
@@ -1167,8 +1178,8 @@ function placeUpperBody() {
 /** 上半身の揺れと立ち上がりを進める。止めるときも、なめらかに元の姿勢へ戻す。体を置き直す必要があれば true */
 function updateStance(elapsedMs) {
   const sways = state.rider.autoRotate && !STILL_FOCUS.includes(activeFocus());
-  // サドルやハンドルなどに寄っている間は座る。扇は座った姿勢に重ねるため
-  const stands = stance !== 'seated' && activeFocus() === null;
+  // ガレージでは座る。扇は座った姿勢に重ね、寸法も座って見比べるため
+  const stands = stance !== 'seated' && indoorGoal === 0;
   const before = [swayAmount, danceAmount, attackAmount];
   swayAmount = fadeSway(swayAmount, sways, elapsedMs);
   const step = elapsedMs / STAND_UP_MS;
@@ -1307,7 +1318,7 @@ function setFocus(next) {
   // サドルの高さと前後は同じ扇を使うので、切り替えても印を残す
   if (KNEE_TARGETS[next]?.fan !== KNEE_TARGETS[focus]?.fan || !KNEE_TARGETS[next]) previousValues = null;
   focus = next;
-  if (focus !== null) indoorGoal = focus === 'rider' ? 0 : 1; // null は狭い画面の詳細設定。場所は変えない
+  if (focus !== null) indoorGoal = focus === 'road' ? 0 : 1; // null は狭い画面の詳細設定。場所は変えない
   ghost.clear();
   torsoChange = 0;
   kneeOffsetChange = 0;
@@ -1906,10 +1917,15 @@ bindSlider('rimHeight', state.setup, 'rimHeight', ' mm');
 new ResizeObserver(() => {
   const { clientWidth, clientHeight } = container;
   if (!clientWidth || !clientHeight) return;
+  const oldHeight = renderer.domElement.clientHeight;
   camera.aspect = clientWidth / clientHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(clientWidth, clientHeight);
-  if (!viewMoved) resetView();
+  if (viewMove) {
+    // 道とガレージの行き来では、操作部の分だけ枠が変わる。絵を飛ばさず、いまの見え方から寄せ直す
+    keepPicture(oldHeight, clientHeight);
+    glideView();
+  } else if (!viewMoved) resetView();
   renderer.render(scene, camera); // 大きさを変えると絵が消えるので、すぐに描き直す
   invalidate();
 }).observe(container);
@@ -1927,7 +1943,7 @@ let lastTime = performance.now();
 let speedMmPerSec = 0;
 
 // ガレージの1台とすれ違うのは、乗り手を動かして遊ぶ「ライダー」の間だけ
-const isRidingView = () => focus === 'rider' && !document.hidden;
+const isRidingView = () => focus === 'road' && !document.hidden;
 let lastRival = null;
 const rivals = createRivals({
   pick() {
@@ -2113,6 +2129,25 @@ function moveMemorySlot(slot, index) {
 }
 
 /** ガレージから1台を出す。画像がない以前の保存データには、変形が終わってから画像を付ける */
+/** 新しい1台から始める。乗る人の体型は残し、サイズはいまの大きさに近いものを選ぶ */
+function createNewBike() {
+  const { rider, setup, frame } = state;
+  const bike = pickNeutralBike(Math.random, frameModelSelect.value);
+  const model = frameModels.find((m) => m.id === bike.modelId);
+  if (!model) return;
+  const size = nearestSizeKey(model, { stack: frame.stack, reach: frame.reach, crankLength: setup.crankLength });
+  morphTo(() => {
+    openedSlot = null;
+    Object.assign(state, DEFAULT_COLORS, bike.colors, { frameColorMode: 'solid' });
+    Object.assign(setup, DEFAULT_SETUP);
+    rider.torsoMode = 'auto';
+    frameModelSelect.value = model.id;
+    populateFrameSizes(model.id, size);
+    setup.saddleHeight = saddleHeightFor(rider.inseam, setup.crankLength);
+    syncAllSlidersFromState();
+  });
+}
+
 function openMemorySlot(slot) {
   morphTo(() => loadMemorySlot(slot));
   if (!memorySlots[slot] || memorySlots[slot].thumb) return;
@@ -2427,6 +2462,7 @@ dock = createMobileDock({
       return Boolean(slot) && saveMemorySlot(slot);
     },
     load: openMemorySlot,
+    create: createNewBike,
     remove: removeMemorySlot,
     rename: renameMemorySlot,
     move: moveMemorySlot,
@@ -2453,9 +2489,14 @@ dock = createMobileDock({
   getShareUrl: buildShareUrl,
 });
 
+// 保存した自転車があれば、左端の1台を出し、一覧を開いて始める
+const startSlot = isSharedUrl ? null : usedSlots(memorySlots)[0] ?? null;
+if (startSlot) applySnapshot(memorySlots[startSlot]); // モデルの一覧を読み込む間に、別の自転車を見せない
 // サイズ別の初期値を適用した後で共有URLの手動設定を復元する。
 loadFrames().then(() => {
   applyUrlParams();
+  if (startSlot) loadMemorySlot(startSlot);
+  if (startSlot || isSharedUrl) dock.showGarage();
 });
 
 initLanguageSwitcher(() => {
@@ -2464,7 +2505,7 @@ initLanguageSwitcher(() => {
   rebuildScene();
 });
 // 開いた直後だけ「Language」の文字を添え、使い始めたら地球儀だけにする
-for (const id of ['mobile-dock', 'stage-save', 'stage-garage']) {
+for (const id of ['mobile-dock', 'stage-save', 'stage-garage', 'stage-to-road', 'garage-strip', 'canvas-container']) {
   document.getElementById(id).addEventListener('pointerdown', () => {
     document.getElementById('stage-lang').classList.add('compact');
   }, { once: true });

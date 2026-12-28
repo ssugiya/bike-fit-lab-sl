@@ -1,10 +1,10 @@
 // ==========================================
-// ガレージのカードの列。未保存なら先頭に保存と上書き、その後に保存した自転車が並ぶ
+// ガレージのカードの列。未保存なら先頭に保存と上書き、その後に「新しい1台」と保存した自転車が並ぶ
 // ==========================================
 import { SLOT_KEYS, usedSlots } from './garage.js';
 import { createGarageSort } from './garage-sort.js';
 
-export function createGarageStrip(root, { save, load, remove, move, onPickingChange, onSortEnd }) {
+export function createGarageStrip(root, { save, load, create, remove, move, onPickingChange, onSortEnd }) {
   let shown = '';
   let startOverwrite = () => {};
   let picking = false; // 上書きするカードを選んでいる途中か
@@ -80,7 +80,7 @@ export function createGarageStrip(root, { save, load, remove, move, onPickingCha
     refresh({ slots, current, opened, revision, nameOf }, text) {
       if (sort.active) return; // 動かしている間は作り直さない。終わったら onSortEnd で呼ばれる
       if (current) picking = false;
-      const key = [revision, current, opened, picking, text.overwrite, text.save].join();
+      const key = [revision, current, opened, picking, text.overwrite, text.save, text.newBike].join();
       if (key === shown) return;
       shown = key;
       const used = usedSlots(slots);
@@ -90,7 +90,7 @@ export function createGarageStrip(root, { save, load, remove, move, onPickingCha
         const label = opened ? text.saveNew : text.save;
         const saveBtn = button('garage-save', label, () => save());
         saveBtn.textContent = label;
-        saveBtn.dataset.icon = opened ? '＋' : '♡';
+        saveBtn.dataset.icon = '♡';
         buttons.push(saveBtn);
       }
       startOverwrite = () => {
@@ -107,7 +107,10 @@ export function createGarageStrip(root, { save, load, remove, move, onPickingCha
       const actions = document.createElement('div');
       actions.className = 'garage-actions';
       actions.append(...buttons);
-      root.replaceChildren(...(buttons.length ? [actions] : []), ...used.map((slot) => createCard(slot, slots[slot], {
+      const newBtn = button('garage-save', text.newBike, create);
+      newBtn.textContent = text.newBike;
+      newBtn.dataset.icon = '＋';
+      root.replaceChildren(...(buttons.length ? [actions] : []), newBtn, ...used.map((slot) => createCard(slot, slots[slot], {
         isCurrent: slot === current,
         isEdited: !current && slot === opened,
         name: nameOf(slots[slot]),

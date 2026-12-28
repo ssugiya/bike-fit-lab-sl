@@ -1,5 +1,6 @@
 // ==========================================
-// 操作部。対象を1つ選び、左右の矢印で値を送る
+// 操作部。場所は2つ。道では走るだけ、ガレージでは調整だけをする
+// ガレージでは対象を1つ選び、左右の矢印で値を送る
 // 値そのものは持たず、表示する内容は getView() から受け取る
 // ==========================================
 import { fillSizeHint, getDockText, getHeightInFeet } from './i18n.js';
@@ -36,21 +37,23 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
   const shareBtn = byId('stage-share');
   const detailsBtn = byId('stage-details');
   const partsEl = byId('stage-parts');
-  let target = 'rider';
+  let isOnRoad = false;
+  let target = 'rider'; // ガレージで選んでいる対象。道に出ている間も覚えておく
   const chosenPart = { rider: 'height', bike: 'model', saddle: 'saddleHeight', bar: 'stemLength' };
   const activeStep = () => chosenPart[target] ?? target;
-  const focusesClose = () => CLOSE_UPS.includes(focusKey()); // カメラが寄る間は、立ち漕ぎを選んでいても座る
-  const focusKey = () => (['setback', 'handleWidth'].includes(activeStep()) ? activeStep() : target);
+  const focusKey = () => (isOnRoad ? 'road' : ['setback', 'handleWidth'].includes(activeStep()) ? activeStep() : target);
   let listedModels = null;
   let targetBeforeGarage = target;
-  const garageBtn = byId('stage-garage');
+  const toRoadBtn = byId('stage-to-road');
+  const toGarageBtn = byId('pad-to-garage');
+  const garageBtn = byId('stage-garage'); // 愛車（保存した自転車の一覧）
   const garageCount = byId('stage-garage-count');
   const saveBtn = byId('stage-save');
   const toastEl = byId('stage-toast');
   let toastTimer = 0;
   const renameBtn = byId('dock-rename');
   const garageStripEl = byId('garage-strip');
-  const garageStrip = createGarageStrip(garageStripEl, { ...garage, onPickingChange: () => refresh(), onSortEnd: () => refresh() });
+  const garageStrip = createGarageStrip(garageStripEl, { ...garage, create: startNewBike, onPickingChange: () => refresh(), onSortEnd: () => refresh() });
   const actionPad = createActionPad(byId('action-pad'), { actions, onRepeat });
   const bodyBtns = [...byId('dock-bodies').children];
   bodyBtns.forEach((btn, i) => btn.addEventListener('click', () => setBody(i)));
@@ -225,7 +228,10 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
   function refresh() {
     const view = getView();
     const text = getDockText();
-    garageStripEl.hidden = target !== 'garage';
+    document.body.classList.toggle('on-road', isOnRoad);
+    toRoadBtn.textContent = text.toRoad;
+    toGarageBtn.textContent = text.toGarage;
+    garageStripEl.hidden = isOnRoad || target !== 'garage';
     garageStrip.refresh(view.garage, text);
     renameBtn.hidden = target !== 'garage' || !view.garage.current;
     renameBtn.setAttribute('aria-label', text.rename);
@@ -236,7 +242,7 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
     saveBtn.textContent = view.garage.current ? '♥' : '♡';
     saveBtn.setAttribute('aria-label', view.garage.current ? text.saved : text.save);
     garageBtn.setAttribute('aria-pressed', String(target === 'garage'));
-    colorEditorEl.hidden = target !== 'color';
+    colorEditorEl.hidden = isOnRoad || target !== 'color';
     colorEditor.refresh(view.colors, text);
     const { value, note = '', status = '', hints = ['', ''], dots = [], position = '', atStart = false, atEnd = false } = describe(view, text);
 
@@ -263,7 +269,7 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
     });
 
     const parts = PARTS[target] ?? [];
-    partsEl.hidden = parts.length === 0;
+    partsEl.hidden = isOnRoad || parts.length === 0;
     if (partsEl.dataset.target !== target) {
       partsEl.dataset.target = target;
       partsEl.replaceChildren(...parts.map((part) => {
@@ -288,7 +294,7 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
       btn.textContent = `${text.model} ${'AB'[i]}`;
       btn.setAttribute('aria-pressed', String(view.body === i));
     });
-    actionPad.refresh(view, text, target === 'rider' ? 'full' : focusesClose() ? 'pedal' : 'none');
+    actionPad.refresh(view, text, isOnRoad ? 'full' : target === 'rider' || CLOSE_UPS.includes(focusKey()) ? 'pedal' : 'none');
 
     listBrands(view.models);
     brandSelect.hidden = activeStep() !== 'model';
@@ -297,8 +303,7 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
 
     byId('stage-drop-label').textContent = text.drop;
     showStat('stage-drop', `${view.drop} mm`, view.drop - (view.previous?.drop ?? view.drop));
-    byId('stage-torso').parentElement.hidden = view.torso.onFan || target === 'rider' || target === 'bike'
-      || (view.stance !== 'seated' && !focusesClose()); // 扇や操作盤の中央に出ている間は、二重に出さない
+    byId('stage-torso').parentElement.hidden = view.torso.onFan || target === 'bike'; // 扇に出ている間は、二重に出さない
     // 自転車を選ぶ間は、寸法表に載っていないシートポストの出しろを見せる
     byId('stage-post').parentElement.hidden = target !== 'bike';
     byId('stage-post-label').textContent = text.post;
@@ -358,7 +363,28 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
     btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }));
 
-  // もう一度押すと、ガレージを開く前に選んでいた項目へ戻る
+  /** 新しい1台を出し、そのままモデル選びへ進む */
+  function startNewBike() {
+    garage.create();
+    chosenPart.bike = 'model';
+    target = 'bike';
+    garageStrip.cancelPicking();
+    onFocus(focusKey());
+    refresh();
+  }
+
+  function setPlace(onRoad) {
+    isOnRoad = onRoad;
+    toastEl.hidden = true;
+    garageStrip.cancelPicking();
+    colorEditor.clear();
+    onFocus(focusKey());
+    refresh();
+  }
+  toRoadBtn.addEventListener('click', () => setPlace(true));
+  toGarageBtn.addEventListener('click', () => setPlace(false));
+
+  // もう一度押すと、愛車を開く前に選んでいた項目へ戻る
   function toggleGarage() {
     garageStrip.cancelPicking();
     if (target === 'garage') target = targetBeforeGarage;
@@ -478,5 +504,5 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
     }
   });
 
-  return { refresh, applyLayout, showStoreError: () => showToast(getDockText().storeFailed, HINT_MS) };
+  return { refresh, applyLayout, showGarage: () => { if (target !== 'garage') toggleGarage(); }, showStoreError: () => showToast(getDockText().storeFailed, HINT_MS) };
 }

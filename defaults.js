@@ -60,8 +60,10 @@ export const NEUTRAL_BIKES = [
   { modelId: 'pardus_robin_evo', size: 'M', colors: { frameColor: '#0085ca', logoColor: '#ffffff' } },
 ];
 
-export function pickNeutralBike(random = Math.random) {
-  return NEUTRAL_BIKES[Math.floor(random() * NEUTRAL_BIKES.length)];
+/** exceptId: いま出ているモデル。続けて押しても、別のバイクが出るようにする */
+export function pickNeutralBike(random = Math.random, exceptId = null) {
+  const bikes = NEUTRAL_BIKES.filter((bike) => bike.modelId !== exceptId);
+  return bikes[Math.floor(random() * bikes.length)];
 }
 
 export const DEFAULT_RIDER = {
@@ -100,6 +102,8 @@ const SHOULDER_RATIO_B = SHOULDER_RATIO - 0.013; // モデルB。上の実測の
 // 股下の109%とする Hamley 法の値。膝の角度が身長によって偏らないことを計算で確認
 const SADDLE_TO_PEDAL_RATIO = 1.09;
 
+export const saddleHeightFor = (inseam, crankLength) => Math.round(inseam * SADDLE_TO_PEDAL_RATIO - crankLength);
+
 /**
  * 身長から体型とサドル高の初期値を求める。
  * 体型 (body) で変わるのは肩幅だけ。
@@ -121,6 +125,6 @@ export function deriveFromHeight(height, crankLength, body = 0) {
       torsoLength: Math.round(height * 0.30),
       shoulderWidth: Math.round(height * (body === 1 ? SHOULDER_RATIO_B : SHOULDER_RATIO)),
     },
-    setup: { saddleHeight: Math.round(inseam * SADDLE_TO_PEDAL_RATIO - crankLength) },
+    setup: { saddleHeight: saddleHeightFor(inseam, crankLength) },
   };
 }
