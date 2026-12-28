@@ -48,6 +48,8 @@ import { createHistory } from './history.js';
 import { createMobileDock, formatSigned } from './mobile-dock.js';
 import { createJointFan, KNEE_MAX_FAN, KNEE_MIN_FAN, ELBOW_FAN, TORSO_FAN } from './joint-fan.js';
 import { createPlumbLine } from './plumb-line.js';
+import { pickRival, roadSpeed } from './pace.js';
+import { LANE_Z, createRivals } from './rivals.js';
 
 const toVec3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
@@ -108,7 +110,7 @@ const WIDE_CLOSENESS = 0.5;
 const VIEW_MS = 350;
 let viewMoved = false;
 let viewMove = null; // カメラの移動中の { from, to, start }
-let focus = null;    // 注目している調整。'saddle' 'pedal' 'setback' は膝、'bar' は上体に寄り、扇や線を重ねる
+let focus = 'rider'; // 注目している調整。'saddle' 'pedal' 'setback' は膝、'bar' は上体に寄り、扇や線を重ねる
 const FOCUS_VIEWS = { saddle: SADDLE_VIEW, setback: SADDLE_VIEW, bar: ARM_VIEW, handleWidth: FRONT_VIEW, pedal: LEG_VIEW };
 const activeFocus = () => (focus in FOCUS_VIEWS ? focus : null);
 const isKneeFocus = () => ['saddle', 'pedal', 'setback'].includes(activeFocus());
@@ -488,7 +490,7 @@ let wheelGroups = [];
 let wheelAngle = 0;
 const roadDashes = [];
 let roadDistance = 0;
-const GRID_HALF_SIZE = 1500;
+const GRID_HALF_SIZE = 3000; // 奥のレーンを走る相手 (rivals.js) まで届く広さ
 const ROAD_DASH_LEN = 5000;
 const ROAD_DASH_SPACING = 10000;
 const ROAD_DASH_COUNT = 2;
@@ -513,7 +515,7 @@ function updateRoadDashes() {
 }
 
 // 地面は一度だけ作り、高さだけ動かす
-groundGroup.add(new THREE.GridHelper(GRID_HALF_SIZE * 2, 30, 0x5f7fb0, 0x98a2ae));
+groundGroup.add(new THREE.GridHelper(GRID_HALF_SIZE * 2, 60, 0x5f7fb0, 0x98a2ae));
 {
   // 走行演出用の白いセンターライン（破線: グリッド上のみ表示、初期は前端外で待機）
   const dashGeo = new THREE.BoxGeometry(ROAD_DASH_LEN, 2, 150);
@@ -1856,6 +1858,41 @@ mobileQuery.addEventListener('change', () => {
 // 8. アニメーションループ
 // ==========================================
 let lastTime = performance.now();
+let speedMmPerSec = 0;
+
+// ガレージの1台とすれ違うのは、乗り手を動かして遊ぶ「ライダー」の間だけ
+const isRidingView = () => focus === 'rider' && !document.hidden;
+let lastRival = null;
+const rivals = createRivals({
+  pick() {
+    const isRiding = (slot) => slot === openedSlot
+      && memorySlots[slot].frameModel === frameModelSelect.value && memorySlots[slot].frameSize === frameSizeSelect.value;
+    const slots = usedSlots(memorySlots);
+    // 開いた1台の姿勢だけを変えて遊んでいる間も、その1台は今の1台とみなす
+    const current = findSlot(memorySlots, takeSnapshot()) ?? slots.find(isRiding);
+    const slot = pickRival(slots, { current, last: lastRival });
+    if (!slot) return null;
+    lastRival = slot;
+    const saved = memorySlots[slot];
+    return { saved: { ...saved, rider: { ...LEGACY_RIDER, ...saved.rider } }, name: savedName(saved) };
+  },
+});
+scene.add(rivals.group);
+
+/** 奥のレーンで、画面に映る幅の半分 (mm)。注視点が中央からずれている分も足す */
+const laneViewHalf = () =>
+  (camera.position.distanceTo(controls.target) - LANE_Z) * Math.tan(deg2rad(camera.fov / 2)) * camera.aspect + Math.abs(controls.target.x);
+
+const rivalNameEl = document.getElementById('rival-name');
+function placeRivalName() {
+  const label = rivals.label();
+  rivalNameEl.hidden = !label || label.opacity <= 0;
+  if (rivalNameEl.hidden) return;
+  rivalNameEl.textContent = rivals.name;
+  rivalNameEl.style.opacity = label.opacity;
+  placeAt(rivalNameEl, label.point);
+  rivalNameEl.style.transform += ' translateX(-50%)';
+}
 
 function animate(now = performance.now()) {
   requestAnimationFrame(animate);
@@ -1878,9 +1915,15 @@ function animate(now = performance.now()) {
     document.getElementById('val-crankAngle').textContent = `${Math.round(state.rider.crankAngle)}°`;
     updatePedaling();
     isMoved = false;
+  }
 
-    // 時速30km想定でホイールを回転（進行方向+Xのためrotation.zはマイナス）
-    const speedMmPerSec = (33 * 1000 * 1000) / 3600;
+  // ケイデンスに見合う速さで走る。止めたら惰性で止まる
+  const speedGoal = isPedaling() ? roadSpeed(cadence) * 1000 : 0;
+  speedMmPerSec += (speedGoal - speedMmPerSec) * Math.min(1, dt * 3);
+  if (speedMmPerSec < 20 && speedGoal === 0) speedMmPerSec = 0;
+  if (speedMmPerSec > 0) {
+    invalidate();
+    // 進行方向+Xのためrotation.zはマイナス
     const wheelOmega = speedMmPerSec / state.setup.wheelOuterRadius;
     wheelAngle = (wheelAngle - wheelOmega * dt) % (Math.PI * 2);
     wheelGroups.forEach((w) => {
@@ -1894,12 +1937,16 @@ function animate(now = performance.now()) {
 
   if (isMoved) updatePedaling();
 
+  const me = { stance, cadence: isPedaling() ? cadence : 0 };
+  if (rivals.update(dt, { isOn: isRidingView(), me, groundY: groundGroup.position.y, viewHalf: laneViewHalf() })) invalidate();
+
   controls.update();
   if (!needsRender) return;
   needsRender = false;
   updateGizmo();
   renderer.render(scene, camera);
   placeJointLabel();
+  placeRivalName();
 }
 
 // 起動時に state から全スライダーUIを同期
@@ -2022,7 +2069,7 @@ function takeThumbnail() {
   const thumbCamera = new THREE.OrthographicCamera(-width * scale, width * scale, height * scale, -height * scale, 10, 10000);
   thumbCamera.position.set(FULL_VIEW.x, FULL_VIEW.y, 5000);
 
-  const hidden = [groundGroup, ghost.group].filter((group) => group.visible);
+  const hidden = [groundGroup, ghost.group, rivals.group].filter((group) => group.visible);
   hidden.forEach((group) => { group.visible = false; });
   renderer.render(scene, thumbCamera);
   const canvas = document.createElement('canvas');

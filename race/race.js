@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createRace, staminaLimit, RECOVERED, CALM, gradeAt, partAt, GOAL } from './sim.js';
-import { createRacer } from './racer.js';
+import { createRacer } from '../racer.js';
 import { createWorld, heightAt, STEEPER } from './world.js';
 
 const $ = (id) => document.getElementById(id);
@@ -48,9 +48,10 @@ function prepare() {
   racers.forEach((r) => { scene.remove(r.group); r.dispose(); });
   race = createRace();
   racers = race.riders.map((rider) => {
+    const { jersey, frame, helmet = '#f1f2f3' } = COLORS[rider.isPlayer ? 'you' : rider.type];
     const racer = createRacer({
-      ...COLORS[rider.isPlayer ? 'you' : rider.type],
-      height: rider.isPlayer ? 1780 : 1700 + Math.random() * 160,
+      colors: { jerseyColor: jersey, frameColor: frame, helmetColor: helmet, shoeColor: '#eef0f2' },
+      rider: { height: rider.isPlayer ? 1780 : 1700 + Math.random() * 160 },
     });
     if (rider.isPlayer) { // 集団の中でも自分が分かる目印
       const mark = new THREE.Mesh(new THREE.ConeGeometry(110, 200, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: '#ffd93b', depthTest: false }));

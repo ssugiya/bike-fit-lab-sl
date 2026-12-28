@@ -1,30 +1,36 @@
-// 1人ぶんの自転車と体。部品を色ごとまとめて、描画回数を減らす
+// 自分以外の1人ぶんの自転車と体。部品を色ごとまとめて、描画回数を減らす
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loftGeometry, limbGeometry, placeLimb, annulusGeometry } from '../meshes.js';
-import { frameTubes, frameDrums, stemRings, octagonRing } from '../shapes.js';
-import { createFork } from '../fork.js';
-import { createWheel } from '../wheel.js';
-import { createCockpit } from '../cockpit.js';
-import { createHand } from '../hands.js';
-import { createShoe } from '../shoe.js';
-import { createHelmet } from '../helmet.js';
-import { DEFAULT_FRAME, DEFAULT_SETUP, DEFAULT_RIDER, deriveFromHeight } from '../defaults.js';
-import { computeBikeGeometry, computeRiderLandmarks, solveTorsoAngle, computePedalingFrame, solve2LinkIK3D, ELBOW_BEND_DIR } from '../kinematics.js';
-import { DANCE_STYLES, danceMotion, mixPoses, mixStyles, rollAbout, standingPose } from '../dance.js';
+import { loftGeometry, limbGeometry, placeLimb, annulusGeometry } from './meshes.js';
+import { frameTubes, frameDrums, stemRings, octagonRing } from './shapes.js';
+import { createFork } from './fork.js';
+import { createWheel, sidewallMat } from './wheel.js';
+import { createCockpit, tapeMat } from './cockpit.js';
+import { createHand } from './hands.js';
+import { createShoe } from './shoe.js';
+import { createHelmet, shellMat } from './helmet.js';
+import { DEFAULT_FRAME, DEFAULT_SETUP, DEFAULT_RIDER, deriveFromHeight } from './defaults.js';
+import { computeBikeGeometry, computeRiderLandmarks, solveTorsoAngle, computePedalingFrame, solve2LinkIK3D, ELBOW_BEND_DIR } from './kinematics.js';
+import { DANCE_STYLES, danceMotion, mixPoses, mixStyles, rollAbout, standingPose } from './dance.js';
 
 const vec = (p) => new THREE.Vector3(p.x, p.y, p.z);
-const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, flatShading: true });
+const defaultMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, flatShading: true });
 const SKIN = '#cdb5a2';
 const CARBON = '#2b2d30';
 
+/** color は1色か、頂点の位置から色を返す関数 */
 function tint(geometry, color) {
   const geo = geometry.index ? geometry.toNonIndexed() : geometry.clone();
   geo.deleteAttribute('uv');
   if (!geo.attributes.normal) geo.computeVertexNormals();
-  const { r, g, b } = new THREE.Color(color);
-  const data = new Float32Array(geo.attributes.position.count * 3);
-  for (let i = 0; i < data.length; i += 3) data.set([r, g, b], i);
+  const { position } = geo.attributes;
+  const colorAt = typeof color === 'function' ? color : null;
+  const single = colorAt ? null : new THREE.Color(color);
+  const data = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    const { r, g, b } = single ?? colorAt(position.getX(i), position.getY(i));
+    data.set([r, g, b], i * 3);
+  }
   geo.setAttribute('color', new THREE.BufferAttribute(data, 3));
   return geo;
 }
@@ -39,7 +45,6 @@ function flatten(object, color) {
   return parts;
 }
 
-const merged = (parts) => new THREE.Mesh(mergeGeometries(parts), material);
 const block = (w, h, d, x, y, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 
 const LIMBS = {
@@ -71,13 +76,38 @@ function torsoGeometry(hip, shoulder, torsoAngle, half, jersey, shorts) {
   return [tint(loftGeometry([rings.slice(0, 4)]), shorts), tint(loftGeometry([rings.slice(3)]), jersey)];
 }
 
-export function createRacer({ jersey, frame: paint, helmet = '#f1f2f3', height = 1780 }) {
-  const shorts = '#20262f';
-  const fitted = deriveFromHeight(height, DEFAULT_SETUP.crankLength);
-  const setup = { ...DEFAULT_SETUP, ...fitted.setup };
-  const rider = { ...DEFAULT_RIDER, ...fitted.rider };
-  const bike = computeBikeGeometry(DEFAULT_FRAME, setup);
-  rider.torsoAngle = solveTorsoAngle(bike, setup, rider);
+const DEFAULT_COLORS = {
+  frameColor: '#c8322d', barTapeColor: '#222630', tireColor: '#1d1d1f', helmetColor: '#f1f2f3',
+  jerseyColor: '#4d7c7a', shortsColor: '#20262f', sockColor: '#eef0f2', shoeColor: '#eef0f2',
+};
+
+/** 塗り分けに合わせて、位置から色を返す。境目は app.js の塗装と同じ */
+function framePaint({ frameColor, frameColor2, frameColorMode }, frame) {
+  if (!frameColor2 || !['vertical', 'horizontal'].includes(frameColorMode)) return frameColor;
+  const [main, second] = [new THREE.Color(frameColor), new THREE.Color(frameColor2)];
+  return frameColorMode === 'vertical'
+    ? (x, y) => (y < frame.stack * 0.52 ? second : main)
+    : (x) => (x < frame.reach * 0.35 ? second : main);
+}
+
+/**
+ * frame / setup / rider: ガレージに保存した寸法。省くと標準の体格と自転車
+ * colors: 保存した色 (frameColor, jerseyColor など)。省いた色は標準
+ */
+export function createRacer({ frame: savedFrame, setup: savedSetup, rider: savedRider, colors: savedColors, material = defaultMaterial }) {
+  const merged = (parts) => new THREE.Mesh(mergeGeometries(parts), material);
+  const colors = { ...DEFAULT_COLORS, ...savedColors };
+  const { jerseyColor: jersey, shortsColor: shorts } = colors;
+  const fitted = deriveFromHeight(savedRider?.height ?? 1780, DEFAULT_SETUP.crankLength);
+  const frame = { ...DEFAULT_FRAME, ...savedFrame };
+  const setup = { ...DEFAULT_SETUP, ...fitted.setup, ...savedSetup };
+  const rider = { ...DEFAULT_RIDER, ...fitted.rider, ...savedRider };
+  const paint = framePaint(colors, frame);
+  // 部品の材質は自分の自転車と共用なので、色を写し取ったら元に戻す
+  const sharedColors = [tapeMat, sidewallMat, shellMat].map(({ color }) => [color, color.clone()]);
+  sidewallMat.color.set(colors.tireColor);
+  const bike = computeBikeGeometry(frame, setup);
+  if (!savedRider?.torsoAngle) rider.torsoAngle = solveTorsoAngle(bike, setup, rider);
   const marks = computeRiderLandmarks(bike, setup, rider);
   const groundY = bike.RearHub.y - setup.wheelOuterRadius;
 
@@ -93,10 +123,12 @@ export function createRacer({ jersey, frame: paint, helmet = '#f1f2f3', height =
   const saddle = vec(bike.Saddle);
   const post = new THREE.Mesh(limbGeometry([[0, 15, 13], [1, 15, 13]]));
   placeLimb(post, vec(bike.ST_top), vec(bike.seatpostTop));
-  const tubes = frameTubes(bike, { ...DEFAULT_FRAME, seatstayJoinPct: 85 });
+  const tubes = frameTubes(bike, { ...frame, seatstayJoinPct: setup.seatstayJoinPct ?? 85 });
   const hands = new THREE.Group();
   const handMat = new THREE.MeshStandardMaterial({ color: SKIN });
-  hands.add(createHand(vec(marks.gripR), 1, handMat), createHand(vec(marks.gripL), -1, handMat));
+  const barAngle = THREE.MathUtils.degToRad((setup.handleAngle || 0) + 6);
+  hands.add(...[[marks.gripR, 1], [marks.gripL, -1]].map(([grip, side]) =>
+    createHand(vec(grip), side, handMat, marks.gripWeights, barAngle)));
   body.add(merged([
     tint(loftGeometry([...tubes.map((t) => t.sections.map(octagonRing)), ...frameDrums(bike)]), paint),
     ...flatten(createFork(bike, handMat), paint),
@@ -104,7 +136,7 @@ export function createRacer({ jersey, frame: paint, helmet = '#f1f2f3', height =
     tint(block(150, 14, 120, saddle.x - 60, saddle.y - 10), '#232426'),
     tint(block(140, 14, 44, saddle.x + 70, saddle.y - 10), '#232426'),
     tint(loftGeometry([stemRings(bike)]), CARBON),
-    ...flatten(createCockpit(vec(bike.StemTip), vec(bike.Hood), setup)),
+    ...flatten(createCockpit(vec(bike.StemTip), vec(bike.Hood), setup, colors.barTapeColor)),
     ...flatten(hands),
   ]));
   const wheels = [bike.RearHub, bike.FrontHub].map((hub, i) => {
@@ -129,7 +161,7 @@ export function createRacer({ jersey, frame: paint, helmet = '#f1f2f3', height =
   const shoulder = vec(marks.ShoulderCenter);
   const torso = merged(torsoGeometry(hip, shoulder, rider.torsoAngle, rider.shoulderWidth / 2, jersey, shorts));
   torso.matrixAutoUpdate = false;
-  const head = merged([tint(new THREE.IcosahedronGeometry(82, 0).scale(1.08, 1.05, 0.88), SKIN), ...flatten(createHelmet(helmet))]);
+  const head = merged([tint(new THREE.IcosahedronGeometry(82, 0).scale(1.08, 1.05, 0.88), SKIN), ...flatten(createHelmet(colors.helmetColor))]);
   const neckAngle = THREE.MathUtils.degToRad(Math.min(82, rider.torsoAngle + 26));
   const headOffset = new THREE.Vector3(30 + Math.cos(neckAngle) * 80, 79 + Math.sin(neckAngle) * 80, 0);
   head.rotation.z = -THREE.MathUtils.degToRad(Math.max(5, 28 - rider.torsoAngle * 0.35));
@@ -137,9 +169,9 @@ export function createRacer({ jersey, frame: paint, helmet = '#f1f2f3', height =
   body.add(torso, head, neck);
 
   const thighGeo = [tint(LIMBS.shorts, shorts), tint(LIMBS.lowerThigh, SKIN)];
-  const shinGeo = [tint(LIMBS.shin, SKIN), tint(LIMBS.sock, '#eef0f2')];
+  const shinGeo = [tint(LIMBS.shin, SKIN), tint(LIMBS.sock, colors.sockColor)];
   const { footLength } = computePedalingFrame(setup, rider, marks, 0);
-  const shoeGeo = flatten(createShoe(new THREE.Vector3(), 0, handMat, footLength), '#eef0f2');
+  const shoeGeo = flatten(createShoe(new THREE.Vector3(), 0, handMat, footLength), colors.shoeColor);
   const legs = [0, 1].map(() => ({ thigh: merged(thighGeo), shin: merged(shinGeo), shoe: merged(shoeGeo) }));
   const arms = [[marks.shoulderR, marks.wristR, marks.gripR], [marks.shoulderL, marks.wristL, marks.gripL]].map(([from, wrist]) => ({
     from: vec(from), wrist: vec(wrist),
@@ -147,6 +179,8 @@ export function createRacer({ jersey, frame: paint, helmet = '#f1f2f3', height =
   }));
   legs.forEach((leg) => body.add(leg.thigh, leg.shin, leg.shoe));
   arms.forEach((arm) => body.add(arm.upper, arm.fore));
+
+  sharedColors.forEach(([color, original]) => color.copy(original));
 
   const poses = [DANCE_STYLES.standing, DANCE_STYLES.attack].map((style) => standingPose(setup, rider, marks, groundY, style));
   let low = 0; // 立った姿勢のうち、アタックの伏せた形に近い割合
@@ -201,5 +235,7 @@ export function createRacer({ jersey, frame: paint, helmet = '#f1f2f3', height =
     });
   }
   const dispose = () => group.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
-  return { group, update, dispose, torsoAngle: rider.torsoAngle };
+  /** 頭の位置。group の原点から */
+  const headPosition = () => head.position.clone().add(body.position);
+  return { group, update, dispose, headPosition, torsoAngle: rider.torsoAngle };
 }

@@ -1154,6 +1154,21 @@ body:not(.view-moved) #stage-reset {
   display: none;
 }
 
+/* すれ違うガレージの1台の名前 */
+.rival-name:not([hidden]) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 2px 9px;
+  border-radius: 10px;
+  background: rgba(24, 27, 36, 0.62);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .joint-label:not([hidden]) {
   position: absolute;
   top: 0;
