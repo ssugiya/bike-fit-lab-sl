@@ -185,10 +185,13 @@ function returnView() {
   glideView();
 }
 
-/** 注目箇所へカメラを寄せる。自分で視点を動かした後は、勝手に動かさない */
-function glideView(duration = VIEW_MS) {
+/**
+ * 注目箇所へカメラを寄せる。自分で視点を動かした後は、勝手に動かさない。
+ * always なら、「視差効果を減らす」がオンでも、一気に切り替えずに動かす
+ */
+function glideView(duration = VIEW_MS, { always = false } = {}) {
   if (viewMoved) return;
-  if (reducedMotion.matches) {
+  if (reducedMotion.matches && !always) {
     resetView();
     return;
   }
@@ -2110,11 +2113,11 @@ function updateDuelView(dt) {
   const shows = Boolean(duel) || (duelLinger > 0 && focus === 'road');
   if (isDueling !== shows) {
     isDueling = shows;
-    if (focus === 'road') glideView(DUEL_VIEW_MS);
+    if (focus === 'road') glideView(DUEL_VIEW_MS, { always: true });
   }
-  // 「視差効果を減らす」では、追い続けずに、前後が入れ替わったときだけ切り替える
-  const goal = !shows ? 0 : !duel ? duelPan : reducedMotion.matches ? (Math.sign(duel.x) * FOLLOW_GAP) / 2 : duel.x / 2;
-  const next = reducedMotion.matches ? goal : duelPan + (goal - duelPan) * Math.min(1, dt * 3);
+  // 「視差効果を減らす」でも同じように追う。一気に切り替えると、自分の位置が飛んで見える
+  const goal = !shows ? 0 : !duel ? duelPan : duel.x / 2;
+  const next = duelPan + (goal - duelPan) * Math.min(1, dt * 3);
   const delta = next - duelPan;
   duelPan = next;
   if (Math.abs(delta) < 0.01 || viewMoved || focus !== 'road') return;
@@ -2505,7 +2508,6 @@ dock = createMobileDock({
       colors: currentColors(),
       palettes: PALETTES,
       palette: describePalette(currentColors()),
-      canUndo: !history.isEmpty,
       garage: {
         slots: memorySlots,
         current: findSlot(memorySlots, takeSnapshot()),
@@ -2620,7 +2622,6 @@ dock = createMobileDock({
     move: moveMemorySlot,
   },
   flashPart(key) { flash = { key, startedAt: performance.now() }; },
-  undo,
   actions: {
     leanUp: () => leanBy(1),
     leanDown: () => leanBy(-1),

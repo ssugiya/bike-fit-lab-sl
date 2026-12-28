@@ -28,7 +28,7 @@ const CLOSE_UPS = ['saddle', 'setback', 'bar', 'pedal', 'handleWidth']; // カ�
 export const formatSigned = (value, digits = 0) =>
   `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(digits)}`;
 
-export function createMobileDock({ getView, step, selectModel, setBody, onFocus, onRepeat, shuffleColors, setColor, flashPart, garage, undo, actions, returnView, isNarrow, getShareUrl }) {
+export function createMobileDock({ getView, step, selectModel, setBody, onFocus, onRepeat, shuffleColors, setColor, flashPart, garage, actions, returnView, isNarrow, getShareUrl }) {
   const byId = (id) => document.getElementById(id);
   const dockEl = byId('mobile-dock');
   const arrows = [...dockEl.querySelectorAll('.dock-arrow')];
@@ -310,10 +310,8 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
     byId('stage-torso-label').textContent = text.torso;
     showStat('stage-torso', `${view.torsoAngle}°`, view.torsoAngle - (view.previous?.torsoAngle ?? view.torsoAngle));
     shareBtn.textContent = text.share;
-    byId('stage-undo').hidden = !view.canUndo;
-    byId('stage-undo').setAttribute('aria-label', text.undo);
     // 印だけのボタンは、マウスを乗せると説明を出す
-    for (const btn of [saveBtn, byId('stage-undo')]) btn.title = btn.getAttribute('aria-label');
+    saveBtn.title = saveBtn.getAttribute('aria-label');
     byId('stage-reset-label').textContent = CLOSE_UPS.includes(focusKey()) ? text.viewClose : text.viewSide;
     detailsBtn.setAttribute('aria-label', isDetailsOpen() ? text.close : text.details);
   }
@@ -484,7 +482,6 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
   } catch { }
 
   byId('stage-reset').addEventListener('click', returnView);
-  byId('stage-undo').addEventListener('click', undo);
 
   shareBtn.addEventListener('click', async () => {
     const url = getShareUrl();

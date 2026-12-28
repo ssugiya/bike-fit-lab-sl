@@ -30,11 +30,28 @@ test('追い抜きは、じわじわ進む。速く回すほど早い', () => {
   assert.ok(passSpeed(attack) > passSpeed({ ...attack, stance: 'seated' }));
 });
 
-test('緩めすぎると離される。一瞬なら離されない', () => {
+test('緩めると少しずつ離れ、離れきる前に回し直せば追いつける', () => {
+  const eased = (cadence) => {
+    const duel = settled();
+    return { time: until(duel, { ...easy, cadence }, ({ place }) => place === 'dropped', 20), duel };
+  };
+  const [slow, slower, stopped] = [70, 60, 0].map(eased);
+  [slow, slower, stopped].forEach(({ duel }) => assert.equal(duel.place, 'dropped'));
+  assert.ok(slow.time > 5 && slower.time > 3 && stopped.time > 1, `${slow.time} ${slower.time} ${stopped.time}`);
+  assert.ok(slow.time > slower.time && slower.time > stopped.time);
+
   const duel = settled();
-  assert.equal(run(duel, { ...easy, cadence: 70 }, 0.3), 'behind');
-  assert.equal(run(duel, easy, 1), 'behind');
-  assert.equal(run(duel, { ...easy, cadence: 0 }, 1), 'dropped');
+  run(duel, { ...easy, cadence: 70 }, 4);
+  assert.equal(duel.place, 'behind');
+  assert.ok(duel.x > FOLLOW_GAP + 300);
+  run(duel, { ...easy, cadence: 80 }, 4);
+  assert.ok(Math.abs(duel.x - FOLLOW_GAP) < 50);
+});
+
+test('前で緩めても、抜かれる途中では負けにならない', () => {
+  const duel = createDuel({ x: -1950, restAt: 0 });
+  until(duel, { ...easy, cadence: 70 }, ({ x }) => x >= 1750, 10);
+  assert.equal(duel.place, 'behind');
 });
 
 test('体力の減りは緩やかで、後ろで休むとすぐ戻る', () => {
@@ -203,4 +220,27 @@ test('低くしても、休まずに170rpmで回し続けるだけでは強い�
   const duel = createDuel({ rivalStamina: 1, restAt: 0.6, skill: rivalSkill(100) });
   until(duel, { stance: 'seated', cadence: 170, torsoAngle: 25 }, ({ place }) => place === 'won' || place === 'dropped', 90);
   assert.notEqual(duel.place, 'won');
+});
+
+test('前では90rpm、後ろでは110rpmが体力の維持。上なら減り、下なら増える', () => {
+  const change = (cadence, x) => {
+    const duel = createDuel({ x, restAt: 0 });
+    duel.stamina.me = 0.5;
+    run(duel, { stance: 'seated', cadence }, 0.4);
+    return duel.stamina.me - 0.5;
+  };
+  for (const [x, steady] of [[-1950, 90], [1950, 110]]) {
+    const cadences = [80, 90, 100, 110, 120, 150, 220];
+    const changes = cadences.map((cadence) => change(cadence, x));
+    cadences.forEach((cadence, i) => assert.equal(Math.sign(Math.round(changes[i] * 1e6)), Math.sign(steady - cadence), `${x} ${cadence}: ${changes[i]}`));
+    changes.slice(1).forEach((value, i) => assert.ok(value < changes[i], `${x}: ${changes}`));
+  }
+});
+
+test('緩めたままなら、相手が疲れていても、どの場面からでもいずれ離される', () => {
+  for (const x of [-1950, 0, 1950]) for (const rivalStamina of [0.3, 0.6, 1]) for (const cadence of [0, 60, 70]) {
+    const duel = createDuel({ x, rivalStamina, restAt: 0.7 });
+    const time = until(duel, { ...easy, cadence }, ({ place }) => place === 'dropped', 25);
+    assert.equal(duel.place, 'dropped', `${x} ${rivalStamina} ${cadence}: ${time}`);
+  }
 });

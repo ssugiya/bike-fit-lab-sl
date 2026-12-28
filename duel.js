@@ -4,13 +4,15 @@
 // ==========================================
 import { isFast } from './pace.js';
 
-const HOLD_CADENCE = 80;    // 後ろは風よけになるので、これだけ回せば離されない
-const DROP_S = 0.5;         // これより長く緩めたら、置いていかれる
+const HOLD_CADENCE = 80;    // 後ろは風よけになるので、これだけ回せば離されない。下回ると、その分だけ少しずつ離れる
+const SLIP_PER_RPM = 15;    // 1rpm 足りないごとに離れる速さ (mm/s)
+const SLIP_MAX = 700;
+const EASED_S = 0.5;        // 前でこれより長く緩めたら、後ろで休む相手が抜きにくる
 const SNAP_S = 1;           // 追いついた直後は、速く漕いでいても、まず後ろに付く
 /** 体力が尽きた後、足を止めて惰性で走る秒数 */
 export const COAST_S = 3;
 const RIVAL_COAST_S = 4;
-const DROP_X = 2700;        // 惰性で走る間にこれだけ離れたら、置いていかれる
+const DROP_X = 3000;        // これだけ離れたら、置いていかれる。それまでに回し直せば追いつける
 const CATCH_RANGE = [-2300, 2600]; // 相手がこの範囲 (mm) にいる間に速く漕ぐと、食いつく
 
 /** 前後に並んだときの、BBどうしの間隔 (mm)。自転車の長さに、車輪のすき間を足した長さ */
@@ -23,8 +25,14 @@ const FALL_SPEED = 650;     // 緩めて抜き返される間
 const EASE_S = 0.6;         // 速さが変わるのにかかる時間
 
 // 体力は 0〜1、増減は1秒あたり。減りは緩やかに、休めばすぐ戻る
-const REST = { behind: 0.12, beside: 0.04, coast: 0.1 };
-const LEAD_COST = 0.015;    // 緩めていても、前で風を受けている間は少しずつ減る
+const COAST_REST = 0.1;
+// 緩めて漕ぐ間は、steady の回転数で体力を維持する。上なら減り、下なら 1rpm あたり gain ずつ戻る
+// 前で風を受けるより、後ろの方が高い回転数まで休める
+const EASY = {
+  windy: { steady: 90, gain: 0.002, loss: 0.001 },      // loss は、120rpm で effortCost につながる値
+  sheltered: { steady: 110, gain: 0.004, loss: 0.0012 },
+};
+const REST_FROM = 80;       // これより緩めても、戻りは早くならない
 const SHELTER = 0.4;        // 後ろでは、同じ漕ぎ方でもこの割合しか減らない
 const PULL_COST = 0.025;    // 相手が前で風を受けている間
 const PULL_FLOOR = 0.3;     // 前を引くだけでは、相手はここまでしか減らない
@@ -32,7 +40,7 @@ const CHASE_REST = 0.04;    // 相手が、速い自分の後ろで休む分
 const RIVAL_REST = 0.06;    // 相手が、緩めた自分の後ろで休む分
 const RIVAL_READY = 0.85;   // 相手がここまで回復したら、アタックを仕掛ける
 // 相手のアタック。抜いた後、速く漕いで食らいつかないと引き離される
-const RIVAL_ATTACK = { cost: 0.06, passSpeed: 900, minPassSpeed: 250, pullAway: 320, holdS: 3.5, maxS: 9 };
+const RIVAL_ATTACK = { cost: 0.06, passSpeed: 900, minPassSpeed: 250, pullAway: 400, holdS: 3.5, maxS: 9 };
 const CHASE_SHARE = 1.4;    // 相手が付いてくるために使う体力。自分の減りに対する割合。
                             // 休んでから仕掛ければ勝て、いきなり全開では足りないところに合わせた
 const RIVAL_RECOVERED = 0.25; // 惰性の間にちぎれなかった相手が、また漕ぎ出すときの体力
@@ -98,11 +106,14 @@ export function createDuel({ x = 0, rivalStamina = 1, restAt = 0.6, skill = 0 } 
     const isSheltered = place === 'behind' && x >= CLOSE_GAP;
     const drag = dragOf(me);
     let mine;
-    if (coast.me) mine = REST.coast;
+    if (coast.me) mine = COAST_REST;
     // 後ろでは風が弱いので、姿勢の差も小さくなる
     else if (cost) mine = -cost * (isSheltered ? SHELTER * (1 + (drag - 1) * SHELTER) : drag);
-    else if (place === 'front') mine = -LEAD_COST * drag;
-    else mine = (isSheltered ? REST.behind : REST.beside) * restOf(me);
+    else {
+      const { steady, gain, loss } = isSheltered ? EASY.sheltered : EASY.windy;
+      const room = steady - Math.max(REST_FROM, me.cadence);
+      mine = room > 0 ? room * gain * restOf(me) : room * loss * drag;
+    }
     stamina.me = clamp(stamina.me + mine * dt, 0, 1);
     if (!coast.rival) {
       if (attack) stamina.rival = clamp(stamina.rival - RIVAL_ATTACK.cost * dt, 0, 1);
@@ -139,14 +150,14 @@ export function createDuel({ x = 0, rivalStamina = 1, restAt = 0.6, skill = 0 } 
         held = 0;
         return;
       }
-      if (coast.me || eased >= DROP_S) isRivalResting = false;
+      if (coast.me || eased >= EASED_S) isRivalResting = false;
       if (coast.me || (!isFast(me) && !isRivalResting)) {
         place = 'behind';
         held = 0;
       }
       return;
     }
-    if (eased >= DROP_S || ((coast.me || attack) && x >= DROP_X)) {
+    if (x >= DROP_X) {
       place = 'dropped';
       return;
     }
@@ -157,7 +168,8 @@ export function createDuel({ x = 0, rivalStamina = 1, restAt = 0.6, skill = 0 } 
       return;
     }
     // 前を引くのに疲れた相手は、自分の後ろへ下がる
-    if (isCaught && !coast.me && x >= CLOSE_GAP && stamina.rival <= restAt) {
+    // 自分が遅すぎれば、休まずにそのまま離れていく
+    if (isCaught && !coast.me && me.cadence >= HOLD_CADENCE && x >= CLOSE_GAP && stamina.rival <= restAt) {
       isRivalResting = true;
       place = 'front';
       return;
@@ -168,6 +180,8 @@ export function createDuel({ x = 0, rivalStamina = 1, restAt = 0.6, skill = 0 } 
     if (held >= SNAP_S && isFast(me)) place = 'front';
   }
 
+  const slipSpeed = (me) => Math.min(SLIP_MAX, Math.max(0, HOLD_CADENCE - me.cadence) * SLIP_PER_RPM);
+
   /** 相手が動く速さ (mm/s) の目標。前へ動くのが正 */
   function targetVelocity(me) {
     if (coast.me && coast.rival) return 0;
@@ -175,8 +189,9 @@ export function createDuel({ x = 0, rivalStamina = 1, restAt = 0.6, skill = 0 } 
     if (coast.rival) return me.cadence < HOLD_CADENCE ? 0 : -Math.max(FALL_SPEED, isFast(me) ? passSpeed(me) : 0);
     if (attack) {
       if (x < CLOSE_GAP) return Math.max(RIVAL_ATTACK.minPassSpeed, RIVAL_ATTACK.passSpeed - (isFast(me) ? passSpeed(me) - 450 : 0));
-      return isFast(me) ? clamp((FOLLOW_GAP - x) * 1.5, -FALL_SPEED, FALL_SPEED) : RIVAL_ATTACK.pullAway;
+      return isFast(me) ? clamp((FOLLOW_GAP - x) * 1.5, -FALL_SPEED, FALL_SPEED) : Math.max(RIVAL_ATTACK.pullAway, slipSpeed(me));
     }
+    if (place === 'behind' && x >= CLOSE_GAP && me.cadence < HOLD_CADENCE) return slipSpeed(me);
     const limit = place === 'front' && isFast(me) ? passSpeed(me) : isCaught ? FALL_SPEED : CATCH_SPEED;
     const goal = place === 'front' ? -FOLLOW_GAP : FOLLOW_GAP;
     return clamp((goal - x) * 1.5, -limit, limit);

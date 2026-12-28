@@ -485,22 +485,17 @@ body {
 .on-road .stage-stats,
 .on-road #stage-garage,
 .on-road #stage-save,
-.on-road #stage-share,
-.on-road:not(.details-open) #stage-undo {
+.on-road #stage-share {
   display: none;
 }
 
-/* 狭い画面では2段目。道では言語だけなので、場所のボタンの隣に詰める */
+/* 狭い画面では2段目 */
 .stage-second {
   position: absolute;
   top: 52px;
   left: 0;
   display: flex;
   gap: 8px;
-}
-
-.on-road .stage-second {
-  position: static;
 }
 
 /* 道では、操作部のあった下端を丸ごと操作盤にする。自転車に重ねない */
@@ -550,10 +545,11 @@ body {
   font-size: 22px;
 }
 
+/* 言語の隣 */
 #stage-reset {
   position: absolute;
   top: calc(62px + env(safe-area-inset-top));
-  right: 10px;
+  right: 62px;
   z-index: 11;
   display: flex;
   align-items: center;
@@ -582,8 +578,12 @@ body {
   background: var(--accent-hover);
 }
 
+/* ⋯ の真下 */
 .stage-lang {
-  position: relative;
+  position: absolute;
+  top: calc(62px + env(safe-area-inset-top));
+  right: 10px;
+  z-index: 11;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1576,10 +1576,6 @@ body:not(.on-road) .road-rpm {
     display: contents;
   }
 
-  .stage-lang {
-    order: 1;
-  }
-
   .stage-toast:not([hidden]) {
     top: 64px;
   }
@@ -1756,15 +1752,6 @@ body:not(.on-road) .road-rpm {
     height: 100%;
   }
 
-  /* 詳細設定では左上に計測パネルが出るので、「元に戻す」は閉じるボタンの隣へ移す */
-  .details-open .stage-places {
-    left: auto;
-    right: 62px;
-  }
-
-  .details-open .stage-second {
-    position: static;
-  }
 }
 
 
@@ -1803,20 +1790,21 @@ body:not(.on-road) .road-rpm {
     font-size: 12px;
   }
 
-  body:not(.on-road) .stage-second {
+  .stage-second {
     top: 46px;
   }
 
+  .stage-lang,
   #stage-reset {
     top: calc(56px + env(safe-area-inset-top));
   }
 
-  .stage-places {
-    gap: 4px;
+  #stage-reset {
+    right: 54px;
   }
 
-  .details-open .stage-places {
-    right: 54px;
+  .stage-places {
+    gap: 4px;
   }
 
   .stage-save {
