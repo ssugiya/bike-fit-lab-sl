@@ -227,8 +227,8 @@ export const FLAT_WRIST_OFFSET = { x: -48, y: 25 };
 /** 握り位置からバーの中心までの前後の距離 */
 export const FLAT_BAR_AHEAD = 18;
 
-/** 手の位置。体が起きる順ではなく、操作部で並べる順 */
-export const GRIPS = ['hoods', 'flat', 'drops'];
+/** 手の位置。上から順に並べ、切り替えると隣へ動くようにする */
+export const GRIPS = ['flat', 'hoods', 'drops'];
 const GRIP_WRIST_OFFSETS = { hoods: WRIST_OFFSET, flat: FLAT_WRIST_OFFSET, drops: DROPS_WRIST_OFFSET };
 
 /** 握っている割合。1か所を握っていれば、そこだけが 1 */

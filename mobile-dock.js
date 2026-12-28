@@ -5,12 +5,13 @@
 import { fillSizeHint, getDockText, getHeightInFeet } from './i18n.js';
 import { createColorEditor } from './color-editor.js';
 import { createGarageStrip } from './garage-strip.js';
+import { createActionPad } from './action-pad.js';
 import { SLOT_KEYS, usedSlots } from './garage.js';
 import { nextSwatch } from './palettes.js';
-import { GRIPS, KNEE_MAX_LIMITS, ELBOW_LIMITS } from './kinematics.js';
+import { KNEE_MAX_LIMITS, ELBOW_LIMITS } from './kinematics.js';
 
 // 1つの対象に部品がいくつかあるときの内訳。3D表示の下端で切り替える
-const PARTS = { rider: ['height', 'lean', 'hands', 'stance', 'cadence'], bike: ['model', 'size', 'wheel', 'stay'], saddle: ['saddleHeight', 'setback'], bar: ['stemLength', 'spacerHeight', 'handleWidth'] };
+const PARTS = { bike: ['model', 'size', 'wheel', 'stay'], saddle: ['saddleHeight', 'setback'], bar: ['stemLength', 'spacerHeight', 'handleWidth'] };
 const BAR_HINTS = { stemLength: ['closer', 'farther'], spacerHeight: ['lower', 'higher'], handleWidth: ['narrower', 'wider'] };
 const REPEAT_DELAY_MS = 380;
 const REPEAT_INTERVAL_MS = 130;
@@ -20,13 +21,13 @@ const MAX_DOTS = 8; // これより多いと中段に収まらないので「3 /
 const SORT_HINT_KEY = 'bikeFitSortHint_v1';
 const SAME_WIDTH_MM = 10; // 肩幅との差がこれ以下なら、同じくらいとみなす
 const DETAILS_STORAGE_KEY = 'bikeFitDetailsOpen_v1';
-const CLOSE_UPS = ['saddle', 'setback', 'bar', 'pedal', 'lean', 'hands', 'handleWidth']; // カメラが寄る項目
+const CLOSE_UPS = ['saddle', 'setback', 'bar', 'pedal', 'handleWidth']; // カメラが寄る項目
 
 /** 符号つきの数。マイナスは数字と幅のそろう記号を使う */
 export const formatSigned = (value, digits = 0) =>
   `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(digits)}`;
 
-export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat, shuffleColors, setColor, flashPart, garage, undo, togglePlaying, returnView, isNarrow, getShareUrl }) {
+export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat, shuffleColors, setColor, flashPart, garage, undo, actions, returnView, isNarrow, getShareUrl }) {
   const byId = (id) => document.getElementById(id);
   const dockEl = byId('mobile-dock');
   const arrows = [...dockEl.querySelectorAll('.dock-arrow')];
@@ -39,7 +40,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   const chosenPart = { rider: 'height', bike: 'model', saddle: 'saddleHeight', bar: 'stemLength' };
   const activeStep = () => chosenPart[target] ?? target;
   const focusesClose = () => CLOSE_UPS.includes(focusKey()); // カメラが寄る間は、立ち漕ぎを選んでいても座る
-  const focusKey = () => (['setback', 'lean', 'hands', 'handleWidth'].includes(activeStep()) ? activeStep() : target);
+  const focusKey = () => (['setback', 'handleWidth'].includes(activeStep()) ? activeStep() : target);
   let listedModels = null;
   let targetBeforeGarage = target;
   const garageBtn = byId('stage-garage');
@@ -50,6 +51,7 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   const renameBtn = byId('dock-rename');
   const garageStripEl = byId('garage-strip');
   const garageStrip = createGarageStrip(garageStripEl, { ...garage, onPickingChange: () => refresh(), onSortEnd: () => refresh() });
+  const actionPad = createActionPad(byId('action-pad'), { actions, onRepeat });
   const colorEditorEl = byId('color-editor');
   const colorEditor = createColorEditor(colorEditorEl, {
     setColor,
@@ -65,46 +67,6 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     const { height, heightRange, model, modelIndex, models, sizeKey, sizeKeys } = view;
     if (activeStep() === 'height') {
       return { value: `${height / 10} cm`, note: getHeightInFeet(height), atStart: height <= heightRange.min, atEnd: height >= heightRange.max };
-    }
-    if (activeStep() === 'lean') {
-      const { lean: { angle, isAuto, autoAngle }, leanRange, elbowFlex, elbowStatus } = view;
-      const isTense = elbowStatus !== 'green';
-      return {
-        value: `${Number(angle.toFixed(1))}°`,
-        note: isTense ? (elbowFlex > ELBOW_LIMITS.high ? text.armsBent : text.armsStraight)
-          : isAuto ? text.leanAuto : text.leanManual.replace('{n}', Number(autoAngle.toFixed(1))),
-        status: isTense ? elbowStatus : isAuto ? 'green' : '',
-        hints: [text.leanDown, text.leanUp],
-        atStart: angle <= leanRange.min,
-        atEnd: angle >= leanRange.max,
-      };
-    }
-    if (activeStep() === 'hands') {
-      return {
-        value: text[view.grip],
-        ...describeReach(view, text),
-        dots: GRIPS.map((grip) => grip === view.grip),
-        atStart: view.grip === GRIPS[0],
-        atEnd: view.grip === GRIPS.at(-1),
-      };
-    }
-    if (activeStep() === 'stance') {
-      const { stance, stances } = view;
-      return {
-        value: text[stance],
-        dots: stances.map((each) => each === stance),
-        atStart: stance === stances[0],
-        atEnd: stance === stances.at(-1),
-      };
-    }
-    if (activeStep() === 'cadence') {
-      const { cadence, cadenceRange } = view;
-      return {
-        value: `${cadence} rpm`,
-        hints: [text.slower, text.faster],
-        atStart: cadence <= cadenceRange.min,
-        atEnd: cadence >= cadenceRange.max,
-      };
     }
     if (activeStep() === 'setback') {
       const { noseSetback, setbackRange, kneeOffset, kneeOffsetChange } = view;
@@ -317,6 +279,8 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
       partsEl.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
 
+    actionPad.refresh(view, text, target === 'rider' ? 'full' : focusesClose() ? 'pedal' : 'none');
+
     listBrands(view.models);
     brandSelect.hidden = activeStep() !== 'model';
     brandSelect.value = view.model?.brand ?? '';
@@ -324,7 +288,8 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
 
     byId('stage-drop-label').textContent = text.drop;
     showStat('stage-drop', `${view.drop} mm`, view.drop - (view.previous?.drop ?? view.drop));
-    byId('stage-torso').parentElement.hidden = view.torso.onFan || target === 'bike' || (view.stance !== 'seated' && !focusesClose()); // 扇に小数つきで出ている間は、二重に出さない
+    byId('stage-torso').parentElement.hidden = view.torso.onFan || target === 'rider' || target === 'bike'
+      || (view.stance !== 'seated' && !focusesClose()); // 扇や操作盤の中央に出ている間は、二重に出さない
     // 自転車を選ぶ間は、寸法表に載っていないシートポストの出しろを見せる
     byId('stage-post').parentElement.hidden = target !== 'bike';
     byId('stage-post-label').textContent = text.post;

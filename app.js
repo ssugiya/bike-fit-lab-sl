@@ -21,7 +21,7 @@ import { createCockpit, tapeMat } from './cockpit.js';
 import { createHand } from './hands.js';
 import { createShoe } from './shoe.js';
 import { createHelmet, shellMat } from './helmet.js';
-import { CADENCE_RANGE, degPerSecond, parseCadence } from './cadence.js';
+import { CADENCE_RANGE, STARTING_CADENCE, degPerSecond, parseCadence } from './cadence.js';
 import { DANCE_STYLES, danceMotion, mixPoses, mixStyles, rollAbout, standingPose } from './dance.js';
 import { HEAD_FOLLOW, ROLL_SHARE, fadeSway, shoulderSway } from './sway.js';
 import { initLanguageSwitcher, getDockText, formatFitWarning, getUnreachableText } from './i18n.js';
@@ -95,16 +95,21 @@ controls.update();
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const mobileQuery = window.matchMedia('(max-width: 700px)');
 const FULL_VIEW = { x: 90, y: 590, halfWidth: 880, halfHeight: 900, depth: 250 };
+const GROUND_Y = -270; // 地面のおおよその高さ
+const HEAD_TOP_Y = 1480; // 大柄な人の頭のおおよその高さ
 const LEG_VIEW = { x: 0, y: 370, halfWidth: 450, halfHeight: 620, depth: 150 }; // 腰からペダルまで
 const SADDLE_VIEW = { x: 20, y: 230, halfWidth: 450, halfHeight: 720, depth: 150 }; // 下端の部品選びに足元が隠れない範囲
 const ARM_VIEW = { x: 190, y: 870, halfWidth: 500, halfHeight: 560, depth: 200 }; // 腰からハンドルと頭まで
 const FRONT_VIEW = { x: 400, y: 800, halfWidth: 380, halfHeight: 640, depth: 450, turnDeg: 80 }; // 幅は真横から見えないので、正面へ回る
+// 狭い画面の全身では、操作盤が車輪に重ならないよう、地面を操作盤の上端まで上げる (px)
+const PAD_ROOM_PX = 146;
+const TOP_ROOM_PX = 60; // 上端のボタン
 const WIDE_CLOSENESS = 0.5;
 const VIEW_MS = 350;
 let viewMoved = false;
 let viewMove = null; // カメラの移動中の { from, to, start }
-let focus = null;    // 注目している調整。'saddle' 'pedal' 'setback' は膝、'bar' 'lean' 'hands' は上体に寄り、扇や線を重ねる
-const FOCUS_VIEWS = { saddle: SADDLE_VIEW, setback: SADDLE_VIEW, bar: ARM_VIEW, lean: ARM_VIEW, hands: ARM_VIEW, handleWidth: FRONT_VIEW, pedal: LEG_VIEW };
+let focus = null;    // 注目している調整。'saddle' 'pedal' 'setback' は膝、'bar' は上体に寄り、扇や線を重ねる
+const FOCUS_VIEWS = { saddle: SADDLE_VIEW, setback: SADDLE_VIEW, bar: ARM_VIEW, handleWidth: FRONT_VIEW, pedal: LEG_VIEW };
 const activeFocus = () => (focus in FOCUS_VIEWS ? focus : null);
 const isKneeFocus = () => ['saddle', 'pedal', 'setback'].includes(activeFocus());
 
@@ -116,7 +121,15 @@ function idealView() {
   const mix = (key) => THREE.MathUtils.lerp(FULL_VIEW[key], close[key], closeness);
   const tan = Math.tan(deg2rad(camera.fov / 2));
   const distance = Math.max(mix('halfWidth') / (tan * camera.aspect), mix('halfHeight') / tan) + mix('depth');
-  const [x, y] = [mix('x'), mix('y')];
+  const x = mix('x');
+  let y = mix('y');
+  if (mobileQuery.matches && !activeFocus() && !document.body.classList.contains('details-open')) {
+    const halfHeight = tan * distance;
+    const mmPerPx = (2 * halfHeight) / container.clientHeight;
+    const groundAtPad = GROUND_Y + halfHeight - PAD_ROOM_PX * mmPerPx;
+    const headAtTop = HEAD_TOP_Y - halfHeight + TOP_ROOM_PX * mmPerPx; // 低い画面では、頭が隠れない方を優先する
+    y = Math.min(y, Math.max(groundAtPad, headAtTop));
+  }
   const turn = deg2rad(close.turnDeg ?? 0);
   return {
     target: new THREE.Vector3(x, y, 0),
@@ -537,6 +550,7 @@ const easeOut = (t) => 1 - (1 - t) ** 3;
 /**
  * state を変え、いま見えている姿から新しい姿へなめらかに変形させる。
  * handsFirst なら、上体を残して手だけ先に動かし、その後で上体を合わせる。
+ * showsGhost が false なら、直前の姿の影を出さない。
  * always なら、端末の「視差効果を減らす」がオンでも動かす。
  */
 function morphTo(change, options) {
@@ -544,10 +558,11 @@ function morphTo(change, options) {
   animateChange(change, options);
 }
 
-function animateChange(change, { handsFirst = false, handMs = HAND_MS, always = false, ghostTiming } = {}) {
+function animateChange(change, { handsFirst = false, handMs = HAND_MS, always = false, showsGhost = true, ghostTiming } = {}) {
   const from = shownPose;
   // ハンドルでは、上体が合わせ終わるまで影を残す
-  if (from && !isKneeFocus()) showGhost(handsFirst ? handMs + PAUSE_MS + LEAN_MS : 0, ghostTiming);
+  if (!showsGhost) ghost.clear();
+  else if (from && !isKneeFocus()) showGhost(handsFirst ? handMs + PAUSE_MS + LEAN_MS : 0, ghostTiming);
   change();
   rebuildScene();
   if (!from || (reducedMotion.matches && !always)) return;
@@ -1000,7 +1015,7 @@ let upperBody = null;
 let swayAmount = 0; // 上半身の揺れの強さ (0〜1)
 
 // 前傾や腕に扇を出す項目。扇と体がずれないように、揺らさない
-const STILL_FOCUS = ['bar', 'lean', 'hands', 'handleWidth'];
+const STILL_FOCUS = ['bar', 'handleWidth'];
 
 const STANCES = ['seated', 'standing', 'attack'];
 let stance = 'seated'; // 漕ぐ姿勢。設定ではないので、ガレージや共有には含めない
@@ -1144,7 +1159,7 @@ function updateJointFan(landmarks, fit, s, r) {
   // 前傾角が自動なら、ハンドルの影響は肘ではなく背中に出る。上体で合わせきれないときは肘を見せる
   const elbowMatters = r.torsoMode === 'manual' || fit.items.find((i) => i.key === 'elbow').status !== 'green';
   const barFan = elbowMatters ? elbowFan : torsoFan;
-  const shown = target?.fan ?? (current === 'lean' ? torsoFan : current === 'bar' || current === 'hands' ? barFan : null);
+  const shown = target?.fan ?? (current === 'bar' ? barFan : null);
   jointFans.forEach((fan) => { fan.group.visible = fan === shown; });
   plumbLine.group.visible = current === 'setback';
   jointLabel.hidden = !shown;
@@ -1494,6 +1509,10 @@ function setCadence(next) {
 }
 
 function setPlaying(playing) {
+  if (playing && cadence === 0) {
+    cadence = STARTING_CADENCE; // 0 のままでは、漕ぎ始めたことが分からない
+    try { localStorage.setItem(CADENCE_STORAGE_KEY, String(cadence)); } catch { }
+  }
   state.rider.autoRotate = playing;
   document.getElementById('inp-autoRotate').checked = playing;
   try { localStorage.setItem(PLAYING_STORAGE_KEY, String(playing)); } catch { }
@@ -1501,14 +1520,22 @@ function setPlaying(playing) {
   dock.refresh();
 }
 
+const isPedaling = () => state.rider.autoRotate && cadence > 0;
+const togglePedaling = () => setPlaying(!isPedaling());
+
 document.getElementById('inp-autoRotate').addEventListener('change', (e) => setPlaying(e.target.checked));
+
+// 指やマウスで押したボタンにはフォーカスを残さない。残ると、次のスペースキーがそのボタンに取られる
+window.addEventListener('click', (e) => {
+  if (e.detail > 0 && document.activeElement?.tagName === 'BUTTON') document.activeElement.blur();
+});
 
 window.addEventListener('keydown', (e) => {
   if (e.code !== 'Space') return;
   const tag = document.activeElement?.tagName;
   if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(tag)) return;
   e.preventDefault();
-  setPlaying(!state.rider.autoRotate);
+  togglePedaling();
 });
 
 // フレーム（frames.json からモデル・サイズを読み込み）
@@ -1692,7 +1719,7 @@ function setGripMode(gripMode) {
     state.setup.gripMode = gripMode;
     gripModeSel.value = gripMode;
     if (gripMode !== 'auto') state.rider.torsoMode = 'auto';
-  }, { handsFirst: true, handMs: GRIP_MS, always: true });
+  }, { handsFirst: true, handMs: GRIP_MS, always: true, showsGhost: false });
   torsoChange = state.rider.torsoAngle - before;
   dock.refresh();
 }
@@ -1713,7 +1740,7 @@ function setLean({ angle, isAuto }) {
     state.rider.torsoMode = isAuto ? 'auto' : 'manual';
     state.rider.torsoAngle = angle;
     syncSliderUI('torsoAngle', angle, '°');
-  });
+  }, { showsGhost: false });
 }
 
 frameModelSelect.addEventListener('change', (e) => selectModel(e.target.value));
@@ -1842,7 +1869,8 @@ function animate(now = performance.now()) {
   updateViewMove(now);
   let isMoved = updateStance(dt * 1000);
   if (state.rider.autoRotate || spinRemaining > 0) {
-    const step = degPerSecond(cadence) * dt;
+    // 0 にして止めたときも、計測位置までは回し切る
+    const step = degPerSecond(state.rider.autoRotate ? cadence : cadence || STARTING_CADENCE) * dt;
     const turn = state.rider.autoRotate ? step : Math.min(step, spinRemaining);
     spinRemaining = Math.max(0, spinRemaining - turn);
     state.rider.crankAngle = (state.rider.crankAngle + turn) % 360;
@@ -2155,6 +2183,16 @@ const stepBarPart = (key) => (direction) => {
   const next = stepValue(state.setup[key], direction, barRanges[key]);
   if (next !== state.setup[key]) setBarPart(key, next);
 };
+const nextOf = (list, current) => list[(list.indexOf(current) + 1) % list.length];
+function leanBy(direction) {
+  const lean = describeLean();
+  const next = stepLean(lean, direction, leanRange);
+  if (next.angle !== lean.angle) setLean(next);
+}
+function cadenceBy(direction) {
+  const next = stepValue(cadence, direction, CADENCE_RANGE);
+  if (next !== cadence) setCadence(next);
+}
 dock = createMobileDock({
   getView() {
     const model = currentModel();
@@ -2173,10 +2211,9 @@ dock = createMobileDock({
         nameOf: savedName,
         modelNameOf: savedModelName,
       },
-      playing: state.rider.autoRotate,
+      isPedaling: isPedaling(),
       cadence,
       stance,
-      stances: STANCES,
       cadenceRange: CADENCE_RANGE,
       height: state.rider.height,
       heightRange,
@@ -2218,26 +2255,6 @@ dock = createMobileDock({
     height(direction) {
       const next = stepValue(state.rider.height, direction, heightRange);
       if (next !== state.rider.height) setHeight(next);
-    },
-    lean(direction) {
-      const lean = describeLean();
-      const next = stepLean(lean, direction, leanRange);
-      if (next.angle !== lean.angle) setLean(next);
-    },
-    hands(direction) {
-      const next = GRIPS[GRIPS.indexOf(gripOfState) + direction];
-      if (next) setGripMode(next);
-    },
-    stance(direction) {
-      const next = STANCES[STANCES.indexOf(stance) + direction];
-      if (!next) return;
-      stance = next;
-      if (stance !== 'seated' && !state.rider.autoRotate) setPlaying(true);
-      dock.refresh();
-    },
-    cadence(direction) {
-      const next = stepValue(cadence, direction, CADENCE_RANGE);
-      if (next !== cadence) setCadence(next);
     },
     model(direction) {
       const index = frameModels.indexOf(currentModel());
@@ -2297,7 +2314,20 @@ dock = createMobileDock({
   },
   flashPart(key) { flash = { key, startedAt: performance.now() }; },
   undo,
-  togglePlaying: () => setPlaying(!state.rider.autoRotate),
+  actions: {
+    leanUp: () => leanBy(1),
+    leanDown: () => leanBy(-1),
+    leanAuto: () => setLean({ angle: describeLean().autoAngle, isAuto: true }),
+    hands: () => setGripMode(nextOf(GRIPS, gripOfState)),
+    stance() {
+      stance = nextOf(STANCES, stance);
+      if (stance !== 'seated' && !isPedaling()) setPlaying(true);
+      dock.refresh();
+    },
+    faster: () => cadenceBy(1),
+    slower: () => cadenceBy(-1),
+    pedal: togglePedaling,
+  },
   onRepeat: (repeating) => { mergeChanges = repeating; },
   returnView,
   isNarrow: () => mobileQuery.matches,

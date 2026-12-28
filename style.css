@@ -463,27 +463,6 @@ body {
   touch-action: manipulation;
 }
 
-/* 再生は、後輪の外側の空いた角に置く。下端に操作が重なる間は、その上へよける */
-.stage-play {
-  position: absolute;
-  left: 10px;
-  bottom: 6px;
-  z-index: 11;
-  display: block;
-}
-
-.stage-parts:not([hidden]) ~ .stage-play {
-  bottom: 102px;
-}
-
-.garage-strip:not([hidden]) ~ .stage-play {
-  bottom: 124px;
-}
-
-.color-editor:not([hidden]) ~ .stage-play {
-  bottom: 102px;
-}
-
 .stage-places {
   position: absolute;
   top: calc(10px + env(safe-area-inset-top));
@@ -584,11 +563,6 @@ body {
   font-size: 16px;
 }
 
-.stage-play[data-playing="true"] .icon-play,
-.stage-play:not([data-playing="true"]) .icon-stop {
-  display: none;
-}
-
 .stage-btn svg {
   display: block;
   margin: 0 auto;
@@ -606,7 +580,7 @@ body:not(.view-moved) #stage-reset {
 
 .stage-stats {
   position: absolute;
-  left: 58px;
+  left: 10px;
   right: 10px;
   bottom: 10px;
   display: flex;
@@ -614,6 +588,130 @@ body:not(.view-moved) #stage-reset {
   gap: 28px;
   color: #1f2530;
   pointer-events: none;
+}
+
+/* 操作盤。親指の届く両隅に置き、薄くして後ろを透かす */
+.action-pad {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.pad-cross {
+  position: relative;
+  display: grid;
+  grid-template: repeat(3, 44px) / repeat(3, 44px);
+  grid-template-areas: ". up ." "left center right" ". down .";
+}
+
+.pad-cadence {
+  display: grid;
+  grid-template: repeat(3, 44px) / 48px;
+  margin-left: auto;
+}
+
+.action-pad button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: rgba(24, 27, 36, 0.62);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.1;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.action-pad[data-mode="none"],
+.action-pad[data-mode="pedal"] .pad-cross,
+.action-pad[data-mode="pedal"] [data-act="faster"],
+.action-pad[data-mode="pedal"] [data-act="slower"] {
+  display: none;
+}
+
+.action-pad[data-mode="pedal"] .pad-cadence {
+  grid-template: 48px / 48px;
+}
+
+.action-pad[data-mode="pedal"] [data-act="pedal"] {
+  border-radius: 50%;
+}
+
+.action-pad[data-mode="pedal"] small {
+  display: none;
+}
+
+/* 押した瞬間に中の絵や数字が入れ替わるので、指はボタン自体で受ける */
+.action-pad button * {
+  pointer-events: none;
+}
+
+.action-pad [data-act="leanUp"] { grid-area: up; }
+.action-pad [data-act="stance"] { grid-area: left; border-radius: 14px 0 0 14px; }
+.action-pad [data-act="leanAuto"] { grid-area: center; }
+.action-pad [data-act="hands"] { grid-area: right; border-radius: 0 14px 14px 0; }
+.action-pad [data-act="leanDown"] { grid-area: down; }
+.action-pad [data-act="leanUp"],
+.action-pad [data-act="faster"] { border-radius: 14px 14px 0 0; }
+.action-pad [data-act="leanDown"],
+.action-pad [data-act="slower"] { border-radius: 0 0 14px 14px; }
+
+.action-pad button:not([aria-disabled="true"]):active {
+  background: var(--accent-hover);
+}
+
+/* 中央の数字は、押せないときも読めるままにする */
+.action-pad button[aria-disabled="true"]:not(.pad-center) {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.action-pad button[aria-disabled="true"] {
+  cursor: default;
+}
+
+.action-pad b {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.action-pad small {
+  min-height: 11px;
+  font-size: 10px;
+  color: #cbd5e1;
+}
+
+.pad-caption {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: #181b24;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 0.2s;
+}
+
+.pad-caption.shown {
+  opacity: 1;
 }
 
 /* ハンドルの部品選び。3D表示の下端に重ね、枠の大きさは変えない */
@@ -1243,18 +1341,16 @@ body:not(.view-moved) #stage-reset {
 }
 
 @container stage (min-width: 760px) {
+  .action-pad {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+  }
+
   .stage-lang {
     position: relative;
     top: auto;
     left: auto;
-  }
-
-  .viewport-area .stage-play.stage-play {
-    bottom: 12px;
-  }
-
-  .stage-stats {
-    right: 58px;
   }
 
   .garage-strip {
@@ -1269,6 +1365,11 @@ body:not(.view-moved) #stage-reset {
 }
 
 @container stage (min-width: 900px) {
+  /* 右下の視点の操作をよける */
+  .action-pad {
+    right: 136px;
+  }
+
   .camera-gizmo {
     display: block;
     top: auto;
@@ -1278,6 +1379,11 @@ body:not(.view-moved) #stage-reset {
 }
 
 @media (max-width: 700px) {
+  /* 漕ぐ・止めるだけのときは、下端の部品選びをよける */
+  .action-pad[data-mode="pedal"] {
+    bottom: 58px;
+  }
+
   /* 画面全体はスクロールさせず、自転車を常に見せる */
   .app-container {
     flex-direction: column;
@@ -1393,8 +1499,8 @@ body:not(.view-moved) #stage-reset {
 
   .details-open .stage-lang,
   .details-open .stage-garage,
-  .details-open .stage-play,
   .details-open .stage-parts,
+  .details-open .action-pad,
   .details-open .garage-strip,
   .details-open .color-editor,
   .details-open #stage-reset,

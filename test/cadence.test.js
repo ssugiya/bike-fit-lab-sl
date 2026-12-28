@@ -8,5 +8,6 @@ test('80rpm は1秒に480度回る', () => {
 
 test('残した値がない、壊れている、範囲の外なら初期値に戻す', () => {
   assert.equal(parseCadence('95'), 95);
+  assert.equal(parseCadence('220'), 220);
   for (const bad of [null, '', 'abc', '0', '500']) assert.equal(parseCadence(bad), DEFAULT_CADENCE);
 });
