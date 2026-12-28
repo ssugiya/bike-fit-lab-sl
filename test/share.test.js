@@ -18,7 +18,7 @@ const editedState = () => {
   Object.keys(DEFAULT_COLORS).forEach((key, i) => { s[key] = `#${String(i + 1).repeat(6)}`; });
   Object.assign(s.setup, {
     saddleHeight: 701, saddleSetback: -5, saddleLength: 245, spacerHeight: 0, stemLength: 120, stemAngle: -17, handleWidth: 380,
-    handleReach: 72, handleDrop: 118, handleAngle: 3, crankLength: 167.5, rimHeight: 35, rearDisc: 1, seatstayJoinPct: 70, gripMode: 'drops',
+    handleReach: 72, handleDrop: 118, handleAngle: 3, crankLength: 167.5, rimHeight: 35, rearDisc: 1, aeroBar: 1, seatstayJoinPct: 70, gripMode: 'drops',
   });
   Object.assign(s.rider, {
     body: 1, height: 1700, inseam: 780, thighLength: 420, shinLength: 415, armLength: 610, upperArmLength: 315,

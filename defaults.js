@@ -30,7 +30,8 @@ export const DEFAULT_SETUP = {
   stemAngle: -6,
   handleReach: 80,
   handleAngle: 0,
-  gripMode: 'hoods',
+  gripMode: 'hoods', // flat / hoods / drops / auto / aero (TTバーがあるとき)
+  aeroBar: 0, // 1 なら TTバーを付ける。付け外しの途中は 0〜1 の間になる
   seatstayJoinPct: 85,
   handleDrop: 125,
   handleWidth: 400,

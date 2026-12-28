@@ -9,10 +9,10 @@ import { createGarageStrip } from './garage-strip.js';
 import { createActionPad } from './action-pad.js';
 import { SLOT_KEYS, usedSlots } from './garage.js';
 import { nextSwatch } from './palettes.js';
-import { KNEE_MAX_LIMITS, ELBOW_LIMITS } from './kinematics.js';
+import { KNEE_MAX_LIMITS, elbowLimits } from './kinematics.js';
 
 // 1つの対象に部品がいくつかあるときの内訳。3D表示の下端で切り替える
-const PARTS = { bike: ['model', 'size', 'wheel', 'stay'], saddle: ['saddleHeight', 'setback'], bar: ['stemLength', 'spacerHeight', 'handleWidth'] };
+const PARTS = { bike: ['model', 'size', 'wheel', 'stay'], saddle: ['saddleHeight', 'setback'], bar: ['stemLength', 'spacerHeight', 'handleWidth', 'aero'] };
 const BAR_HINTS = { stemLength: ['closer', 'farther'], spacerHeight: ['lower', 'higher'], handleWidth: ['narrower', 'wider'] };
 const REPEAT_DELAY_MS = 380;
 const REPEAT_INTERVAL_MS = 130;
@@ -146,6 +146,10 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
         atEnd: crankLength >= crankRange.max,
       };
     }
+    if (activeStep() === 'aero') {
+      const isOn = view.setup.aeroBar === 1;
+      return { value: isOn ? text.with : text.without, ...describeReach(view, text), hints: [text.without, text.with], atStart: !isOn, atEnd: isOn };
+    }
     if (target === 'bar') {
       const part = chosenPart.bar;
       const value = view.setup[part];
@@ -194,9 +198,9 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
   }
 
   /** 肘に余裕があれば背中の変化の向きを、なければ肘の状態を伝える */
-  function describeReach({ torso, elbowFlex, elbowStatus, setup, shoulderWidth }, text) {
+  function describeReach({ torso, grip, elbowFlex, elbowStatus, setup, shoulderWidth }, text) {
     if (elbowStatus !== 'green') {
-      return { note: elbowFlex > ELBOW_LIMITS.high ? text.elbowBent : text.elbowStraight, status: elbowStatus };
+      return { note: elbowFlex > elbowLimits(grip).high ? text.elbowBent : text.elbowStraight, status: elbowStatus };
     }
     // 幅では前傾がほとんど変わらないので、代わりに肩幅と比べる。狭い幅を選ぶ人も多いので、良し悪しの色は付けない
     if (activeStep() === 'handleWidth') {

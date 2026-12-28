@@ -99,7 +99,8 @@ export function createActionPad(root, { actions, onRepeat }) {
       buttons.pedal.innerHTML = isPedaling ? PAUSE : PLAY;
 
       // 立っている間の上体は姿勢で決まるので、前傾は変えられない
-      const isStanding = stance !== 'seated';
+      // TTバーでは、肘をパッドに乗せた角度に決まる
+      const isStanding = stance !== 'seated' || grip === 'aero';
       const disabled = {
         leanUp: isStanding || lean.angle >= leanRange.max,
         leanDown: isStanding || lean.angle <= leanRange.min,

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { solve2LinkIK3D, saddleSetbackFromNose, findKneeExtremes, kneeOverPedal, slideSaddle, heldTorsoAngle, computeRiderLandmarks, gripWeights, GRIPS, TARGET_ELBOW_FLEX_DEG } from '../kinematics.js';
+import { solve2LinkIK3D, saddleSetbackFromNose, findKneeExtremes, kneeOverPedal, slideSaddle, heldTorsoAngle, computeRiderLandmarks, gripWeights, GRIPS, gripsOf, computeAeroBar, headPose, TARGET_ELBOW_FLEX_DEG } from '../kinematics.js';
 import { DEFAULT_FRAME, DEFAULT_SETUP, deriveFromHeight } from '../defaults.js';
 import { simulate, simulateHeight, distance, assertClose } from './helpers.js';
 
@@ -296,4 +296,29 @@ test('身長の1/10の長さのクランクでは、膝の曲がりに警告を�
     const { fit } = simulate({ setup: { ...derived.setup, crankLength }, rider: derived.rider });
     assert.equal(fit.items.find((i) => i.key === 'kneeMin').status, 'green', `${height}mm: ${fit.kneeMinDeg}`);
   }
+});
+
+test('TTバーでは肘がパッドに乗り、上体が一番低くなる', () => {
+  for (const height of [1600, 1780, 1900]) {
+    const { rider: fitted, setup: fittedSetup } = deriveFromHeight(height, 172.5);
+    const at = (gripMode) => simulate({ setup: { ...fittedSetup, aeroBar: 1, gripMode }, rider: fitted });
+    const { bike, landmarks, rider } = at('aero');
+    const { elbow } = computeAeroBar(bike, rider);
+    const { C } = landmarks.elbowIK_R;
+    assert.ok(Math.hypot(C.x - elbow.x, C.y - elbow.y, C.z - elbow.z) < 8, `${height}: ${JSON.stringify(C)} ${JSON.stringify(elbow)}`);
+    assert.equal(landmarks.armOverreach, false);
+    assert.ok(rider.torsoAngle < at('drops').rider.torsoAngle, `${height}: ${rider.torsoAngle}`);
+  }
+});
+
+test('TTバーを外すと、握る位置の設定が残っていてもブラケットになる', () => {
+  assert.equal(simulate({ setup: { gripMode: 'aero', aeroBar: 0 } }).landmarks.gripUsed, 'hoods');
+  assert.deepEqual(gripsOf({ aeroBar: 0 }), GRIPS);
+  assert.ok(gripsOf({ aeroBar: 1 }).includes('aero'));
+});
+
+test('TTバーに伏せると、頭が前へ低くなる。途中はその間を通る', () => {
+  const [up, half, tucked] = [0, 0.5, 1].map((aero) => headPose(28, aero));
+  assert.ok(tucked.y < half.y && half.y < up.y);
+  assert.ok(tucked.x > half.x && half.x > up.x);
 });

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
-import { WRIST_OFFSET, FLAT_WRIST_OFFSET, DROPS_WRIST_OFFSET, FLAT_BAR_AHEAD } from './kinematics.js';
+import { WRIST_OFFSET, FLAT_WRIST_OFFSET, DROPS_WRIST_OFFSET, AERO_TILT, FLAT_BAR_AHEAD } from './kinematics.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -63,9 +63,31 @@ const FLAT_HAND = {
   ],
 };
 
+const Z_AXIS = V(0, 0, 1);
+
+/** TTバーの先を、親指を上にして外側から握る手。x = 前腕の向き、原点は棒の中心 */
+const AERO_HAND_ALONG_ARM = {
+  fingers: [
+    [[-54, 0, 2], [0, 0, 17], [0, 20, 0]],
+    [[-26, -3, 11], [0, 0, 16], [-5, 28, 0]],
+    [[0, 2, 16], [0, 0, 14], [-5, 31, 0]],
+    [[24, 6, 14], [4, 0, 12], [-6, 29, 0]],
+    [[33, 8, -2], [9, 0, 6], [-6, 27, 0]],
+    [[17, 4, -18], [11, 0, -4], [-5, 24, 0]],
+  ],
+  thumb: [
+    [[-24, 21, 2], [0, 0, 12], [-3, 10, 0]],
+    [[4, 34, -4], [0, 0, 11], [-3, 9, 0]],
+    [[34, 40, -6], [0, 0, 8], [-2, 7, 0]],
+  ],
+};
+
+const tiltToArm = (v) => V(...v).applyAxisAngle(Z_AXIS, AERO_TILT).toArray();
+const AERO_HAND = Object.fromEntries(Object.entries(AERO_HAND_ALONG_ARM).map(([part, sections]) =>
+  [part, sections.map((section) => section.map(tiltToArm))]));
+
 const BAR_SLOPE = THREE.MathUtils.degToRad(33); // 下ハンの握る部分のバーの傾き（cockpit.js の曲線から）
 const BAR_LIFT = 8; // 下ハンの握り位置の計算点からバーの中心まで
-const Z_AXIS = V(0, 0, 1);
 
 /**
  * 下ハンを握り込む手。バーに沿う座標（x = バーの前方向, y = バーから手首側, 原点はバーの中心）で書き、
@@ -115,7 +137,7 @@ function mixSections(sections, weights) {
  * weights: 握り方の割合（kinematics.js の gripWeights）, barAngle: ハンドル全体の傾き (rad)
  */
 export function createHand(grip, side, skinMat, weights = { hoods: 1 }, barAngle = 0) {
-  const shapes = { hoods: HOODS_HAND, flat: FLAT_HAND, drops: dropsHand(barAngle) };
+  const shapes = { hoods: HOODS_HAND, flat: FLAT_HAND, drops: dropsHand(barAngle), aero: AERO_HAND };
   const used = Object.keys(shapes).filter((key) => weights[key] > 0);
   const group = new THREE.Group();
   const chain = createChain(group, skinMat, (p) => {

@@ -12,8 +12,9 @@ import {
   slideSaddle,
   heldTorsoAngle,
   elbowStatus,
-  ELBOW_BEND_DIR,
-  GRIPS,
+  gripsOf,
+  computeAeroBar,
+  headPose,
   gripWeights,
   solve2LinkIK3D,
 } from './kinematics.js';
@@ -55,6 +56,7 @@ import { createRivals } from './rivals.js';
 import { COAST_S, FOLLOW_GAP, parseWins, rivalSkill } from './duel.js';
 import { fadeAtEdge } from './edge-fade.js';
 import { createBuildings } from './buildings.js';
+import { createAeroBar } from './aero-bar.js';
 import { createWorkshop } from './workshop.js';
 import { createGroundShadow } from './shadow.js';
 
@@ -845,6 +847,7 @@ function rebuildScene(pose = state) {
 
   // ドロップハンドル + STI
   bikeGroup.add(createCockpit(StemTip, Hood, s, state.barTapeColor));
+  if (s.aeroBar > 0) bikeGroup.add(createAeroBar(StemTip, computeAeroBar(bike, r), s.aeroBar));
 
   // --- ホイール描画 ---
   wheelGroups = [RearHub, FrontHub].map((hub) => {
@@ -894,18 +897,11 @@ function rebuildScene(pose = state) {
   torso.add(pelvisMesh, createTorsoLoft(spine.slice(0, 2), MATS.shorts), createTorsoLoft(spine.slice(1), MATS.jersey));
   riderGroup.add(torso);
 
-  // 首の付け根と上端
-  const neckBase = ShoulderCenter.clone().add(new THREE.Vector3(12, 14, 0));
-  const neckAngleRad = deg2rad(Math.min(82, r.torsoAngle + 26));
-  const neckTop = neckBase.clone().add(
-    new THREE.Vector3(Math.cos(neckAngleRad) * 80, Math.sin(neckAngleRad) * 80, 0)
-  );
-
   // 頭部（顔のない単純な多面体）とヘルメット
-  const headPitch = -deg2rad(Math.max(5, 28 - r.torsoAngle * 0.35));
+  const headAt = headPose(r.torsoAngle, landmarks.gripWeights.aero);
   const headGroup = new THREE.Group();
-  headGroup.position.copy(neckTop).add(new THREE.Vector3(18, 65, 0));
-  headGroup.rotation.z = headPitch;
+  headGroup.position.copy(ShoulderCenter).add(new THREE.Vector3(headAt.x, headAt.y, 0));
+  headGroup.rotation.z = -deg2rad(headAt.pitchDeg);
 
   const headGeo = new THREE.IcosahedronGeometry(82, 0);
   headGeo.scale(1.08, 1.05, 0.88);
@@ -925,9 +921,9 @@ function rebuildScene(pose = state) {
   // 腕（肩から上腕の途中までは半袖）
   const armGirth = girthOf('arm', r.body);
   const arms = [
-    [shoulderR, elbowIK_R.C, wristR, landmarks.gripR, 1],
-    [shoulderL, elbowIK_L.C, wristL, landmarks.gripL, -1],
-  ].map(([shoulder, elbow, wrist, grip, side]) => {
+    [shoulderR, elbowIK_R.C, wristR, landmarks.gripR, 1, landmarks.elbowBendR],
+    [shoulderL, elbowIK_L.C, wristL, landmarks.gripL, -1, landmarks.elbowBendL],
+  ].map(([shoulder, elbow, wrist, grip, side, bend]) => {
     const sleeve = createLimb(LIMBS.sleeve, shoulder, elbow, MATS.jersey, armGirth);
     const upperArm = createLimb(LIMBS.upperArm, shoulder, elbow, armMat, armGirth);
     const elbowJoint = createJoint(LIMBS.elbow, elbow, armMat);
@@ -937,7 +933,7 @@ function rebuildScene(pose = state) {
       sleeve, upperArm, elbowJoint, forearm,
       createHand(toVec3(grip), side, MATS.skin, landmarks.gripWeights, deg2rad((s.handleAngle || 0) + 6))
     );
-    return { sleeve, upperArm, elbowJoint, forearm, shoulder, wrist, grip };
+    return { sleeve, upperArm, elbowJoint, forearm, shoulder, wrist, grip, bend };
   });
   upperBody = {
     torso, head: headGroup, headRest: headGroup.position.clone(), neck, arms,
@@ -1207,9 +1203,9 @@ function placeUpperBody() {
   torso.matrixWorldNeedsUpdate = true;
 
   placeLimb(neck, neckBase, head.position);
-  arms.forEach(({ sleeve, upperArm, elbowJoint, forearm, shoulder, wrist, grip }) => {
+  arms.forEach(({ sleeve, upperArm, elbowJoint, forearm, shoulder, wrist, grip, bend }) => {
     const from = shoulder.clone().applyMatrix4(torso.matrix);
-    const bendDir = { ...ELBOW_BEND_DIR, z: Math.sign(shoulder.z) * elbowOut };
+    const bendDir = { ...bend, z: bend.z + Math.sign(shoulder.z) * elbowOut };
     const elbow = toVec3(solve2LinkIK3D(from, grip, rider.upperArmLength, rider.forearmLength, bendDir).C);
     placeLimb(sleeve, from, elbow);
     placeLimb(upperArm, from, elbow);
@@ -1223,7 +1219,7 @@ function placeUpperBody() {
 function updateStance(elapsedMs) {
   const sways = state.rider.autoRotate && !isCoasting() && !STILL_FOCUS.includes(activeFocus());
   // ガレージでは座る。扇は座った姿勢に重ね、寸法も座って見比べるため
-  const stands = stance !== 'seated' && indoorGoal === 0;
+  const stands = stance !== 'seated' && gripOfState !== 'aero' && indoorGoal === 0;
   const before = [swayAmount, danceAmount, attackAmount];
   swayAmount = fadeSway(swayAmount, sways, elapsedMs);
   const step = elapsedMs / STAND_UP_MS;
@@ -1268,7 +1264,8 @@ function updateJointFan(landmarks, fit, s, r) {
   const target = KNEE_TARGETS[current];
   // 前傾角が自動なら、ハンドルの影響は肘ではなく背中に出る。上体で合わせきれないときは肘を見せる
   const elbowMatters = r.torsoMode === 'manual' || fit.items.find((i) => i.key === 'elbow').status !== 'green';
-  const barFan = elbowMatters ? elbowFan : torsoFan;
+  // TTバーでは肘の目安が違うので、いつも背中を見せる
+  const barFan = elbowMatters && landmarks.gripUsed !== 'aero' ? elbowFan : torsoFan;
   const shown = target?.fan ?? (current === 'bar' ? barFan : null);
   jointFans.forEach((fan) => { fan.group.visible = fan === shown; });
   plumbLine.group.visible = current === 'setback';
@@ -1314,7 +1311,7 @@ function updateJointFan(landmarks, fit, s, r) {
   // 上体が合わせる途中の揺れに惑わされないよう、最後の角度が前と違うときだけ印を出す
   const settled = previousValues && Math.round(previousValues.elbow) === Math.round(fit.elbowFlexDeg);
   showJointAngle(shown, elbowFlexionDeg, settled ? null : previousValues?.elbow, (deg) => 180 - deg);
-  jointLabel.dataset.status = elbowStatus(elbowFlexionDeg, armOverreach);
+  jointLabel.dataset.status = elbowStatus(elbowFlexionDeg, armOverreach, landmarks.gripUsed);
   jointLabelPoint.copy(shown.labelPosition());
 }
 
@@ -1840,9 +1837,23 @@ function setGripMode(gripMode) {
   const before = state.rider.torsoAngle;
   morphTo(() => {
     state.setup.gripMode = gripMode;
+    if (gripMode === 'aero') state.setup.aeroBar = 1;
     gripModeSel.value = gripMode;
     if (gripMode !== 'auto') state.rider.torsoMode = 'auto';
   }, { handsFirst: true, handMs: GRIP_MS, always: true, showsGhost: false });
+  torsoChange = state.rider.torsoAngle - before;
+  dock.refresh();
+}
+
+/** TTバーの付け外し。付けたら伏せて見せ、外したらブラケットへ戻す */
+function setAeroBar(aeroBar) {
+  const before = state.rider.torsoAngle;
+  morphTo(() => {
+    state.setup.aeroBar = aeroBar;
+    state.setup.gripMode = aeroBar ? 'aero' : 'hoods';
+    gripModeSel.value = state.setup.gripMode;
+    state.rider.torsoMode = 'auto';
+  }, { handsFirst: true, handMs: GRIP_MS, always: true });
   torsoChange = state.rider.torsoAngle - before;
   dock.refresh();
 }
@@ -2172,7 +2183,7 @@ function animate(now = performance.now()) {
 
   if (isMoved) updatePedaling();
 
-  const me = { stance, cadence: isPedaling() && !isCoasting() ? cadence : 0, speed: speedMmPerSec / 1000, torsoAngle: state.rider.torsoAngle };
+  const me = { stance: gripOfState === 'aero' ? 'seated' : stance, cadence: isPedaling() && !isCoasting() ? cadence : 0, speed: speedMmPerSec / 1000, torsoAngle: state.rider.torsoAngle };
   if (rivals.update(dt, { isOn: isRidingView(), me, groundY: groundGroup.position.y, viewHalfAt: laneViewHalf })) invalidate();
   updateCoasting(dt);
   updateDuelView(dt);
@@ -2214,6 +2225,7 @@ try {
   Object.values(memorySlots).forEach((saved) => {
     saved.tireColor ??= DEFAULT_COLORS.tireColor;
     if (saved.setup) saved.setup.rearDisc ??= 0;
+    if (saved.setup) saved.setup.aeroBar ??= 0;
     if (saved.rider) saved.rider.body ??= 0;
   });
 } catch {
@@ -2374,7 +2386,7 @@ function applySnapshot(saved) {
   }
 
   // 完成車の初期値より保存したクランク長を優先する。
-  Object.assign(state.setup, { saddleLength: DEFAULT_SETUP.saddleLength, rearDisc: 0 }, saved.setup);
+  Object.assign(state.setup, { saddleLength: DEFAULT_SETUP.saddleLength, rearDisc: 0, aeroBar: 0 }, saved.setup);
   syncAllSlidersFromState();
   rebuildScene();
 }
@@ -2604,6 +2616,10 @@ dock = createMobileDock({
     stemLength: stepBarPart('stemLength'),
     spacerHeight: stepBarPart('spacerHeight'),
     handleWidth: stepBarPart('handleWidth'),
+    aero(direction) {
+      const next = direction > 0 ? 1 : 0;
+      if (next !== state.setup.aeroBar) setAeroBar(next);
+    },
   },
   selectModel,
   onFocus: setFocus,
@@ -2626,8 +2642,13 @@ dock = createMobileDock({
     leanUp: () => leanBy(1),
     leanDown: () => leanBy(-1),
     leanAuto: () => setLean({ angle: describeLean().autoAngle, isAuto: true }),
-    hands: () => setGripMode(nextOf(GRIPS, gripOfState)),
+    hands() {
+      const next = nextOf(gripsOf(state.setup), gripOfState);
+      if (next === 'aero') stance = 'seated'; // 肘を乗せたままでは立てない
+      setGripMode(next);
+    },
     stance() {
+      if (gripOfState === 'aero') setGripMode('hoods');
       stance = nextOf(STANCES, stance);
       if (stance !== 'seated' && !isPedaling()) setPlaying(true);
       dock.refresh();

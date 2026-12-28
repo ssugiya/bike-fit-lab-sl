@@ -227,18 +227,39 @@ export const FLAT_WRIST_OFFSET = { x: -48, y: 25 };
 /** 握り位置からバーの中心までの前後の距離 */
 export const FLAT_BAR_AHEAD = 18;
 
+// TTバーでは、肘をパッドに乗せて前腕を前へ伸ばす。どれも見た目で決めた値 (mm)
+const AERO_PAD_BACK = 35;    // ハンドルの中心から、肘を置く所まで後ろへ
+const AERO_ELBOW_UP = 145;   // ハンドルの中心から、肘の関節まで上へ。ハイハンドなので、パッドを台座で5cm高くしてある
+export const AERO_ELBOW_ABOVE_PAD = 36; // パッドの上面から、肘の関節まで
+const AERO_ELBOW_Z = 92;
+const AERO_HAND_Z = 48;
+export const AERO_TILT = deg2rad(20); // 前腕を起こし、手を顔の前に置く
+const WRIST_TO_GRIP = 54;
+export const AERO_WRIST_OFFSET = { x: -WRIST_TO_GRIP * Math.cos(AERO_TILT), y: -WRIST_TO_GRIP * Math.sin(AERO_TILT) };
+
+/** TTバーの肘と手の位置（右側）。棒の長さは、乗る人の前腕に合わせて切る */
+export function computeAeroBar(bike, rider) {
+  const elbow = { x: bike.StemTip.x - AERO_PAD_BACK, y: bike.StemTip.y + AERO_ELBOW_UP, z: AERO_ELBOW_Z };
+  const reach = Math.sqrt(rider.forearmLength ** 2 - (AERO_ELBOW_Z - AERO_HAND_Z) ** 2);
+  return { elbow, hand: { x: elbow.x + reach * Math.cos(AERO_TILT), y: elbow.y + reach * Math.sin(AERO_TILT), z: AERO_HAND_Z } };
+}
+
 /** 手の位置。上から順に並べ、切り替えると隣へ動くようにする */
 export const GRIPS = ['flat', 'hoods', 'drops'];
-const GRIP_WRIST_OFFSETS = { hoods: WRIST_OFFSET, flat: FLAT_WRIST_OFFSET, drops: DROPS_WRIST_OFFSET };
+const ALL_GRIPS = [...GRIPS, 'aero'];
+/** その自転車で握れる位置 */
+export const gripsOf = ({ aeroBar }) => (aeroBar ? ALL_GRIPS : GRIPS);
+const GRIP_WRIST_OFFSETS = { hoods: WRIST_OFFSET, flat: FLAT_WRIST_OFFSET, drops: DROPS_WRIST_OFFSET, aero: AERO_WRIST_OFFSET };
 
 /** 握っている割合。1か所を握っていれば、そこだけが 1 */
-export const gripWeights = (grip) => Object.fromEntries(GRIPS.map((key) => [key, key === grip ? 1 : 0]));
+export const gripWeights = (grip) => Object.fromEntries(ALL_GRIPS.map((key) => [key, key === grip ? 1 : 0]));
 
 // 持ち替えの途中で、手がバーやブラケットを突き抜けないようによける向き (mm, z は外側が正)。真ん中で一番大きい
 const GRIP_DETOURS = [
   ['hoods', 'flat', { x: 0, y: 35, z: 0 }],
   ['hoods', 'drops', { x: -35, y: 0, z: 15 }],
   ['flat', 'drops', { x: -45, y: 0, z: 0 }],
+  ...GRIPS.map((grip) => [grip, 'aero', { x: 0, y: 50, z: 10 }]),
 ];
 
 /** 肘を曲げる向き（後ろ下） */
@@ -308,10 +329,18 @@ export function computeRiderLandmarks(bike, setup, rider, weights = null) {
   const dropR = vecAdd(dropCenter, { x: 0, y: 0, z: halfW });
   const dropL = vecAdd(dropCenter, { x: 0, y: 0, z: -halfW });
 
+  const aero = computeAeroBar(bike, rider);
+  const mirror = ({ x, y, z }) => ({ x, y, z: -z });
+  const aeroWeight = weights ? weights.aero ?? 0 : setup.gripMode === 'aero' && setup.aeroBar ? 1 : 0;
+  // TTバーでは、肘がパッドに乗る向きへ曲げる
+  const bendOf = (shoulder, elbow) => vecAdd(vecScale(ELBOW_BEND_DIR, 1 - aeroWeight), vecScale(vecNorm(vecSub(elbow, shoulder)), aeroWeight));
+  const elbowBendR = bendOf(shoulderR, aero.elbow);
+  const elbowBendL = bendOf(shoulderL, mirror(aero.elbow));
+
   const solveFor = (targetR, targetL) => {
     // forearmLength は肘〜握り。手首のオフセットは描画だけに使う。
-    const ikR = solve2LinkIK3D(shoulderR, targetR, rider.upperArmLength, rider.forearmLength, ELBOW_BEND_DIR);
-    const ikL = solve2LinkIK3D(shoulderL, targetL, rider.upperArmLength, rider.forearmLength, ELBOW_BEND_DIR);
+    const ikR = solve2LinkIK3D(shoulderR, targetR, rider.upperArmLength, rider.forearmLength, elbowBendR);
+    const ikL = solve2LinkIK3D(shoulderL, targetL, rider.upperArmLength, rider.forearmLength, elbowBendL);
     const overreach = ikR.overreach || ikL.overreach;
     const flexDeg = 180 - ikR.interiorAngleDeg;
     return { ikR, ikL, overreach, flexDeg, warning: overreach || flexDeg < 10 };
@@ -330,15 +359,21 @@ export function computeRiderLandmarks(bike, setup, rider, weights = null) {
     handL = dropL;
     armRes = solveFor(dropR, dropL);
   }
+  if (gripMode === 'aero' && setup.aeroBar) {
+    gripUsed = 'aero';
+    handR = aero.hand;
+    handL = mirror(aero.hand);
+    armRes = solveFor(handR, handL);
+  }
   const held = weights ?? gripWeights(gripUsed);
   if (weights) {
     const between = (targets, side) => {
-      const point = GRIPS.reduce((sum, key) => vecAdd(sum, vecScale(targets[key], held[key])), { x: 0, y: 0, z: 0 });
+      const point = ALL_GRIPS.reduce((sum, key) => vecAdd(sum, vecScale(targets[key], held[key] ?? 0)), { x: 0, y: 0, z: 0 });
       return GRIP_DETOURS.reduce((sum, [a, b, { x, y, z }]) =>
-        vecAdd(sum, vecScale({ x, y, z: z * side }, 4 * held[a] * held[b])), point);
+        vecAdd(sum, vecScale({ x, y, z: z * side }, 4 * (held[a] ?? 0) * (held[b] ?? 0))), point);
     };
-    handR = between({ hoods: hoodR, flat: flatR, drops: dropR }, 1);
-    handL = between({ hoods: hoodL, flat: flatL, drops: dropL }, -1);
+    handR = between({ hoods: hoodR, flat: flatR, drops: dropR, aero: aero.hand }, 1);
+    handL = between({ hoods: hoodL, flat: flatL, drops: dropL, aero: mirror(aero.hand) }, -1);
     armRes = solveFor(handR, handL);
   }
 
@@ -350,8 +385,8 @@ export function computeRiderLandmarks(bike, setup, rider, weights = null) {
   };
   const gripR = reachableGrip(shoulderR, handR);
   const gripL = reachableGrip(shoulderL, handL);
-  const wristOffset = GRIPS.reduce((sum, key) =>
-    vecAdd(sum, vecScale({ ...GRIP_WRIST_OFFSETS[key], z: 0 }, held[key])), { x: 0, y: 0, z: 0 });
+  const wristOffset = ALL_GRIPS.reduce((sum, key) =>
+    vecAdd(sum, vecScale({ ...GRIP_WRIST_OFFSETS[key], z: 0 }, held[key] ?? 0)), { x: 0, y: 0, z: 0 });
   const wristR = vecAdd(gripR, wristOffset);
   const wristL = vecAdd(gripL, wristOffset);
   const elbowIK_R = armRes.ikR;
@@ -378,6 +413,8 @@ export function computeRiderLandmarks(bike, setup, rider, weights = null) {
     gripWeights: held,
     wristR,
     wristL,
+    elbowBendR,
+    elbowBendL,
     elbowIK_R,
     elbowIK_L,
     armOverreach,
@@ -391,25 +428,31 @@ export function computeRiderLandmarks(bike, setup, rider, weights = null) {
  * 肘の屈曲角が目標値になる前傾角 (deg, 0.1°刻み) を求める。
  * 起きた姿勢から倒していき、最初に目標へ達する角度を採用する。
  * 範囲内に解がなければ、目標に最も近い角度を返す。
+ * TTバーでは、肘がちょうどパッドに乗る角度を求める。
  */
 export const TARGET_ELBOW_FLEX_DEG = 25; // ASSUMPTION: 肘の緑判定 15〜35° の中央
 export function solveTorsoAngle(bike, setup, rider, minDeg = 20, maxDeg = 65) {
   // 肘の角度を固定すると下ハンへの切替条件が成立しないため、グリップ「自動」はブラケット扱い
   const gripSetup = setup.gripMode === 'auto' ? { ...setup, gripMode: 'hoods' } : setup;
-  const flexAt = (torsoAngle) =>
-    computeRiderLandmarks(bike, gripSetup, { ...rider, torsoAngle }).elbowFlexionDeg;
+  const isAero = setup.gripMode === 'aero' && Boolean(setup.aeroBar);
+  const { elbow } = computeAeroBar(bike, rider);
+  const target = isAero ? 0 : TARGET_ELBOW_FLEX_DEG;
+  const flexAt = (torsoAngle) => {
+    const { shoulderR, elbowFlexionDeg } = computeRiderLandmarks(bike, gripSetup, { ...rider, torsoAngle });
+    return isAero ? rider.upperArmLength - vecLen(vecSub(elbow, shoulderR)) : elbowFlexionDeg;
+  };
 
   let best = maxDeg;
   let bestFlex = flexAt(maxDeg);
-  if (bestFlex >= TARGET_ELBOW_FLEX_DEG) return maxDeg;
+  if (bestFlex >= target) return maxDeg;
   for (let deg = maxDeg - 1; deg >= minDeg; deg -= 1) {
     const flex = flexAt(deg);
-    if (flex >= TARGET_ELBOW_FLEX_DEG) {
+    if (flex >= target) {
       let lo = deg;
       let hi = deg + 1;
       for (let i = 0; i < 12; i++) {
         const mid = (lo + hi) / 2;
-        if (flexAt(mid) >= TARGET_ELBOW_FLEX_DEG) lo = mid;
+        if (flexAt(mid) >= target) lo = mid;
         else hi = mid;
       }
       return Math.round(lo * 10) / 10;
@@ -534,6 +577,20 @@ export function kneeOverPedal(setup, rider, landmarks) {
   return { crankAngle, knee: kneeIK_R.C, pedal: PedalR, offset: kneeIK_R.C.x - PedalR.x };
 }
 
+/**
+ * 肩の中心から見た頭の位置 (mm) と、うつむく角度 (度)。見た目だけに使う。
+ * aero (0〜1): TTバーに伏せている割合。首をすくめて、頭を前へ低く出す
+ */
+export function headPose(torsoAngle, aero = 0) {
+  const neck = deg2rad(Math.min(82, torsoAngle + 26));
+  const mix = (upright, tucked) => upright + (tucked - upright) * aero;
+  return {
+    x: mix(30 + Math.cos(neck) * 80, 128),
+    y: mix(79 + Math.sin(neck) * 80, 72),
+    pitchDeg: mix(Math.max(5, 28 - torsoAngle * 0.35), 10), // 低くても、顔は前を向ける
+  };
+}
+
 /** 膝が一番伸びたときの角度の境目。low〜high が緑、locked 以上が赤 */
 export const KNEE_MAX_LIMITS = { low: 132, high: 155, locked: 168 };
 
@@ -551,10 +608,14 @@ const SADDLE_LOW_KNEE_DEG = 140;
 
 /** 肘の曲げ角の境目。low〜high が緑、locked 以下が赤 */
 export const ELBOW_LIMITS = { locked: 3, low: 15, high: 35 };
-export function elbowStatus(flexDeg, overreach) {
+// TTバーでは肘を深く曲げて乗せる。ASSUMPTION: 見た目で決めた値
+const AERO_ELBOW_LIMITS = { locked: 3, low: 40, high: 115 };
+export const elbowLimits = (grip) => (grip === 'aero' ? AERO_ELBOW_LIMITS : ELBOW_LIMITS);
+export function elbowStatus(flexDeg, overreach, grip) {
   const flex = Math.round(flexDeg);
-  if (overreach || flex <= ELBOW_LIMITS.locked) return 'red';
-  return flex < ELBOW_LIMITS.low || flex > ELBOW_LIMITS.high ? 'yellow' : 'green';
+  const { locked, low, high } = elbowLimits(grip);
+  if (overreach || flex <= locked) return 'red';
+  return flex < low || flex > high ? 'yellow' : 'green';
 }
 
 /**
@@ -596,6 +657,9 @@ export function evaluateJointFit(setup, rider, landmarks) {
   const [kneeMax, kneeMin, hipMin, elbowFlex] =
     [kneeMaxDeg, kneeMinDeg, hipMinDeg, elbowFlexDeg].map(Math.round);
 
+  // TTバーは短い時間だけ伏せる姿勢なので、股関節が詰まるのをある程度は認める。ASSUMPTION: 緩める幅は経験値
+  const [hipLocked, hipLow] = landmarks.gripUsed === 'aero' ? [30, 38] : [35, 48];
+
   const kneeMinCause = kneeMax < SADDLE_LOW_KNEE_DEG ? 'saddle' : 'crank';
 
   const kneeMinFinding = kneeMin <= KNEE_MIN_LIMITS.locked ? '膝の屈曲可動域の限界に近い。' : '膝が深く曲がる。';
@@ -630,22 +694,22 @@ export function evaluateJointFit(setup, rider, landmarks) {
       key: 'hipMin',
       label: '股関節 最小角 (上死点)',
       valueDeg: hipMinDeg,
-      status: hipMin <= 35 ? 'red'
-        : hipMin < 48 ? 'yellow'
+      status: hipMin <= hipLocked ? 'red'
+        : hipMin < hipLow ? 'yellow'
           : 'green',
-      reason: hipMin <= 35 ? '股関節が詰まり、脚が上がらない'
-        : hipMin < 48 ? '股関節が詰まり気味。呼吸・ペダリングに影響'
+      reason: hipMin <= hipLocked ? '股関節が詰まり、脚が上がらない'
+        : hipMin < hipLow ? '股関節が詰まり気味。呼吸・ペダリングに影響'
           : '',
     },
     {
       key: 'elbow',
       label: '肘 屈曲角',
       valueDeg: elbowFlexDeg,
-      status: elbowStatus(elbowFlexDeg, armOverreach),
+      status: elbowStatus(elbowFlexDeg, armOverreach, landmarks.gripUsed),
       reason: armOverreach ? '手がブラケットに届かない'
         : elbowFlex <= ELBOW_LIMITS.locked ? '肘が伸び切り、衝撃が肩・首に抜ける'
-          : elbowFlex < ELBOW_LIMITS.low ? '肘の余裕が少ない。上体を倒すか、ハンドルを近く・高く'
-            : elbowFlex > ELBOW_LIMITS.high ? '肘が曲がり気味。上体を起こすか、ハンドルを遠く・低く'
+          : elbowFlex < elbowLimits(landmarks.gripUsed).low ? '肘の余裕が少ない。上体を倒すか、ハンドルを近く・高く'
+            : elbowFlex > elbowLimits(landmarks.gripUsed).high ? '肘が曲がり気味。上体を起こすか、ハンドルを遠く・低く'
               : '',
     },
   ];
