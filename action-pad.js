@@ -21,6 +21,8 @@ const ICONS = {
   flat: bar(5, 7),
   hoods: bar(17, 5),
   drops: bar(10, 18),
+  // ハンドルの上に、肘のパッドと前へ伸びる棒を足す
+  aero: svg('<path d="M3 12h9c6 0 6 9-1 9H8" opacity=".6"/><path d="M4 6h5M6.5 6v6M6.5 8.5H15l3.5-2.5"/><circle cx="19" cy="5.5" r="3" fill="currentColor" stroke="none"/>'),
 };
 
 // キーボード。十字は WASD、ケイデンスは矢印の上下

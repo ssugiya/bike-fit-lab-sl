@@ -1515,7 +1515,9 @@ body:not(.on-road) .road-rpm {
     left: 10px;
   }
 
-  .hud-warning {
+  /* 道での bottom も打ち消す。top と両方効くと、縦いっぱいに伸びる */
+  .hud-warning,
+  .on-road .hud-warning {
     top: 66px;
     bottom: auto;
   }
