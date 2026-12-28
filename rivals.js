@@ -4,6 +4,7 @@
 // ==========================================
 import * as THREE from 'three';
 import { createRacer } from './racer.js';
+import { createGroundShadow } from './shadow.js';
 import { RIVAL_CADENCE, isFast, pickRivalStance, relativeSpeed, roadSpeed } from './pace.js';
 
 /** 自分の奥側。離すほど小さく映り、画面を横切るのに時間がかかる */
@@ -38,6 +39,7 @@ diffuseColor.a *= uFade * (1.0 - smoothstep(${EDGE[0]}.0, ${EDGE[1]}.0, abs(vRiv
  */
 export function createRivals({ pick }) {
   const group = new THREE.Group();
+  const shadow = createGroundShadow({ edge: EDGE });
   const labelPoint = new THREE.Vector3();
   let rival = null;
   let wait = FIRST_WAIT_S;
@@ -56,7 +58,7 @@ export function createRivals({ pick }) {
     if (!next) return;
     const racer = createRacer({ ...next.saved, colors: next.saved, material });
     racer.group.scale.setScalar(1);
-    group.add(racer.group);
+    group.add(racer.group, shadow.mesh);
     speed = relativeSpeed(me);
     uFade.value = 1;
     rival = { racer, name: next.name, stance: pickRivalStance(me), x: speed > 0 ? -startX : startX };
@@ -94,6 +96,8 @@ export function createRivals({ pick }) {
       }
       const { racer, stance, x } = rival;
       racer.group.position.set(x, groundY, LANE_Z);
+      shadow.place(x + racer.wheelSpan[0], x + racer.wheelSpan[1], groundY, LANE_Z);
+      shadow.setOpacity(uFade.value);
       racer.update(dt, { stance, rpm: RIVAL_CADENCE[stance], speed: Math.max(MIN_WHEEL_SPEED, roadSpeed(me.cadence) + speed) });
       labelPoint.copy(racer.headPosition()).add(racer.group.position);
       labelPoint.y += LABEL_ABOVE_HEAD;

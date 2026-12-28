@@ -247,5 +247,5 @@ export function createRacer({ frame: savedFrame, setup: savedSetup, rider: saved
   const dispose = () => group.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
   /** 頭の位置。group の原点から */
   const headPosition = () => head.position.clone().add(body.position);
-  return { group, update, dispose, headPosition, torsoAngle: rider.torsoAngle };
+  return { group, update, dispose, headPosition, wheelSpan: [bike.RearHub.x, bike.FrontHub.x], torsoAngle: rider.torsoAngle };
 }

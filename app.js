@@ -52,6 +52,7 @@ import { createPlumbLine } from './plumb-line.js';
 import { pickRival, roadSpeed } from './pace.js';
 import { LANE_Z, createRivals } from './rivals.js';
 import { createWorkshop } from './workshop.js';
+import { createGroundShadow } from './shadow.js';
 
 const toVec3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
@@ -531,7 +532,8 @@ function updateRoadDashes() {
 const roadGrid = new THREE.GridHelper(GRID_HALF_SIZE * 2, 60, 0x5f7fb0, 0x98a2ae);
 roadGrid.material.transparent = true;
 const dashMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true });
-groundGroup.add(roadGrid);
+const roadShadow = createGroundShadow();
+groundGroup.add(roadGrid, roadShadow.mesh);
 {
   // 走行演出用の白いセンターライン（破線: グリッド上のみ表示、初期は前端外で待機）
   const dashGeo = new THREE.BoxGeometry(ROAD_DASH_LEN, 2, 150);
@@ -554,6 +556,7 @@ function showIndoor(amount) {
   workshop.setAmount(amount);
   groundGroup.visible = amount < 1;
   roadGrid.material.opacity = 1 - amount;
+  roadShadow.setOpacity(1 - amount);
   dashMat.opacity = 0.85 * (1 - amount);
   document.getElementById('stage-indoor').style.opacity = amount;
   invalidate();
@@ -750,6 +753,7 @@ function rebuildScene(pose = state) {
 
   groundGroup.position.y = f.bbDrop - s.wheelOuterRadius;
   workshop.place(bike, s.wheelOuterRadius);
+  roadShadow.place(bike.RearHub.x, bike.FrontHub.x, 0);
 
   // --- 塗装 ---
   const isVertical = state.frameColorMode === 'vertical';

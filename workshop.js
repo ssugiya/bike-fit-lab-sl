@@ -4,6 +4,7 @@
 // ==========================================
 import * as THREE from 'three';
 import { mergeParts } from './meshes.js';
+import { createGroundShadow } from './shadow.js';
 
 const DRUM_RADIUS = 52;
 const DRUM_HALF_WIDTH = 200;
@@ -80,7 +81,8 @@ export function createWorkshop() {
     return rail;
   });
   const feet = [0, 1].map(() => new THREE.Mesh(new THREE.BoxGeometry(50, 22, DRUM_HALF_WIDTH * 2 + 110), railMat));
-  group.add(floor, ...drums, ...rails, ...feet);
+  const shadow = createGroundShadow();
+  group.add(floor, shadow.mesh, ...drums, ...rails, ...feet);
   group.visible = false;
 
   return {
@@ -93,6 +95,7 @@ export function createWorkshop() {
       drums.forEach((drum, i) => drum.position.set(...spots[i], 0));
       const floorY = Math.min(...spots.map(([, y]) => y)) - DRUM_RADIUS - FLOOR_GAP;
       floor.position.y = floorY;
+      shadow.place(RearHub.x, FrontHub.x, floorY);
       const [from, to] = [spots[0][0] - 90, spots[2][0] + 90];
       rails.forEach((rail) => {
         rail.scale.x = to - from;
@@ -108,6 +111,7 @@ export function createWorkshop() {
     /** 0 = 外、1 = ガレージの中 */
     setAmount(amount) {
       group.visible = amount > 0;
+      shadow.setOpacity(amount);
       [floorMat, metalMat, railMat].forEach((mat) => { mat.opacity = amount; });
     },
   };
