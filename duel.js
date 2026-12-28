@@ -68,6 +68,12 @@ export const passSpeed = ({ stance, cadence }) => 450 + Math.max(0, cadence - 12
 /** 風を受けて漕ぐときに、1秒で減る体力。休める漕ぎ方なら 0 */
 export const effortCost = (me) => (isFast(me) ? 0.03 + Math.max(0, me.cadence - 120) * 0.0006 + (me.stance === 'attack' ? 0.03 : 0) : 0);
 
+// 回しすぎると脚が先に終わる。風とは関係ないので、後ろにいても、姿勢を変えても減り方は同じ
+const SPIN_FROM = 160;
+const SPIN_COST = 0.12;     // 200rpm で、1秒に余計に減る体力
+/** 回しすぎで、1秒に余計に減る体力。相手は付いてくるだけなので、相手の減りには入れない */
+export const spinCost = ({ cadence }) => SPIN_COST * (Math.max(0, cadence - SPIN_FROM) / 40) ** 2;
+
 // 上体の角度 (度)。低いと風を受けにくいが、息が詰まって休みにくい。起こすとその逆
 const NEUTRAL_LEAN = 45;
 const LEAN_RANGE = [25, 65];
@@ -114,6 +120,7 @@ export function createDuel({ x = 0, rivalStamina = 1, restAt = 0.6, skill = 0 } 
       const room = steady - Math.max(REST_FROM, me.cadence);
       mine = room > 0 ? room * gain * restOf(me) : room * loss * drag;
     }
+    if (!coast.me) mine -= spinCost(me);
     stamina.me = clamp(stamina.me + mine * dt, 0, 1);
     if (!coast.rival) {
       if (attack) stamina.rival = clamp(stamina.rival - RIVAL_ATTACK.cost * dt, 0, 1);
@@ -217,6 +224,9 @@ export function createDuel({ x = 0, rivalStamina = 1, restAt = 0.6, skill = 0 } 
     },
   };
 }
+
+/** 紙吹雪を派手にする、節目の台数か */
+export const isMilestone = (wins) => wins > 0 && wins % 10 === 0;
 
 /** 端末に残した、ちぎった台数を読む。壊れた値は 0 とみなす */
 export function parseWins(stored) {

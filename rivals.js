@@ -38,7 +38,7 @@ const material = fadeAtEdge(
 /**
  * pick(count): 次に出す相手 { saved, name } を count 台まで。いなければ空
  * skill(): 相手が後ろでうまく休む度合い (0〜1)
- * onWin(): 相手をちぎったとき
+ * onWin(saved): 相手をちぎったとき。saved はその1台
  */
 export function createRivals({ pick, skill, onWin }) {
   const group = new THREE.Group();
@@ -76,7 +76,7 @@ export function createRivals({ pick, skill, onWin }) {
       rival.stance = rival.isBeaten ? 'seated' : 'attack';
       rival.duel = null;
       fighting = null;
-      if (rival.isBeaten) onWin();
+      if (rival.isBeaten) onWin(rival.saved);
       return;
     }
     rival.x = duel.x;
@@ -94,7 +94,7 @@ export function createRivals({ pick, skill, onWin }) {
       racer.group.scale.setScalar(1);
       group.add(racer.group, shadows[i].mesh);
       const startX = THREE.MathUtils.clamp(viewHalfAt(z) + HALF_LENGTH, ...START_RANGE);
-      return { racer, name, z, pace, startX, shadow: shadows[i], stance: pickRivalStance(me), x: 0, labelPoint: new THREE.Vector3() };
+      return { racer, saved, name, z, pace, startX, shadow: shadows[i], stance: pickRivalStance(me), x: 0, labelPoint: new THREE.Vector3() };
     });
     // 速い方を、1台目が CATCH_BEFORE まで来たときに追いつく分だけ後ろから出す
     const travel = rivals[0]?.startX ?? 0;

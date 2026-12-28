@@ -53,7 +53,8 @@ import { createJointFan, KNEE_MAX_FAN, KNEE_MIN_FAN, ELBOW_FAN, TORSO_FAN } from
 import { createPlumbLine } from './plumb-line.js';
 import { pickRivals, roadSpeed } from './pace.js';
 import { createRivals } from './rivals.js';
-import { COAST_S, FOLLOW_GAP, parseWins, rivalSkill } from './duel.js';
+import { COAST_S, FOLLOW_GAP, isMilestone, parseWins, rivalSkill } from './duel.js';
+import { createConfetti } from './confetti.js';
 import { fadeAtEdge } from './edge-fade.js';
 import { createBuildings } from './buildings.js';
 import { createAeroBar } from './aero-bar.js';
@@ -2010,15 +2011,19 @@ function showWins() {
 }
 showWins();
 
+const confetti = createConfetti();
+scene.add(confetti.mesh);
+
 const rivals = createRivals({
   skill: () => rivalSkill(wins),
-  onWin() {
+  onWin({ frameColor }) {
     wins++;
     try { localStorage.setItem(WINS_STORAGE_KEY, String(wins)); } catch { }
     showWins();
     crownEl.classList.remove('won');
     void crownEl.offsetWidth; // 続けて勝っても、毎回動かし直す
     crownEl.classList.add('won');
+    confetti.burst({ color: frameColor ?? DEFAULT_COLORS.frameColor, isMilestone: isMilestone(wins), isReduced: reducedMotion.matches });
   },
   pick(count) {
     const isRiding = (slot) => slot === openedSlot
@@ -2185,6 +2190,7 @@ function animate(now = performance.now()) {
 
   const me = { stance: gripOfState === 'aero' ? 'seated' : stance, cadence: isPedaling() && !isCoasting() ? cadence : 0, speed: speedMmPerSec / 1000, torsoAngle: state.rider.torsoAngle };
   if (rivals.update(dt, { isOn: isRidingView(), me, groundY: groundGroup.position.y, viewHalfAt: laneViewHalf })) invalidate();
+  if (confetti.update(dt, { isOn: isRidingView(), speed: speedMmPerSec, groundY: groundGroup.position.y })) invalidate();
   updateCoasting(dt);
   updateDuelView(dt);
 
@@ -2340,7 +2346,7 @@ function takeThumbnail() {
   const thumbCamera = new THREE.OrthographicCamera(-width * scale, width * scale, height * scale, -height * scale, 10, 10000);
   thumbCamera.position.set(FULL_VIEW.x, FULL_VIEW.y, 5000);
 
-  const hidden = [groundGroup, workshop.group, ghost.group, rivals.group].filter((group) => group.visible);
+  const hidden = [groundGroup, workshop.group, ghost.group, rivals.group, confetti.mesh].filter((group) => group.visible);
   hidden.forEach((group) => { group.visible = false; });
   renderer.render(scene, thumbCamera);
   const canvas = document.createElement('canvas');

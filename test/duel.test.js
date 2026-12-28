@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COAST_S, FOLLOW_GAP, canCatch, createDuel, dragOf, effortCost, parseWins, rivalSkill, passSpeed, passingZ } from '../duel.js';
+import { COAST_S, FOLLOW_GAP, canCatch, createDuel, dragOf, effortCost, isMilestone, parseWins, rivalSkill, spinCost, passSpeed, passingZ } from '../duel.js';
 
 const easy = { stance: 'seated', cadence: 80 };
 const fast = { stance: 'seated', cadence: 130 };
@@ -55,8 +55,8 @@ test('前で緩めても、抜かれる途中では負けにならない', () =>
 });
 
 test('体力の減りは緩やかで、後ろで休むとすぐ戻る', () => {
-  for (let cadence = 120; cadence <= 220; cadence += 10) {
-    for (const stance of ['seated', 'attack']) assert.ok(1 / effortCost({ stance, cadence }) >= 8, `${stance} ${cadence}`);
+  for (let cadence = 120; cadence <= 160; cadence += 10) {
+    for (const stance of ['seated', 'attack']) assert.ok(1 / (effortCost({ stance, cadence }) + spinCost({ cadence })) >= 8, `${stance} ${cadence}`);
   }
   const duel = settled();
   run(duel, attack, 7);
@@ -242,5 +242,20 @@ test('緩めたままなら、相手が疲れていても、どの場面から�
     const duel = createDuel({ x, rivalStamina, restAt: 0.7 });
     const time = until(duel, { ...easy, cadence }, ({ place }) => place === 'dropped', 25);
     assert.equal(duel.place, 'dropped', `${x} ${rivalStamina} ${cadence}: ${time}`);
+  }
+});
+
+test('紙吹雪が派手になるのは、10台ごと', () => {
+  assert.deepEqual([0, 1, 9, 10, 11, 20].filter(isMilestone), [10, 20]);
+});
+
+test('200rpm では数秒で体力が尽き、休んだ後でも押し切れない', () => {
+  for (const stance of ['seated', 'attack']) {
+    const me = { stance, cadence: 200 };
+    const duel = settled();
+    let t = 0;
+    while (t < 60 && !duel.isCoasting) { duel.step(DT, me); t += DT; }
+    assert.ok(t > 3 && t < 6, `${stance} ${t}`);
+    assert.notEqual(duel.place, 'won');
   }
 });
