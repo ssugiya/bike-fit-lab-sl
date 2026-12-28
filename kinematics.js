@@ -222,13 +222,33 @@ export const WRIST_OFFSET = { x: -50, y: 20 };
 // 下ハンでは、手首がバーの後ろ上に来る（描画用。長さは上とほぼ同じ）
 export const DROPS_WRIST_OFFSET = { x: -38, y: 38 };
 
+// 上ハンドルでは、手のひらをバーの上に載せる
+export const FLAT_WRIST_OFFSET = { x: -48, y: 25 };
+/** 握り位置からバーの中心までの前後の距離 */
+export const FLAT_BAR_AHEAD = 18;
+
+/** 手の位置。体が起きる順ではなく、操作部で並べる順 */
+export const GRIPS = ['hoods', 'flat', 'drops'];
+const GRIP_WRIST_OFFSETS = { hoods: WRIST_OFFSET, flat: FLAT_WRIST_OFFSET, drops: DROPS_WRIST_OFFSET };
+
+/** 握っている割合。1か所を握っていれば、そこだけが 1 */
+export const gripWeights = (grip) => Object.fromEntries(GRIPS.map((key) => [key, key === grip ? 1 : 0]));
+
+// 持ち替えの途中で、手がバーやブラケットを突き抜けないようによける向き (mm, z は外側が正)。真ん中で一番大きい
+const GRIP_DETOURS = [
+  ['hoods', 'flat', { x: 0, y: 35, z: 0 }],
+  ['hoods', 'drops', { x: -35, y: 0, z: 15 }],
+  ['flat', 'drops', { x: -45, y: 0, z: 0 }],
+];
+
 /** 肘を曲げる向き（後ろ下） */
 export const ELBOW_BEND_DIR = { x: -0.85, y: -0.55, z: 0 };
 
 /**
  * ライダー上半身・骨格ランドマーク・腕IKの算出
+ * weights は、手を持ち替える途中の姿を描くときだけ渡す（gripWeights の中間の値）
  */
-export function computeRiderLandmarks(bike, setup, rider) {
+export function computeRiderLandmarks(bike, setup, rider, weights = null) {
   const torsoRad = deg2rad(rider.torsoAngle);
   const HipCenter = vecAdd(bike.Saddle, { x: -rider.hipSetback, y: rider.hipHeight, z: 0 });
   const ShoulderCenter = vecAdd(HipCenter, {
@@ -270,9 +290,10 @@ export function computeRiderLandmarks(bike, setup, rider) {
   const hoodL = vecAdd(bike.Hood, { x: 0, y: 0, z: -halfW });
 
   // 上ハンドルは手前の横バー中心付近を握る。左右の拳の中心間は250 mm。
-  const flatHalfWidth = 125;
-  const flatR = vecAdd(bike.StemTip, { x: -18, y: 0, z: flatHalfWidth });
-  const flatL = vecAdd(bike.StemTip, { x: -18, y: 0, z: -flatHalfWidth });
+  // 幅の狭いハンドルでは、拳が肩の曲がりにかからないよう内側に寄せる
+  const flatHalfWidth = Math.min(125, halfW - 70);
+  const flatR = vecAdd(bike.StemTip, { x: -FLAT_BAR_AHEAD, y: 0, z: flatHalfWidth });
+  const flatL = vecAdd(bike.StemTip, { x: -FLAT_BAR_AHEAD, y: 0, z: -flatHalfWidth });
 
   // 下ハンドル握り位置（クランプ中心から前へ handleReach - 42、下へ handleDrop の点を handleAngle+6 で回転）
   // ドロップはメーカー表記と同じく、クランプ中心から下ハン中心までの垂直距離
@@ -309,6 +330,17 @@ export function computeRiderLandmarks(bike, setup, rider) {
     handL = dropL;
     armRes = solveFor(dropR, dropL);
   }
+  const held = weights ?? gripWeights(gripUsed);
+  if (weights) {
+    const between = (targets, side) => {
+      const point = GRIPS.reduce((sum, key) => vecAdd(sum, vecScale(targets[key], held[key])), { x: 0, y: 0, z: 0 });
+      return GRIP_DETOURS.reduce((sum, [a, b, { x, y, z }]) =>
+        vecAdd(sum, vecScale({ x, y, z: z * side }, 4 * held[a] * held[b])), point);
+    };
+    handR = between({ hoods: hoodR, flat: flatR, drops: dropR }, 1);
+    handL = between({ hoods: hoodL, flat: flatL, drops: dropL }, -1);
+    armRes = solveFor(handR, handL);
+  }
 
   // 届かないときは腕を引き伸ばさず、手を最大到達位置に描く。
   const reachableGrip = (shoulder, target) => {
@@ -318,7 +350,8 @@ export function computeRiderLandmarks(bike, setup, rider) {
   };
   const gripR = reachableGrip(shoulderR, handR);
   const gripL = reachableGrip(shoulderL, handL);
-  const wristOffset = { ...(gripUsed === 'drops' ? DROPS_WRIST_OFFSET : WRIST_OFFSET), z: 0 };
+  const wristOffset = GRIPS.reduce((sum, key) =>
+    vecAdd(sum, vecScale({ ...GRIP_WRIST_OFFSETS[key], z: 0 }, held[key])), { x: 0, y: 0, z: 0 });
   const wristR = vecAdd(gripR, wristOffset);
   const wristL = vecAdd(gripL, wristOffset);
   const elbowIK_R = armRes.ikR;
@@ -342,6 +375,7 @@ export function computeRiderLandmarks(bike, setup, rider) {
     gripR,
     gripL,
     gripUsed,
+    gripWeights: held,
     wristR,
     wristL,
     elbowIK_R,

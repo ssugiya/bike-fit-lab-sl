@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { detectLanguage, formatFeet } from '../i18n.js';
+import { DOCK_TEXT, detectLanguage, formatFeet } from '../i18n.js';
 
 test('身長をフィートとインチにする。12インチは繰り上げる', () => {
   assert.equal(formatFeet(1500), '4′11″');
@@ -21,4 +21,9 @@ test('端末の言語から、対応している最初の言語を選ぶ', () =>
 test('中国語は、地域と文字から簡体字と繁体字を分ける', () => {
   for (const tag of ['zh', 'zh-CN', 'zh-SG', 'zh-Hans-CN', 'zh-Hans-HK']) assert.equal(detectLanguage([tag]), 'zh-CN', tag);
   for (const tag of ['zh-TW', 'zh-HK', 'zh-Hant', 'zh-Hant-HK', 'zh-MO']) assert.equal(detectLanguage([tag]), 'zh-TW', tag);
+});
+
+test('操作部の言葉は、どの言語にも同じ項目がそろっている', () => {
+  const keys = Object.keys(DOCK_TEXT.ja).sort();
+  for (const [lang, text] of Object.entries(DOCK_TEXT)) assert.deepEqual(Object.keys(text).sort(), keys, lang);
 });

@@ -13,10 +13,12 @@ import {
   heldTorsoAngle,
   elbowStatus,
   ELBOW_BEND_DIR,
+  GRIPS,
+  gripWeights,
   solve2LinkIK3D,
 } from './kinematics.js';
 import { createCockpit, tapeMat } from './cockpit.js';
-import { createHand, createDropsHand } from './hands.js';
+import { createHand } from './hands.js';
 import { createShoe } from './shoe.js';
 import { createHelmet, shellMat } from './helmet.js';
 import { CADENCE_RANGE, degPerSecond, parseCadence } from './cadence.js';
@@ -521,8 +523,9 @@ const MORPH_MS = 220;
 const HAND_MS = 240;
 const PAUSE_MS = 260;
 const LEAN_MS = 420;
+const GRIP_MS = 450; // 手を持ち替えるとき。動く距離が長いので、ハンドルを替えたときよりゆっくり動かす
 let shownPose = null;   // いま画面に出ている姿
-let morph = null;       // 変形中の { from, to, held, start }。held は上体だけ元の角度に残した途中の姿
+let morph = null;       // 変形中の { from, to, held, handMs, start }。held は上体だけ元の角度に残した途中の姿
 let spinRemaining = 0;  // 止めた後、計測位置まで回す残りの角度
 let fitOfState = null;  // state に対する判定
 let gripOfState = 'hoods'; // state で実際に握っている位置。「自動」では、届かないときだけ下ハンドルになる
@@ -534,21 +537,22 @@ const easeOut = (t) => 1 - (1 - t) ** 3;
 /**
  * state を変え、いま見えている姿から新しい姿へなめらかに変形させる。
  * handsFirst なら、上体を残して手だけ先に動かし、その後で上体を合わせる。
+ * always なら、端末の「視差効果を減らす」がオンでも動かす。
  */
 function morphTo(change, options) {
   recordHistory();
   animateChange(change, options);
 }
 
-function animateChange(change, { handsFirst = false, ghostTiming } = {}) {
+function animateChange(change, { handsFirst = false, handMs = HAND_MS, always = false, ghostTiming } = {}) {
   const from = shownPose;
   // ハンドルでは、上体が合わせ終わるまで影を残す
-  if (from && !isKneeFocus()) showGhost(handsFirst ? HAND_MS + PAUSE_MS + LEAN_MS : 0, ghostTiming);
+  if (from && !isKneeFocus()) showGhost(handsFirst ? handMs + PAUSE_MS + LEAN_MS : 0, ghostTiming);
   change();
   rebuildScene();
-  if (!from || reducedMotion.matches) return;
-  const to = copyPose(state);
-  morph = { from, to, held: handsFirst ? holdTorso(to, from.rider.torsoAngle) : null, start: performance.now() };
+  if (!from || (reducedMotion.matches && !always)) return;
+  const to = shownPose;
+  morph = { from, to, held: handsFirst ? holdTorso(to, from.rider.torsoAngle) : null, handMs, start: performance.now() };
   rebuildScene(from);
 }
 
@@ -602,16 +606,18 @@ function showGhost(delay = 0, timing) {
 
 function updateMorph(now) {
   if (!morph) return;
-  const { from, to, held, start } = morph;
+  const { from, to, held, handMs, start } = morph;
   const elapsed = Math.max(0, now - start);
   if (!held) {
     const t = Math.min(1, elapsed / MORPH_MS);
     if (t === 1) morph = null;
     rebuildScene(lerpPose(from, to, easeOut(t)));
-  } else if (elapsed < HAND_MS + PAUSE_MS) {
-    rebuildScene(lerpPose(from, held, easeOut(Math.min(1, elapsed / HAND_MS))));
+  } else if (elapsed < handMs + PAUSE_MS) {
+    const t = Math.min(1, elapsed / handMs);
+    // 持ち替えは、ゆっくり離れてゆっくり握る
+    rebuildScene(lerpPose(from, held, handMs === GRIP_MS ? THREE.MathUtils.smoothstep(t, 0, 1) : easeOut(t)));
   } else {
-    const t = Math.min(1, (elapsed - HAND_MS - PAUSE_MS) / LEAN_MS);
+    const t = Math.min(1, (elapsed - handMs - PAUSE_MS) / LEAN_MS);
     if (t === 1) morph = null;
     rebuildScene(lerpPose(held, to, THREE.MathUtils.smoothstep(t, 0, 1)));
   }
@@ -620,7 +626,7 @@ function updateMorph(now) {
 function holdTorso(pose, heldAngle) {
   const { frame, setup, rider } = pose;
   const torsoAngle = heldTorsoAngle(computeBikeGeometry(frame, setup), setup, rider, heldAngle);
-  return { frame, setup, rider: { ...rider, torsoAngle } };
+  return { ...pose, rider: { ...rider, torsoAngle } };
 }
 
 const PAINT_TARGETS = {
@@ -743,7 +749,7 @@ function rebuildScene(pose = state) {
     r.torsoAngle = solveTorsoAngle(bike, s, r);
     syncSliderUI('torsoAngle', r.torsoAngle, '°');
   }
-  const landmarks = computeRiderLandmarks(bike, s, r);
+  const landmarks = computeRiderLandmarks(bike, s, r, pose.grip);
   const HipCenter = toVec3(landmarks.HipCenter);
   const ShoulderCenter = toVec3(landmarks.ShoulderCenter);
   const shoulderR = toVec3(landmarks.shoulderR);
@@ -807,9 +813,7 @@ function rebuildScene(pose = state) {
     const forearm = createLimb(LIMBS.forearm, elbow, wrist, armMat);
     riderGroup.add(
       sleeve, upperArm, elbowJoint, forearm,
-      landmarks.gripUsed === 'drops'
-        ? createDropsHand(toVec3(grip), side, deg2rad((s.handleAngle || 0) + 6), MATS.skin)
-        : createHand(toVec3(grip), side, MATS.skin)
+      createHand(toVec3(grip), side, MATS.skin, landmarks.gripWeights, deg2rad((s.handleAngle || 0) + 6))
     );
     return { sleeve, upperArm, elbowJoint, forearm, shoulder, wrist, grip };
   });
@@ -822,7 +826,8 @@ function rebuildScene(pose = state) {
   updateJointFan(landmarks, fit, s, r);
   buildCrankAndLegs(landmarks, fit, s, r);
   updatePedaling();
-  shownPose = copyPose(pose);
+  // 握っている場所も割合で残す。持ち替えの途中で別の位置を選んでも、そこから続けて動く
+  shownPose = { ...copyPose(pose), grip: landmarks.gripWeights };
   if (isFinal) updateHud(bike, fit, Math.round(kneeOverPedal(s, r, landmarks).offset));
 }
 
@@ -1676,14 +1681,18 @@ function setBarPart(key, value) {
   dock.refresh();
 }
 
-/** 手の位置を変える。前の角度のままだと手が届かないことがあるので、前傾角は自動に戻し、上体を合わせる */
+/**
+ * 手の位置を変える。前の角度のままだと手が届かないことがあるので、前傾角は自動に戻し、上体を合わせる。
+ * 「自動」は前傾が手動のときに働くので、前傾角には触らない。
+ * 自分で選んだ動きなので、「視差効果を減らす」がオンでも動かす。
+ */
 function setGripMode(gripMode) {
   const before = state.rider.torsoAngle;
   morphTo(() => {
     state.setup.gripMode = gripMode;
     gripModeSel.value = gripMode;
-    state.rider.torsoMode = 'auto';
-  }, { handsFirst: true });
+    if (gripMode !== 'auto') state.rider.torsoMode = 'auto';
+  }, { handsFirst: true, handMs: GRIP_MS, always: true });
   torsoChange = state.rider.torsoAngle - before;
   dock.refresh();
 }
@@ -1791,12 +1800,7 @@ bindSlider('handleReach', state.setup, 'handleReach', ' mm');
 bindSlider('handleDrop', state.setup, 'handleDrop', ' mm');
 bindSlider('handleAngle', state.setup, 'handleAngle', '°');
 const gripModeSel = document.getElementById('inp-gripMode');
-if (gripModeSel) {
-  gripModeSel.addEventListener('change', (e) => {
-    state.setup.gripMode = e.target.value;
-    rebuildScene();
-  });
-}
+gripModeSel.addEventListener('change', (e) => setGripMode(e.target.value));
 document.getElementById('inp-crankLength').addEventListener('input', (e) => {
   chooseCrankLength(parseFloat(e.target.value));
   rebuildScene();
@@ -1872,6 +1876,7 @@ function animate(now = performance.now()) {
 
 // 起動時に state から全スライダーUIを同期
 function syncAllSlidersFromState() {
+  gripModeSel.value = state.setup.gripMode;
   syncColorUI();
   Object.entries(state.frame).forEach(([k, v]) => {
     if (k === 'name') return;
@@ -2115,8 +2120,6 @@ function applyUrlParams() {
 
   applyShareParams(params, state);
 
-  const gmSel = document.getElementById('inp-gripMode');
-  if (gmSel) gmSel.value = state.setup.gripMode;
   syncAllSlidersFromState();
   rebuildScene();
 }
@@ -2222,9 +2225,8 @@ dock = createMobileDock({
       if (next.angle !== lean.angle) setLean(next);
     },
     hands(direction) {
-      const grips = ['hoods', 'flat', 'drops'];
-      const next = grips[Math.max(0, Math.min(grips.length - 1, grips.indexOf(gripOfState) + direction))];
-      if (next !== gripOfState) setGripMode(next);
+      const next = GRIPS[GRIPS.indexOf(gripOfState) + direction];
+      if (next) setGripMode(next);
     },
     stance(direction) {
       const next = STANCES[STANCES.indexOf(stance) + direction];

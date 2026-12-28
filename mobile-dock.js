@@ -7,7 +7,7 @@ import { createColorEditor } from './color-editor.js';
 import { createGarageStrip } from './garage-strip.js';
 import { SLOT_KEYS, usedSlots } from './garage.js';
 import { nextSwatch } from './palettes.js';
-import { KNEE_MAX_LIMITS, ELBOW_LIMITS } from './kinematics.js';
+import { GRIPS, KNEE_MAX_LIMITS, ELBOW_LIMITS } from './kinematics.js';
 
 // 1つの対象に部品がいくつかあるときの内訳。3D表示の下端で切り替える
 const PARTS = { rider: ['height', 'lean', 'hands', 'stance', 'cadence'], bike: ['model', 'size', 'wheel', 'stay'], saddle: ['saddleHeight', 'setback'], bar: ['stemLength', 'spacerHeight', 'handleWidth'] };
@@ -80,14 +80,12 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
       };
     }
     if (activeStep() === 'hands') {
-      const gripIndex = ['hoods', 'flat', 'drops'].indexOf(view.grip);
-      const gripLabels = [text.hoods, text.flat, text.drops];
       return {
-        value: gripLabels[gripIndex] ?? text.hoods,
+        value: text[view.grip],
         ...describeReach(view, text),
-        dots: [0, 1, 2].map((i) => i === gripIndex),
-        atStart: gripIndex <= 0,
-        atEnd: gripIndex >= 2,
+        dots: GRIPS.map((grip) => grip === view.grip),
+        atStart: view.grip === GRIPS[0],
+        atEnd: view.grip === GRIPS.at(-1),
       };
     }
     if (activeStep() === 'stance') {

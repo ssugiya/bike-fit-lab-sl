@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
-import { WRIST_OFFSET, DROPS_WRIST_OFFSET } from './kinematics.js';
+import { WRIST_OFFSET, FLAT_WRIST_OFFSET, DROPS_WRIST_OFFSET, FLAT_BAR_AHEAD } from './kinematics.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -22,74 +22,109 @@ function createChain(group, material, toWorld) {
   };
 }
 
+// 手の形。どの握り方も同じ数の断面で作り、持ち替えの途中は断面どうしを混ぜる。
+// 断面は [中心, 幅の半径, 厚みの半径]。座標は x = 前, y = 上, z = 外側
+// fingers: 手首 → 手のひら → 指の付け根 → 指の中ほど → 指の関節 → 指先
+// thumb: 付け根 → 関節 → 先
+
+/** ブラケットを握るミトン型の手。原点はブラケット上の接点 */
+const HOODS_HAND = {
+  fingers: [
+    [[WRIST_OFFSET.x, WRIST_OFFSET.y, 0], [0, 0, 21], [6, 16, 0]],
+    [[-12, 13, 1], [0, 0, 31], [2, 15, 0]],
+    [[28, 19, 5], [0, 0, 31], [-3, 13, 0]],
+    // 4本指ひとかたまり: ブラケット外側を巻き込む
+    [[50, 16, 20], [14, 6, 14], [-6, 10, -4]],
+    [[53, -3, 27], [18, 0, 0], [0, 2, 9]],
+    [[47, -30, 20], [13, 0, 0], [0, 3, 7]],
+  ],
+  // 内側に回してブラケットを挟む
+  thumb: [
+    [[-26, 14, -20], [0, 0, 12], [4, 12, 0]],
+    [[8, 7, -29], [0, 3, 11], [4, 11, -2]],
+    [[36, -8, -25], [0, 4, 8], [6, 7, 0]],
+  ],
+};
+
+/** 上ハンドルに手のひらを載せ、指を前から下へ、親指を後ろから下へ回す手。バーの中心は x = FLAT_BAR_AHEAD */
+const FLAT_HAND = {
+  fingers: [
+    [[FLAT_WRIST_OFFSET.x, FLAT_WRIST_OFFSET.y, 0], [0, 0, 21], [6, 16, 0]],
+    [[FLAT_BAR_AHEAD - 32, 27, 1], [0, 0, 32], [2, 14, 0]],
+    [[FLAT_BAR_AHEAD, 28, 2], [0, 0, 33], [0, 12, 0]],
+    [[FLAT_BAR_AHEAD + 22, 14, 2], [0, 0, 32], [6, 8, 0]],
+    [[FLAT_BAR_AHEAD + 25, -8, 2], [0, 0, 31], [8, 0, 0]],
+    [[FLAT_BAR_AHEAD + 10, -24, 1], [0, 0, 29], [5, -6, 0]],
+  ],
+  thumb: [
+    [[FLAT_BAR_AHEAD - 36, 20, -22], [0, 0, 12], [4, 11, 0]],
+    [[FLAT_BAR_AHEAD - 24, -2, -32], [0, 0, 10], [8, 3, 0]],
+    [[FLAT_BAR_AHEAD - 5, -24, -29], [0, 0, 9], [2, 7, 0]],
+  ],
+};
+
+const BAR_SLOPE = THREE.MathUtils.degToRad(33); // 下ハンの握る部分のバーの傾き（cockpit.js の曲線から）
+const BAR_LIFT = 8; // 下ハンの握り位置の計算点からバーの中心まで
+const Z_AXIS = V(0, 0, 1);
+
 /**
- * 下ハンを握り込む手（ローポリ）
- * grip: 握り位置, side: 右 = 1 / 左 = -1, barAngle: ハンドル全体の傾き (rad)
+ * 下ハンを握り込む手。バーに沿う座標（x = バーの前方向, y = バーから手首側, 原点はバーの中心）で書き、
+ * ほかの手と同じ座標に直して返す。barAngle: ハンドル全体の傾き (rad)
  */
-export function createDropsHand(grip, side, barAngle, skinMat) {
-  const group = new THREE.Group();
-  // バーに沿う座標: x = バーの前方向, y = バーから手首側, z = 外側。原点はバーの中心
-  const BAR_SLOPE = THREE.MathUtils.degToRad(33); // 握る部分のバーの傾き（cockpit.js の曲線から）
-  const BAR_LIFT = 8; // 握り位置の計算点からバーの中心まで
-  const zAxis = V(0, 0, 1);
+function dropsHand(barAngle) {
   const angle = barAngle + BAR_SLOPE;
-  const chain = createChain(group, skinMat, (p) => {
-    p.y += BAR_LIFT;
-    p.z *= side;
-    return p.applyAxisAngle(zAxis, angle).add(grip);
-  });
+  const wristAt = V(DROPS_WRIST_OFFSET.x, DROPS_WRIST_OFFSET.y, 0).applyAxisAngle(Z_AXIS, -angle);
+  const turn = (v) => V(...v).applyAxisAngle(Z_AXIS, angle).toArray();
+  // 厚みの向きは裏返しても同じ形。ほかの手と向きの回り方をそろえ、混ぜたときに潰れないようにする
+  const place = ([[x, y, z], a, b]) => [turn([x, y + BAR_LIFT, z]), turn(a), turn(b.map((n) => -n))];
+  return {
+    // 手の甲 → 指の付け根 → バーの下 → 内側の指先
+    fingers: [
+      [[wristAt.x, wristAt.y - BAR_LIFT, 0], [19, 0, 0], [0, 0, 17]],
+      [[-1, 27, 14], [29, 2, 0], [0, 6, 12]],
+      [[0, 6, 25], [32, 4, 0], [0, 1, 10]],
+      [[0, -14, 18], [31, 6, 0], [0, -6, 7]],
+      [[0, -20, -2], [30, 7, 0], [0, -8, -1]],
+      [[0, -9, -19], [28, 7, 0], [0, -4, -7]],
+    ].map(place),
+    // バーの上を越えて内側へ
+    thumb: [
+      [[6, 31, 4], [14, 0, 0], [0, 4, 13]],
+      [[30, 23, -10], [9, 4, 0], [0, 6, 9]],
+      [[45, 10, -22], [8, 0, 0], [0, 7, 6]],
+    ].map(place),
+  };
+}
 
-  const wristAt = V(DROPS_WRIST_OFFSET.x, DROPS_WRIST_OFFSET.y, 0).applyAxisAngle(zAxis, -angle);
-  const wrist = [[wristAt.x, wristAt.y - BAR_LIFT, 0], [19, 0, 0], [0, 0, 17]];
-
-  // 手の甲 → 指の付け根 → バーの下 → 内側の指先
-  chain([
-    wrist,
-    [[-1, 27, 14], [29, 2, 0], [0, 6, 12]],
-    [[0, 6, 25], [32, 4, 0], [0, 1, 10]],
-    [[0, -14, 18], [31, 6, 0], [0, -6, 7]],
-    [[0, -20, -2], [30, 7, 0], [0, -8, -1]],
-    [[0, -9, -19], [28, 7, 0], [0, -4, -7]],
-  ]);
-  // 親指: バーの上を越えて内側へ
-  chain([
-    [[6, 31, 4], [14, 0, 0], [0, 4, 13]],
-    [[30, 23, -10], [9, 4, 0], [0, 6, 9]],
-    [[45, 10, -22], [8, 0, 0], [0, 7, 6]],
-  ]);
-  return group;
+/** 断面を重みつきで混ぜる。半径は、向きと長さを別々に混ぜて、途中で細らないようにする */
+function mixSections(sections, weights) {
+  const total = (vectors) => vectors.reduce((sum, v, i) => sum.addScaledVector(v, weights[i]), V(0, 0, 0));
+  const [centers, ...radii] = [0, 1, 2].map((part) => sections.map((section) => V(...section[part])));
+  return [
+    total(centers),
+    ...radii.map((vectors) => {
+      const length = vectors.reduce((sum, v, i) => sum + v.length() * weights[i], 0);
+      return total(vectors.map((v) => v.clone().normalize())).setLength(length);
+    }),
+  ].map((v) => v.toArray());
 }
 
 /**
- * ブラケットを握るミトン型の手（ローポリ）
- * hood: ブラケット上の接点, side: 右 = 1 / 左 = -1
+ * ハンドルを握る手（ローポリ）
+ * grip: 握り位置, side: 右 = 1 / 左 = -1
+ * weights: 握り方の割合（kinematics.js の gripWeights）, barAngle: ハンドル全体の傾き (rad)
  */
-export function createHand(hood, side, skinMat) {
+export function createHand(grip, side, skinMat, weights = { hoods: 1 }, barAngle = 0) {
+  const shapes = { hoods: HOODS_HAND, flat: FLAT_HAND, drops: dropsHand(barAngle) };
+  const used = Object.keys(shapes).filter((key) => weights[key] > 0);
   const group = new THREE.Group();
   const chain = createChain(group, skinMat, (p) => {
     p.z *= side;
-    return p.add(hood);
+    return p.add(grip);
   });
-
-  // 手のひら: 手首 → 中央 → 指の付け根
-  const wrist = [[WRIST_OFFSET.x, WRIST_OFFSET.y, 0], [0, 0, 21], [6, 16, 0]];
-  const palm = [[-12, 13, 1], [0, 0, 31], [2, 15, 0]];
-  const knuckle = [[28, 19, 5], [0, 0, 31], [-3, 13, 0]];
-  chain([wrist, palm, knuckle]);
-
-  // 4本指ひとかたまり: ブラケット外側を巻き込む
-  const proximal = [[50, 16, 20], [14, 6, 14], [-6, 10, -4]];
-  const middle = [[53, -3, 27], [18, 0, 0], [0, 2, 9]];
-  const tip = [[47, -30, 20], [13, 0, 0], [0, 3, 7]];
-  chain([knuckle, proximal]);
-  chain([proximal, middle, tip]);
-
-  // 親指: 内側に回してブラケットを挟む
-  const root = [[-26, 14, -20], [0, 0, 12], [4, 12, 0]];
-  const joint = [[8, 7, -29], [0, 3, 11], [4, 11, -2]];
-  const end = [[36, -8, -25], [0, 4, 8], [6, 7, 0]];
-  chain([root, joint]);
-  chain([joint, end]);
-
+  ['fingers', 'thumb'].forEach((part) => {
+    chain(shapes[used[0]][part].map((_, i) =>
+      mixSections(used.map((key) => shapes[key][part][i]), used.map((key) => weights[key]))));
+  });
   return group;
 }

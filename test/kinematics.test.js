@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { solve2LinkIK3D, saddleSetbackFromNose, findKneeExtremes, kneeOverPedal, slideSaddle, heldTorsoAngle, computeRiderLandmarks, TARGET_ELBOW_FLEX_DEG } from '../kinematics.js';
+import { solve2LinkIK3D, saddleSetbackFromNose, findKneeExtremes, kneeOverPedal, slideSaddle, heldTorsoAngle, computeRiderLandmarks, gripWeights, GRIPS, TARGET_ELBOW_FLEX_DEG } from '../kinematics.js';
 import { DEFAULT_FRAME, DEFAULT_SETUP, deriveFromHeight } from '../defaults.js';
 import { simulate, simulateHeight, distance, assertClose } from './helpers.js';
 
@@ -73,8 +73,8 @@ test('サドル高はBBから座面中央までの直線距離と一致する', 
   }
 });
 
-test('腕長より遠い握りは、ブラケットでも下ハンでも到達不可になる', () => {
-  for (const gripMode of ['hoods', 'drops']) {
+test('腕長より遠い握りは、どの手の位置でも到達不可になる', () => {
+  for (const gripMode of GRIPS) {
     const base = simulate({ setup: { gripMode }, rider: { torsoMode: 'manual' } });
     const reach = distance(base.landmarks.shoulderR, base.landmarks.hoodR);
     for (const [margin, expected] of [[-5, true], [5, false]]) {
@@ -89,7 +89,7 @@ test('自動の前傾角は肘を目標の角度に合わせる', () => {
   for (const { name, sim } of BODIES) {
     close(sim.fit.elbowFlexDeg, TARGET_ELBOW_FLEX_DEG, 1, name);
   }
-  for (const gripMode of ['hoods', 'drops', 'auto']) {
+  for (const gripMode of [...GRIPS, 'auto']) {
     close(simulate({ setup: { gripMode } }).fit.elbowFlexDeg, TARGET_ELBOW_FLEX_DEG, 1, gripMode);
   }
 });
@@ -100,6 +100,33 @@ test('ハンドルが遠い・低いほど、自動の前傾が深くなる', ()
   assert.ok(angle({ stemLength: 100 }) < angle({ stemLength: 60 }));
   assert.ok(angle({ spacerHeight: 0 }) < angle({ spacerHeight: 50 }));
   assert.ok(angle({ gripMode: 'drops' }) < angle({ gripMode: 'hoods' }));
+  assert.ok(angle({ gripMode: 'hoods' }) < angle({ gripMode: 'flat' }));
+});
+
+test('上ハンドルの握りは、幅の狭いハンドルでも肩の曲がりにかからない', () => {
+  for (const handleWidth of [340, 400, 460]) {
+    const { landmarks } = simulate({ setup: { gripMode: 'flat', handleWidth } });
+    assert.ok(landmarks.gripR.z + 32 <= handleWidth / 2 - 38, `幅${handleWidth}`);
+    assert.equal(landmarks.gripL.z, -landmarks.gripR.z);
+  }
+});
+
+test('手の持ち替えは、両端で握り位置に一致し、途中で飛ばない', () => {
+  for (const [from, to] of [['hoods', 'flat'], ['flat', 'drops'], ['drops', 'hoods']]) {
+    const { bike, setup, rider } = simulate({ setup: { gripMode: to } });
+    const at = (t) => {
+      const [a, b] = [gripWeights(from), gripWeights(to)];
+      const weights = Object.fromEntries(GRIPS.map((key) => [key, a[key] * (1 - t) + b[key] * t]));
+      return computeRiderLandmarks(bike, setup, rider, weights);
+    };
+    for (const [t, gripMode] of [[0, from], [1, to]]) {
+      const still = computeRiderLandmarks(bike, { ...setup, gripMode }, rider);
+      for (const key of ['gripR', 'gripL', 'wristR', 'wristL']) close(distance(at(t)[key], still[key]), 0, 1e-6, `${from}→${to} ${key}`);
+    }
+    for (let i = 0; i < 50; i++) {
+      assert.ok(distance(at(i / 50).gripR, at((i + 1) / 50).gripR) < 10, `${from}→${to} ${i}`);
+    }
+  }
 });
 
 test('手動の前傾角は計算で上書きされない', () => {
