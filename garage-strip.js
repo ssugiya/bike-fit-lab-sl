@@ -1,5 +1,6 @@
 // ==========================================
-// ガレージのカードの列。未保存なら先頭に保存と上書き、その後に「新しい1台」と保存した自転車が並ぶ
+// 愛車ボタンの下に縦に並ぶカード。「新しい1台」の後に、保存した自転車が続く
+// 保存した1台に手を加えたときだけ、先頭に「新しく保存」と「上書き」を出す（ふだんの保存は右上のボタン）
 // ==========================================
 import { SLOT_KEYS, usedSlots } from './garage.js';
 import { createGarageSort } from './garage-sort.js';
@@ -80,17 +81,17 @@ export function createGarageStrip(root, { save, load, create, remove, move, onPi
     refresh({ slots, current, opened, revision, nameOf }, text) {
       if (sort.active) return; // 動かしている間は作り直さない。終わったら onSortEnd で呼ばれる
       if (current) picking = false;
-      const key = [revision, current, opened, picking, text.overwrite, text.save, text.newBike].join();
+      // 隠れている間は列を送れないので、開いたときにも作り直す
+      const key = [root.hidden, revision, current, opened, picking, text.overwrite, text.saveNew, text.newBike].join();
       if (key === shown) return;
       shown = key;
       const used = usedSlots(slots);
       const isFull = used.length === SLOT_KEYS.length;
       const buttons = [];
-      if (!current && !isFull) {
-        const label = opened ? text.saveNew : text.save;
-        const saveBtn = button('garage-save', label, () => save());
-        saveBtn.textContent = label;
-        saveBtn.dataset.icon = '♡';
+      if (!current && opened && !isFull) {
+        const saveBtn = button('garage-save', text.saveNew, () => save());
+        saveBtn.textContent = text.saveNew;
+        saveBtn.dataset.icon = '↓';
         buttons.push(saveBtn);
       }
       startOverwrite = () => {
@@ -98,7 +99,7 @@ export function createGarageStrip(root, { save, load, create, remove, move, onPi
         else if (opened) overwrite(opened, nameOf(slots[opened]), text);
         else setPicking(true);
       };
-      if (!current && used.length) {
+      if (!current && used.length && (opened || isFull || picking)) {
         const overwriteBtn = button('garage-save', text.overwrite, startOverwrite);
         overwriteBtn.textContent = picking ? text.cancel : text.overwrite;
         overwriteBtn.dataset.icon = picking ? '✕' : '↻';

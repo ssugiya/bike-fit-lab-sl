@@ -1,6 +1,6 @@
 // ==========================================
 // ガレージのカードの並べ替え。タッチは長押ししてから、マウスはそのままつかんで動かす
-// （すぐ横に動かした指は、列のスクロールに使う）
+// （すぐ縦に動かした指は、列のスクロールに使う）
 // ==========================================
 
 const LONG_PRESS_MS = 350;
@@ -27,9 +27,9 @@ export function createGarageSort(root, { canSort, onMove, onEnd }) {
     }
     Object.assign(press, {
       lifted: true, cards, from, to: from,
-      lefts: cards.map((card) => card.offsetLeft),
-      startX: press.x,
-      startScroll: root.scrollLeft,
+      tops: cards.map((card) => card.offsetTop),
+      startY: press.y,
+      startScroll: root.scrollTop,
       time: performance.now(),
     });
     swallowClick = true;
@@ -41,18 +41,18 @@ export function createGarageSort(root, { canSort, onMove, onEnd }) {
   }
 
   function place() {
-    const { card, cards, lefts, from } = press;
-    const step = lefts[1] - lefts[0];
-    const offset = press.x - press.startX + root.scrollLeft - press.startScroll;
-    const left = clamp(lefts[from] + offset, lefts[0], lefts.at(-1));
-    const to = Math.round((left - lefts[0]) / step);
+    const { card, cards, tops, from } = press;
+    const step = tops[1] - tops[0];
+    const offset = press.y - press.startY + root.scrollTop - press.startScroll;
+    const top = clamp(tops[from] + offset, tops[0], tops.at(-1));
+    const to = Math.round((top - tops[0]) / step);
     press.to = to;
     cards.forEach((other, i) => {
       if (other === card) return;
       const shift = i > from && i <= to ? -step : i < from && i >= to ? step : 0;
-      other.style.transform = shift ? `translateX(${shift}px)` : '';
+      other.style.transform = shift ? `translateY(${shift}px)` : '';
     });
-    card.style.transform = `translateX(${left - lefts[from]}px) scale(1.08)`;
+    card.style.transform = `translateY(${top - tops[from]}px) scale(1.08)`;
   }
 
   /** 端に近づけている間は、指が止まっていても列を送る */
@@ -60,10 +60,10 @@ export function createGarageSort(root, { canSort, onMove, onEnd }) {
     if (!press?.lifted || press.settling) return;
     const elapsed = Math.min(now - press.time, 50);
     press.time = now;
-    const { left, right } = root.getBoundingClientRect();
-    const start = root.querySelector('.garage-actions')?.getBoundingClientRect().right ?? left;
-    const direction = press.x < start + EDGE_PX ? -1 : press.x > right - EDGE_PX ? 1 : 0;
-    if (direction) root.scrollLeft += direction * Math.max(1, elapsed * EDGE_SPEED);
+    const { top, bottom } = root.getBoundingClientRect();
+    const start = root.querySelector('.garage-actions')?.getBoundingClientRect().bottom ?? top;
+    const direction = press.y < start + EDGE_PX ? -1 : press.y > bottom - EDGE_PX ? 1 : 0;
+    if (direction) root.scrollTop += direction * Math.max(1, elapsed * EDGE_SPEED);
     place();
     press.frame = requestAnimationFrame(tick);
   }
@@ -82,9 +82,9 @@ export function createGarageSort(root, { canSort, onMove, onEnd }) {
     }
     press.settling = true;
     cancelAnimationFrame(press.frame);
-    const { card, cards, lefts, from, to } = press;
+    const { card, cards, tops, from, to } = press;
     card.classList.add('settling');
-    card.style.transform = `translateX(${lefts[to] - lefts[from]}px)`;
+    card.style.transform = `translateY(${tops[to] - tops[from]}px)`;
     setTimeout(() => {
       press = null;
       swallowClick = false;
@@ -100,7 +100,7 @@ export function createGarageSort(root, { canSort, onMove, onEnd }) {
     const card = e.target.closest('.garage-open')?.parentElement;
     if (press || !card || !e.isPrimary || e.button !== 0 || !canSort()) return;
     const isMouse = e.pointerType === 'mouse';
-    press = { id: e.pointerId, card, isMouse, downX: e.clientX, downY: e.clientY, x: e.clientX };
+    press = { id: e.pointerId, card, isMouse, downX: e.clientX, downY: e.clientY, y: e.clientY };
     if (!isMouse) press.timer = setTimeout(lift, LONG_PRESS_MS);
   });
 
@@ -108,13 +108,13 @@ export function createGarageSort(root, { canSort, onMove, onEnd }) {
   window.addEventListener('pointermove', (e) => {
     if (e.pointerId !== press?.id || press.settling) return;
     if (press.lifted) {
-      press.x = e.clientX;
+      press.y = e.clientY;
       return;
     }
     const moved = Math.hypot(e.clientX - press.downX, e.clientY - press.downY);
     if (press.isMouse && moved > MOUSE_SLOP_PX) {
       lift(); // つかんだ場所を基準にする
-      if (press) press.x = e.clientX;
+      if (press) press.y = e.clientY;
     } else if (!press.isMouse && moved > TOUCH_SLOP_PX) finish(false);
   });
   window.addEventListener('pointerup', (e) => { if (e.pointerId === press?.id) finish(true); });

@@ -540,9 +540,24 @@ body {
   animation: garage-bump 0.5s ease-out;
 }
 
+/* まだ保存していない間は目立たせ、保存したら控えめにする */
 .stage-save {
-  padding: 0;
-  font-size: 22px;
+  background: var(--accent-hover);
+  color: #fff;
+  white-space: nowrap;
+}
+
+.stage-save.saved {
+  background: rgba(24, 27, 36, 0.82);
+  color: var(--text-muted);
+}
+
+.stage-save.saved::before {
+  content: '✓';
+}
+
+.stage-save.saved span {
+  margin-left: 5px;
 }
 
 /* 言語の隣 */
@@ -913,31 +928,48 @@ body:not(.on-road) .road-rpm {
   transform: translateX(-50%);
 }
 
+/* 愛車ボタンの真下に縦に並べる。狭い画面では後輪に少し重ねて5枚ほど見せ、残りは縦に送る */
 .garage-strip:not([hidden]) {
+  --strip-top: calc(108px + env(safe-area-inset-top));
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  top: var(--strip-top);
+  left: 2px;
+  z-index: 9;
   display: flex;
-  gap: 8px;
-  padding: 6px 8px 8px;
-  scroll-padding: 0 12px 0 160px;
-  overflow-x: auto;
+  flex-direction: column;
+  gap: 7px;
+  max-height: max(150px, calc(75% - var(--strip-top)));
+  box-sizing: border-box;
+  padding: 8px;
+  scroll-padding: 8px 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
   scrollbar-width: none;
+}
+
+.garage-strip:has(.garage-actions) {
+  scroll-padding-top: 94px;
 }
 
 .garage-strip::-webkit-scrollbar {
   display: none;
 }
 
-/* カードを横に送っても、保存と上書きは左端に残す */
+/* カードを送っても、保存と上書きは上端に残す */
 .garage-actions {
   position: sticky;
-  left: 0;
+  top: -8px; /* 列の余白の分も詰め、上にカードを覗かせない */
   z-index: 1;
   flex: none;
   display: flex;
-  gap: 6px;
+  flex-direction: column;
+  border-radius: 14px;
+  background: #181b24; /* 下を通るカードを透かさない */
+}
+
+.garage-actions .garage-save + .garage-save {
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 0 0 14px 14px;
 }
 
 .garage-card {
@@ -977,8 +1009,8 @@ body:not(.on-road) .road-rpm {
 .garage-save,
 .garage-open {
   flex: none;
-  width: 68px;
-  height: 68px;
+  width: 72px;
+  height: 62px;
   padding: 0;
   overflow: hidden;
   border: 0;
@@ -986,20 +1018,23 @@ body:not(.on-road) .road-rpm {
   font: inherit;
   font-size: 12px;
   font-weight: 600;
-  touch-action: pan-x;
+  touch-action: pan-y;
   -webkit-tap-highlight-color: transparent;
 }
 
 .garage-save {
+  height: 42px;
   background: #181b24;
   color: #fff;
+  font-size: 11px;
+  line-height: 1.2;
 }
 
 .garage-save::before {
   content: attr(data-icon);
   display: block;
-  font-size: 22px;
-  line-height: 1.2;
+  font-size: 16px;
+  line-height: 1;
 }
 
 .garage-save:disabled {
@@ -1045,6 +1080,7 @@ body:not(.on-road) .road-rpm {
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: contain;
 }
 
 /* 見た目は小さく、押せる範囲は広く取る */
@@ -1065,7 +1101,7 @@ body:not(.on-road) .road-rpm {
 .garage-strip:not([hidden]) ~ .stage-stats {
   right: auto;
   left: 50%;
-  bottom: 86px;
+  bottom: 10px;
   gap: 16px;
   padding: 2px 14px;
   border-radius: 16px;
@@ -1515,6 +1551,11 @@ body:not(.on-road) .road-rpm {
     left: 10px;
   }
 
+  /* 計測値の表は、愛車の列の右によける */
+  .viewport-area:has(.garage-strip:not([hidden])) .hud-panel {
+    left: 96px;
+  }
+
   /* 道での bottom も打ち消す。top と両方効くと、縦いっぱいに伸びる */
   .hud-warning,
   .on-road .hud-warning {
@@ -1552,6 +1593,7 @@ body:not(.on-road) .road-rpm {
     background: #2a3040;
   }
 
+  .stage-save:not(.saved):hover,
   .stage-garage[aria-pressed="true"]:hover {
     background: var(--accent-hover);
   }
@@ -1582,8 +1624,10 @@ body:not(.on-road) .road-rpm {
     top: 64px;
   }
 
-  .garage-strip {
-    justify-content: safe center;
+  /* 愛車ボタンが1段目に並び、左側も空いているので、下まで使う */
+  .garage-strip:not([hidden]) {
+    --strip-top: 56px;
+    max-height: calc(100% - var(--strip-top) - 8px);
   }
 
   .hud-panel,
@@ -1617,6 +1661,15 @@ body:not(.on-road) .road-rpm {
 }
 
 @media (max-width: 700px) {
+  .garage-open {
+    height: 56px;
+  }
+
+  /* 「保存済み」が長い言語でも上端に収まるよう、✓ だけにする */
+  .stage-save.saved span {
+    display: none;
+  }
+
   /* 漕ぐ・止めるだけのときは、下端の部品選びをよける */
   .action-pad[data-mode="pedal"] {
     bottom: 58px;
@@ -1796,6 +1849,10 @@ body:not(.on-road) .road-rpm {
     top: 46px;
   }
 
+  .garage-strip:not([hidden]) {
+    --strip-top: calc(96px + env(safe-area-inset-top));
+  }
+
   .stage-lang,
   #stage-reset {
     top: calc(56px + env(safe-area-inset-top));
@@ -1807,11 +1864,6 @@ body:not(.on-road) .road-rpm {
 
   .stage-places {
     gap: 4px;
-  }
-
-  .stage-save {
-    padding: 0;
-    font-size: 20px;
   }
 
   .stage-parts:not([hidden]) ~ .stage-stats {

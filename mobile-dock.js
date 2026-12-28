@@ -241,8 +241,10 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
     byId('stage-garage-label').textContent = text.garage;
     garageCount.textContent = count;
     garageCount.hidden = count === 0;
-    saveBtn.textContent = view.garage.current ? '♥' : '♡';
-    saveBtn.setAttribute('aria-label', view.garage.current ? text.saved : text.save);
+    const isSaved = Boolean(view.garage.current);
+    byId('stage-save-label').textContent = isSaved ? text.saved : text.save;
+    saveBtn.classList.toggle('saved', isSaved);
+    saveBtn.setAttribute('aria-label', isSaved ? text.saved : text.save);
     garageBtn.setAttribute('aria-pressed', String(target === 'garage'));
     colorEditorEl.hidden = isOnRoad || target !== 'color';
     colorEditor.refresh(view.colors, text);
@@ -314,7 +316,7 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
     byId('stage-torso-label').textContent = text.torso;
     showStat('stage-torso', `${view.torsoAngle}°`, view.torsoAngle - (view.previous?.torsoAngle ?? view.torsoAngle));
     shareBtn.textContent = text.share;
-    // 印だけのボタンは、マウスを乗せると説明を出す
+    // 狭い画面の保存済みは ✓ だけなので、マウスを乗せると説明を出す
     saveBtn.title = saveBtn.getAttribute('aria-label');
     byId('stage-reset-label').textContent = CLOSE_UPS.includes(focusKey()) ? text.viewClose : text.viewSide;
     detailsBtn.setAttribute('aria-label', isDetailsOpen() ? text.close : text.details);
