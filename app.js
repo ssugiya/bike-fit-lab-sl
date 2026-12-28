@@ -1347,11 +1347,12 @@ function placeJointLabel() {
   if (!fanEnds[0].hidden) torsoFan.endPositions().forEach((point, i) => placeAt(fanEnds[i], point));
 }
 
-/** 3Dの点の横に文字を置く。画面の左右で切れないようにする */
-function placeAt(el, point) {
+/** 3Dの点の横に文字を置く。画面の左右で切れないようにする。isCentered なら、点を文字の中央に合わせる */
+function placeAt(el, point, isCentered = false) {
   const p = point.clone().project(camera);
   const maxX = container.clientWidth - el.offsetWidth - 6;
-  const x = Math.max(6, Math.min(maxX, ((p.x + 1) / 2) * container.clientWidth));
+  const left = ((p.x + 1) / 2) * container.clientWidth - (isCentered ? el.offsetWidth / 2 : 0);
+  const x = Math.max(6, Math.min(maxX, left));
   const y = ((1 - p.y) / 2) * container.clientHeight;
   el.style.transform = `translate(${x}px, ${y}px) translateY(-50%)`;
 }
@@ -2061,8 +2062,8 @@ const rivalNameEls = [...document.querySelectorAll('.rival-name')];
 const NAME_GAP_PX = 4;
 /** 表示の下端を point に合わせる。行数が増えてもヘルメットに被らない */
 function placeAboveHead(el, point) {
-  placeAt(el, point);
-  el.style.transform += ' translate(-50%, -50%)';
+  placeAt(el, point, true);
+  el.style.transform += ' translateY(-50%)';
 }
 
 function placeRivalNames() {
@@ -2077,8 +2078,12 @@ function placeRivalNames() {
     el.style.opacity = label.opacity;
     placeAboveHead(el, label.point);
   });
-  const [front, back] = rivalNameEls;
-  if (!front.hidden && !back.hidden) liftAbove(back, front);
+}
+
+/** 重なる表示を上へよける。よけた先で重ならないよう、下のものから順に決める */
+function separateHeadLabels() {
+  const shown = [meStaminaEl, ...rivalNameEls].filter((el) => !el.hidden);
+  shown.forEach((el, i) => shown.slice(0, i).forEach((lower) => liftAbove(el, lower)));
 }
 
 /** 2人が重なる間は、el の表示を other の上へよける */
@@ -2100,7 +2105,6 @@ function placeMyStamina() {
   const point = riderHead.getWorldPosition(new THREE.Vector3());
   point.y += HEAD_LABEL_GAP;
   placeAboveHead(meStaminaEl, point);
-  rivalNameEls.filter((el) => !el.hidden).forEach((el) => liftAbove(el, meStaminaEl));
 }
 
 /** 勝負で体力が尽きたら、しばらく足を止めて惰性で走る。その後は、座って休める回転数から漕ぎ直す */
@@ -2225,6 +2229,7 @@ function animate(now = performance.now()) {
   placeJointLabel();
   placeRivalNames();
   placeMyStamina();
+  separateHeadLabels();
 }
 
 // 起動時に state から全スライダーUIを同期

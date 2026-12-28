@@ -1391,6 +1391,15 @@ body:not(.on-road) .road-rpm {
   text-align: center;
   white-space: nowrap;
   pointer-events: none;
+  box-sizing: border-box;
+  max-width: min(200px, 45%);
+}
+
+/* 長い名前は省略し、札が相手の頭の上から離れないようにする */
+.rival-name span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .joint-label:not([hidden]) {
