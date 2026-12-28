@@ -60,6 +60,8 @@ const LIMBS = {
   neck: limbGeometry([[0, 50, 52], [0.5, 44, 44], [1, 42, 42]]),
 };
 
+const DROPS_ELBOW_DEG = 60; // 下ハンのアタックでの肘の曲がり。ブラケットと同じだけ曲げると伏せすぎる
+const REACH_BACK = 35;      // 持ち替える間、手をハンドルの手前へよける (mm)
 const TUCK_DEG = 17; // 座ったまま上体を下げる角度。見た目で決めた値
 
 function torsoGeometry(hip, shoulder, torsoAngle, half, body, jersey, shorts) {
@@ -95,8 +97,9 @@ function framePaint({ frameColor, frameColor2, frameColorMode }, frame) {
 /**
  * frame / setup / rider: ガレージに保存した寸法。省くと標準の体格と自転車
  * colors: 保存した色 (frameColor, jerseyColor など)。省いた色は標準
+ * attacksInDrops: アタックの間だけ下ハンドルに持ち替える。TTバーの相手には効かない
  */
-export function createRacer({ frame: savedFrame, setup: savedSetup, rider: savedRider, colors: savedColors, material = defaultMaterial }) {
+export function createRacer({ frame: savedFrame, setup: savedSetup, rider: savedRider, colors: savedColors, attacksInDrops = false, material = defaultMaterial }) {
   const merged = (parts) => new THREE.Mesh(mergeGeometries(parts), material);
   const colors = { ...DEFAULT_COLORS, ...savedColors };
   const { jerseyColor: jersey, shortsColor: shorts } = colors;
@@ -116,6 +119,12 @@ export function createRacer({ frame: savedFrame, setup: savedSetup, rider: saved
   if (!savedRider?.torsoAngle || (isAero && !wasAero)) rider.torsoAngle = solveTorsoAngle(bike, setup, rider);
   const marks = computeRiderLandmarks(bike, setup, rider);
   const groundY = bike.RearHub.y - setup.wheelOuterRadius;
+  // 下ハンドルを握ったときの手の位置。ふだんの上体では届かないことがあるので、下ハンドルに合う角度で求める
+  let dropMarks = null;
+  if (attacksInDrops && !isAero && marks.gripUsed !== 'drops') {
+    const inDrops = { ...setup, gripMode: 'drops' };
+    dropMarks = computeRiderLandmarks(bike, inDrops, { ...rider, torsoAngle: solveTorsoAngle(bike, inDrops, rider) });
+  }
 
   const group = new THREE.Group();  // 地面に接する点が原点。単位は m
   group.scale.setScalar(0.001);
@@ -130,11 +139,13 @@ export function createRacer({ frame: savedFrame, setup: savedSetup, rider: saved
   const post = new THREE.Mesh(limbGeometry([[0, 15, 13], [1, 15, 13]]));
   placeLimb(post, vec(bike.ST_top), vec(bike.seatpostTop));
   const tubes = frameTubes(bike, { ...frame, seatstayJoinPct: setup.seatstayJoinPct ?? 85 });
-  const hands = new THREE.Group();
   const handMat = new THREE.MeshStandardMaterial({ color: SKIN });
   const barAngle = THREE.MathUtils.degToRad((setup.handleAngle || 0) + 6);
-  hands.add(...[[marks.gripR, 1], [marks.gripL, -1]].map(([grip, side]) =>
-    createHand(vec(grip), side, handMat, marks.gripWeights, barAngle)));
+  const handsAt = ({ gripR, gripL, gripWeights }) => {
+    const hands = new THREE.Group();
+    hands.add(...[[gripR, 1], [gripL, -1]].map(([grip, side]) => createHand(vec(grip), side, handMat, gripWeights, barAngle)));
+    return flatten(hands);
+  };
   body.add(merged([
     tint(loftGeometry([...tubes.map((t) => t.sections.map(octagonRing)), ...frameDrums(bike)]), paint),
     ...flatten(createFork(bike, handMat), paint),
@@ -144,8 +155,12 @@ export function createRacer({ frame: savedFrame, setup: savedSetup, rider: saved
     tint(loftGeometry([stemRings(bike)]), CARBON),
     ...flatten(createCockpit(vec(bike.StemTip), vec(bike.Hood), setup, colors.barTapeColor)),
     ...(isAero ? flatten(createAeroBar(vec(bike.StemTip), computeAeroBar(bike, rider))) : []),
-    ...flatten(hands),
+    ...(dropMarks ? [] : handsAt(marks)),
   ]));
+  // 持ち替える人だけ、手を自転車から分ける。[ふだんの手, 下ハンドルの手]
+  const looseHands = dropMarks ? [marks, dropMarks].map((each) => merged(handsAt(each))) : [];
+  if (dropMarks) body.add(...looseHands);
+  const toDrops = dropMarks ? vec(dropMarks.gripR).sub(vec(marks.gripR)) : null;
   const wheels = [bike.RearHub, bike.FrontHub].map((hub, i) => {
     const wheel = merged(flatten(createWheel(setup, i === 0)));
     wheel.position.copy(vec(hub));
@@ -182,7 +197,8 @@ export function createRacer({ frame: savedFrame, setup: savedSetup, rider: saved
   const { footLength } = computePedalingFrame(setup, rider, marks, 0);
   const shoeGeo = flatten(createShoe(new THREE.Vector3(), 0, handMat, footLength), colors.shoeColor);
   const legs = [0, 1].map(() => ({ thigh: merged(thighGeo), shin: merged(shinGeo), shoe: merged(shoeGeo) }));
-  const arms = [[marks.shoulderR, marks.wristR, marks.gripR, marks.elbowBendR], [marks.shoulderL, marks.wristL, marks.gripL, marks.elbowBendL]].map(([from, wrist, grip, bend]) => ({
+  const arms = [[marks.shoulderR, marks.wristR, marks.gripR, marks.elbowBendR, dropMarks?.wristR], [marks.shoulderL, marks.wristL, marks.gripL, marks.elbowBendL, dropMarks?.wristL]].map(([from, wrist, grip, bend, dropWrist]) => ({
+    dropWrist: dropWrist ? vec(dropWrist) : null,
     from: vec(from), wrist: vec(wrist), hold: vec(isAero ? grip : wrist), bend, // TTバーでは、肘をパッドからずらさない
     upper: merged([tint(LIMBS.sleeve, jersey), tint(LIMBS.upperArm, SKIN)]), fore: merged([tint(LIMBS.forearm, SKIN)]),
   }));
@@ -199,6 +215,9 @@ export function createRacer({ frame: savedFrame, setup: savedSetup, rider: saved
   arms.forEach(({ upper, fore }) => { upper.userData.girth = fore.userData.girth = girthOf('arm', rider.body); });
 
   const poses = [DANCE_STYLES.standing, DANCE_STYLES.attack].map((style) => standingPose(setup, rider, marks, groundY, style));
+  const dropsStyle = { ...DANCE_STYLES.attack, elbowFlexDeg: DROPS_ELBOW_DEG };
+  const dropsPose = dropMarks ? standingPose(setup, rider, dropMarks, groundY, dropsStyle) : null;
+  let inDrops = 0; // 下ハンドルに持ち替えた割合
   let low = 0; // 立った姿勢のうち、アタックの伏せた形に近い割合
   let crankDeg = Math.random() * 360;
   let up = 0;
@@ -211,7 +230,9 @@ export function createRacer({ frame: savedFrame, setup: savedSetup, rider: saved
     crankDeg = (crankDeg + rpm * 6 * dt) % 360;
     up += ((stance === 'seated' ? 0 : 1) - up) * Math.min(1, dt * 6);
     if (stance !== 'seated') low += ((stance === 'attack' ? 1 : 0) - low) * Math.min(1, dt * 6);
-    const standing = mixPoses(...poses, low);
+    if (dropMarks) inDrops += ((stance === 'attack' ? 1 : 0) - inDrops) * Math.min(1, dt * 6);
+    const attackPose = dropsPose ? mixPoses(poses[1], dropsPose, inDrops) : poses[1];
+    const standing = mixPoses(poses[0], attackPose, low);
     const style = mixStyles(DANCE_STYLES.standing, DANCE_STYLES.attack, low);
     wheels.forEach((w) => { w.rotation.z -= (speed * dt) / (setup.wheelOuterRadius / 1000); });
     crank.rotation.z = -THREE.MathUtils.degToRad(crankDeg);
@@ -244,7 +265,16 @@ export function createRacer({ frame: savedFrame, setup: savedSetup, rider: saved
       legs[i].shoe.position.copy(vec(shoe));
       legs[i].shoe.rotation.z = -pitch;
     });
-    arms.forEach(({ from, wrist, hold, bend: rest, upper, fore }) => {
+    const back = -REACH_BACK * 4 * inDrops * (1 - inDrops);
+    looseHands.forEach((hand, i) => {
+      hand.visible = (inDrops > 0.5) === (i === 1);
+      hand.position.copy(toDrops).multiplyScalar(inDrops - i);
+      hand.position.x += back;
+    });
+    arms.forEach(({ from, wrist: restWrist, hold: restHold, dropWrist, bend: rest, upper, fore }) => {
+      const wrist = dropWrist ? restWrist.clone().lerp(dropWrist, inDrops) : restWrist;
+      if (dropWrist) wrist.x += back;
+      const hold = dropWrist ? wrist : restHold;
       const start = from.clone().applyMatrix4(torso.matrix);
       const bend = { ...rest, z: rest.z + Math.sign(from.z) * style.elbowOut * up };
       const elbow = vec(solve2LinkIK3D(start, hold, rider.upperArmLength, rider.forearmLength, bend).C);

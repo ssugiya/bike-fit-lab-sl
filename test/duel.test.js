@@ -37,7 +37,7 @@ test('緩めると少しずつ離れ、離れきる前に回し直せば追い�
   };
   const [slow, slower, stopped] = [70, 60, 0].map(eased);
   [slow, slower, stopped].forEach(({ duel }) => assert.equal(duel.place, 'dropped'));
-  assert.ok(slow.time > 5 && slower.time > 3 && stopped.time > 1, `${slow.time} ${slower.time} ${stopped.time}`);
+  assert.ok(slow.time > 5 && slower.time > 3 && stopped.time > 0.7, `${slow.time} ${slower.time} ${stopped.time}`);
   assert.ok(slow.time > slower.time && slower.time > stopped.time);
 
   const duel = settled();
@@ -46,6 +46,23 @@ test('緩めると少しずつ離れ、離れきる前に回し直せば追い�
   assert.ok(duel.x > FOLLOW_GAP + 300);
   run(duel, { ...easy, cadence: 80 }, 4);
   assert.ok(Math.abs(duel.x - FOLLOW_GAP) < 50);
+});
+
+test('足を止めるほど相手は速く逃げ、40rpm以上では今までどおりゆっくり離れる', () => {
+  const escape = (cadence) => {
+    const duel = settled();
+    const time = until(duel, { ...easy, cadence }, ({ place }) => place === 'dropped', 20);
+    return { time, velocity: duel.velocity };
+  };
+  const [stopped, ten, thirty, forty] = [0, 10, 30, 40].map(escape);
+  assert.ok(stopped.velocity > ten.velocity && ten.velocity > thirty.velocity, `${stopped.velocity} ${ten.velocity} ${thirty.velocity}`);
+  assert.ok(stopped.time < 1.5 && ten.time < 1.5, `${stopped.time} ${ten.time}`);
+  assert.ok(forty.velocity <= 700);
+
+  // 自分が前にいても、足を止めれば一気に抜かれる
+  const ahead = createDuel({ x: -1950, restAt: 0 });
+  const time = until(ahead, { ...easy, cadence: 0 }, ({ place }) => place === 'dropped', 20);
+  assert.ok(time < 4, `${time}`);
 });
 
 test('前で緩めても、抜かれる途中では負けにならない', () => {

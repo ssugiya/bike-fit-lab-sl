@@ -7,6 +7,9 @@ import { isFast } from './pace.js';
 const HOLD_CADENCE = 80;    // 後ろは風よけになるので、これだけ回せば離されない。下回ると、その分だけ少しずつ離れる
 const SLIP_PER_RPM = 15;    // 1rpm 足りないごとに離れる速さ (mm/s)
 const SLIP_MAX = 700;
+const FLEE_CADENCE = 40;    // これを下回ると、相手は待たずに逃げていく。遅いほど速い
+const FLEE_MAX = 4500;      // 足を止めたとき (mm/s)
+const FLEE_EASE_S = 1.5;    // 一瞬で消えないよう、加速が見える長さ
 const EASED_S = 0.5;        // 前でこれより長く緩めたら、後ろで休む相手が抜きにくる
 const SNAP_S = 1;           // 追いついた直後は、速く漕いでいても、まず後ろに付く
 /** 体力が尽きた後、足を止めて惰性で走る秒数 */
@@ -187,6 +190,9 @@ export function createDuel({ x = 0, rivalStamina = 1, restAt = 0.6, skill = 0 } 
     if (held >= SNAP_S && isFast(me)) place = 'front';
   }
 
+  // 体力が尽きた間は、立て直せるように待つ
+  const isFleeing = (me) => place === 'behind' && !coast.me && !coast.rival && me.cadence < FLEE_CADENCE;
+  const fleeSpeed = (me) => SLIP_MAX + (FLEE_MAX - SLIP_MAX) * (1 - me.cadence / FLEE_CADENCE);
   const slipSpeed = (me) => Math.min(SLIP_MAX, Math.max(0, HOLD_CADENCE - me.cadence) * SLIP_PER_RPM);
 
   /** 相手が動く速さ (mm/s) の目標。前へ動くのが正 */
@@ -194,6 +200,7 @@ export function createDuel({ x = 0, rivalStamina = 1, restAt = 0.6, skill = 0 } 
     if (coast.me && coast.rival) return 0;
     if (coast.me) return FALL_SPEED;
     if (coast.rival) return me.cadence < HOLD_CADENCE ? 0 : -Math.max(FALL_SPEED, isFast(me) ? passSpeed(me) : 0);
+    if (isFleeing(me)) return fleeSpeed(me);
     if (attack) {
       if (x < CLOSE_GAP) return Math.max(RIVAL_ATTACK.minPassSpeed, RIVAL_ATTACK.passSpeed - (isFast(me) ? passSpeed(me) - 450 : 0));
       return isFast(me) ? clamp((FOLLOW_GAP - x) * 1.5, -FALL_SPEED, FALL_SPEED) : Math.max(RIVAL_ATTACK.pullAway, slipSpeed(me));
@@ -219,7 +226,7 @@ export function createDuel({ x = 0, rivalStamina = 1, restAt = 0.6, skill = 0 } 
       updateCoast(dt);
       updatePlace(dt, me);
       if (place === 'dropped' || place === 'won') return;
-      velocity += (targetVelocity(me) - velocity) * Math.min(1, dt / EASE_S);
+      velocity += (targetVelocity(me) - velocity) * Math.min(1, dt / (isFleeing(me) ? FLEE_EASE_S : EASE_S));
       x += velocity * dt;
     },
   };

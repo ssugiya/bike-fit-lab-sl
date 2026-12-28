@@ -1338,7 +1338,7 @@ body:not(.on-road) .road-rpm {
 .stamina:not([hidden]) {
   width: 72px;
   height: 7px;
-  margin: 3px 0;
+  margin: 3px auto; /* 名前が長くても、札の中央に置く */
   border-radius: 4px;
   overflow: hidden;
   background: rgba(255, 255, 255, 0.22);
@@ -1388,6 +1388,7 @@ body:not(.on-road) .road-rpm {
   color: #fff;
   font-size: 12px;
   font-weight: 600;
+  text-align: center;
   white-space: nowrap;
   pointer-events: none;
 }
