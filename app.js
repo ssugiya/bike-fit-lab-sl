@@ -51,6 +51,7 @@ import { createJointFan, KNEE_MAX_FAN, KNEE_MIN_FAN, ELBOW_FAN, TORSO_FAN } from
 import { createPlumbLine } from './plumb-line.js';
 import { pickRival, roadSpeed } from './pace.js';
 import { LANE_Z, createRivals } from './rivals.js';
+import { createWorkshop } from './workshop.js';
 
 const toVec3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
@@ -107,6 +108,10 @@ const FRONT_VIEW = { x: 400, y: 800, halfWidth: 380, halfHeight: 640, depth: 450
 // 狭い画面の全身では、操作盤が車輪に重ならないよう、地面を操作盤の上端まで上げる (px)
 const PAD_ROOM_PX = 146;
 const TOP_ROOM_PX = 60; // 上端のボタン
+// 広い画面のガレージでは、三本ローラーが下端の部品選びに隠れないところまで引く
+const WORKSHOP_FLOOR_Y = -400; // 床のおおよその高さ
+const PARTS_ROOM_PX = 96;
+const HEAD_ROOM_PX = 10;
 const WIDE_CLOSENESS = 0.5;
 const VIEW_MS = 350;
 let viewMoved = false;
@@ -123,7 +128,7 @@ function idealView() {
   const close = FOCUS_VIEWS[activeFocus()] ?? FULL_VIEW;
   const mix = (key) => THREE.MathUtils.lerp(FULL_VIEW[key], close[key], closeness);
   const tan = Math.tan(deg2rad(camera.fov / 2));
-  const distance = Math.max(mix('halfWidth') / (tan * camera.aspect), mix('halfHeight') / tan) + mix('depth');
+  let distance = Math.max(mix('halfWidth') / (tan * camera.aspect), mix('halfHeight') / tan) + mix('depth');
   const x = mix('x');
   let y = mix('y');
   if (mobileQuery.matches && !activeFocus() && !document.body.classList.contains('details-open')) {
@@ -132,6 +137,12 @@ function idealView() {
     const groundAtPad = GROUND_Y + halfHeight - PAD_ROOM_PX * mmPerPx;
     const headAtTop = HEAD_TOP_Y - halfHeight + TOP_ROOM_PX * mmPerPx; // 低い画面では、頭が隠れない方を優先する
     y = Math.min(y, Math.max(groundAtPad, headAtTop));
+  } else if (!mobileQuery.matches && !activeFocus() && focus !== 'rider') {
+    const height = container.clientHeight;
+    const fitMmPerPx = (HEAD_TOP_Y - WORKSHOP_FLOOR_Y) / Math.max(100, height - PARTS_ROOM_PX - HEAD_ROOM_PX);
+    distance = Math.max(distance, (fitMmPerPx * height) / 2 / tan);
+    const halfHeight = tan * distance;
+    y = Math.min(y, WORKSHOP_FLOOR_Y + halfHeight - PARTS_ROOM_PX * (2 * halfHeight) / height);
   }
   const turn = deg2rad(close.turnDeg ?? 0);
   return {
@@ -279,7 +290,8 @@ const riderGroup = new THREE.Group();
 const crankLegGroup = new THREE.Group();
 const groundGroup = new THREE.Group();
 const ghost = createGhost();
-scene.add(ghost.group, groundGroup, bikeGroup, riderGroup, crankLegGroup);
+const workshop = createWorkshop();
+scene.add(ghost.group, groundGroup, workshop.group, bikeGroup, riderGroup, crankLegGroup);
 
 // ==========================================
 // 3. ユーティリティ
@@ -516,11 +528,13 @@ function updateRoadDashes() {
 }
 
 // 地面は一度だけ作り、高さだけ動かす
-groundGroup.add(new THREE.GridHelper(GRID_HALF_SIZE * 2, 60, 0x5f7fb0, 0x98a2ae));
+const roadGrid = new THREE.GridHelper(GRID_HALF_SIZE * 2, 60, 0x5f7fb0, 0x98a2ae);
+roadGrid.material.transparent = true;
+const dashMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true });
+groundGroup.add(roadGrid);
 {
   // 走行演出用の白いセンターライン（破線: グリッド上のみ表示、初期は前端外で待機）
   const dashGeo = new THREE.BoxGeometry(ROAD_DASH_LEN, 2, 150);
-  const dashMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
   for (let i = 0; i < ROAD_DASH_COUNT; i++) {
     const dash = new THREE.Mesh(dashGeo, dashMat);
     dash.position.y = 1;
@@ -528,6 +542,28 @@ groundGroup.add(new THREE.GridHelper(GRID_HALF_SIZE * 2, 60, 0x5f7fb0, 0x98a2ae)
     roadDashes.push(dash);
   }
   updateRoadDashes();
+}
+
+// 「ライダー」は外を走り、それ以外の調整はガレージの三本ローラーの上でする
+const INDOOR_MS = 350;
+let indoor = 0;       // 0 = 外、1 = ガレージの中
+let indoorGoal = 0;
+
+function showIndoor(amount) {
+  indoor = amount;
+  workshop.setAmount(amount);
+  groundGroup.visible = amount < 1;
+  roadGrid.material.opacity = 1 - amount;
+  dashMat.opacity = 0.85 * (1 - amount);
+  document.getElementById('stage-indoor').style.opacity = amount;
+  invalidate();
+}
+showIndoor(0);
+
+function updateIndoor(elapsedMs) {
+  if (indoor === indoorGoal) return;
+  const step = reducedMotion.matches ? 1 : elapsedMs / INDOOR_MS;
+  showIndoor(indoorGoal > indoor ? Math.min(1, indoor + step) : Math.max(0, indoor - step));
 }
 
 // ==========================================
@@ -713,6 +749,7 @@ function rebuildScene(pose = state) {
   const Hood = toVec3(bike.Hood);
 
   groundGroup.position.y = f.bbDrop - s.wheelOuterRadius;
+  workshop.place(bike, s.wheelOuterRadius);
 
   // --- 塗装 ---
   const isVertical = state.frameColorMode === 'vertical';
@@ -1266,6 +1303,7 @@ function setFocus(next) {
   // サドルの高さと前後は同じ扇を使うので、切り替えても印を残す
   if (KNEE_TARGETS[next]?.fan !== KNEE_TARGETS[focus]?.fan || !KNEE_TARGETS[next]) previousValues = null;
   focus = next;
+  if (focus !== null) indoorGoal = focus === 'rider' ? 0 : 1; // null は狭い画面の詳細設定。場所は変えない
   ghost.clear();
   torsoChange = 0;
   kneeOffsetChange = 0;
@@ -1928,6 +1966,7 @@ function animate(now = performance.now()) {
   updateFlash(now);
 
   updateViewMove(now);
+  updateIndoor(dt * 1000);
   let isMoved = updateStance(dt * 1000);
   if (state.rider.autoRotate || spinRemaining > 0) {
     // 0 にして止めたときも、計測位置までは回し切る
@@ -1953,6 +1992,8 @@ function animate(now = performance.now()) {
     wheelGroups.forEach((w) => {
       w.rotation.z = wheelAngle;
     });
+
+    workshop.roll(speedMmPerSec * dt);
 
     // センターラインを前(+X)から後ろ(-X)へ同じ速度で流す（グリッド範囲内にクリップ）
     roadDistance = (roadDistance + speedMmPerSec * dt) % (ROAD_DASH_SPACING * ROAD_DASH_COUNT);
@@ -2094,7 +2135,7 @@ function takeThumbnail() {
   const thumbCamera = new THREE.OrthographicCamera(-width * scale, width * scale, height * scale, -height * scale, 10, 10000);
   thumbCamera.position.set(FULL_VIEW.x, FULL_VIEW.y, 5000);
 
-  const hidden = [groundGroup, ghost.group, rivals.group].filter((group) => group.visible);
+  const hidden = [groundGroup, workshop.group, ghost.group, rivals.group].filter((group) => group.visible);
   hidden.forEach((group) => { group.visible = false; });
   renderer.render(scene, thumbCamera);
   const canvas = document.createElement('canvas');
