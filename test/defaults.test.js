@@ -26,3 +26,12 @@ test('肩幅は身長に合わせて変わり、初期値の身長では初期�
   assert.equal(deriveFromHeight(1500, 170).rider.shoulderWidth, 337);
   assert.equal(deriveFromHeight(1900, 170).rider.shoulderWidth, 427);
 });
+
+test('体型で変わるのは肩幅だけで、モデルBの方が狭い', () => {
+  for (const height of [1500, 1650, 1780, 1950]) {
+    const [a, b] = [0, 1].map((body) => deriveFromHeight(height, 170, body));
+    assert.ok(b.rider.shoulderWidth < a.rider.shoulderWidth);
+    assert.deepEqual({ ...b.rider, shoulderWidth: 0 }, { ...a.rider, shoulderWidth: 0 });
+    assert.deepEqual(b.setup, a.setup);
+  }
+});

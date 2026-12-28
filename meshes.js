@@ -46,7 +46,7 @@ const axisX = new THREE.Vector3();
 const axisY = new THREE.Vector3();
 const axisZ = new THREE.Vector3();
 
-/** 手足を p1 から p2 へ向ける。左右方向を固定するので、回しても軸まわりにねじれない */
+/** 手足を p1 から p2 へ向ける。左右方向を固定するので、回しても軸まわりにねじれない。太さは userData.girth 倍 */
 export function placeLimb(mesh, p1, p2) {
   axisY.subVectors(p2, p1);
   const len = Math.max(axisY.length(), 0.001);
@@ -55,7 +55,8 @@ export function placeLimb(mesh, p1, p2) {
   axisZ.crossVectors(axisX, axisY);
   mesh.position.copy(p1);
   mesh.quaternion.setFromRotationMatrix(basis.makeBasis(axisX, axisY, axisZ));
-  mesh.scale.set(1, len, 1);
+  const { girth = 1 } = mesh.userData;
+  mesh.scale.set(girth, len, girth);
 }
 
 /** 中央の抜けた輪（リム、チェーンリング）。内側と外側で厚みを変えられる */

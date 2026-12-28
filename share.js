@@ -21,6 +21,7 @@ const URL_SETUP_KEYS = {
   ss: 'seatstayJoinPct',
 };
 const URL_RIDER_KEYS = {
+  bm: 'body',
   h: 'height',
   in: 'inseam',
   th: 'thighLength',
@@ -58,7 +59,7 @@ const URL_COLOR_KEYS = {
 };
 
 // 前傾角のモードと股関節の位置を保存していなかった頃の値。以前のURLとメモリーの姿勢を保つために使う
-export const LEGACY_RIDER = { torsoMode: 'manual', hipHeight: 60, hipSetback: 0 };
+export const LEGACY_RIDER = { body: 0, torsoMode: 'manual', hipHeight: 60, hipSetback: 0 };
 
 const writeNumbers = (params, keys, source) => {
   Object.entries(keys).forEach(([shortKey, key]) => {
@@ -107,9 +108,10 @@ export function applyShareParams(params, state) {
     state.rider.hipSetback = LEGACY_RIDER.hipSetback;
   }
   readNumbers(params, URL_RIDER_KEYS, state.rider);
+  state.rider.body = state.rider.body === 1 ? 1 : 0;
   // 肩幅がない以前の共有URLは、身長から求める
   if (params.has('h') && !params.has('sw')) {
-    state.rider.shoulderWidth = deriveFromHeight(state.rider.height, state.setup.crankLength).rider.shoulderWidth;
+    state.rider.shoulderWidth = deriveFromHeight(state.rider.height, state.setup.crankLength, state.rider.body).rider.shoulderWidth;
   }
   // tm がない以前の共有URLは、共有時の前傾角を維持する
   if (params.has('ta')) state.rider.torsoMode = params.get('tm') === 'auto' ? 'auto' : 'manual';

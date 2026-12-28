@@ -1243,6 +1243,29 @@ body:not(.view-moved) #stage-reset {
   font-size: 16px;
 }
 
+.dock-bodies:not([hidden]) {
+  display: flex;
+  padding: 2px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.mobile-dock .dock-bodies button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: transparent;
+  color: #b4bac9;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mobile-dock .dock-bodies button[aria-pressed="true"] {
+  background: var(--accent-hover);
+  color: #fff;
+}
+
 .dock-brand:focus-visible {
   opacity: 1;
 }

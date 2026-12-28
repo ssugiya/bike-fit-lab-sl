@@ -21,6 +21,7 @@ import { createCockpit, tapeMat } from './cockpit.js';
 import { createHand } from './hands.js';
 import { createShoe } from './shoe.js';
 import { createHelmet, shellMat } from './helmet.js';
+import { HAIR_COLOR, createHairGeometry, girthOf, torsoProfile } from './body.js';
 import { CADENCE_RANGE, STARTING_CADENCE, degPerSecond, parseCadence } from './cadence.js';
 import { DANCE_STYLES, danceMotion, mixPoses, mixStyles, rollAbout, standingPose } from './dance.js';
 import { HEAD_FOLLOW, ROLL_SHARE, fadeSway, shoulderSway } from './sway.js';
@@ -437,8 +438,13 @@ const LIMBS = {
 // 形を使い回すジオメトリは disposeGroup で解放しない
 Object.values(LIMBS).forEach((geo) => { geo.userData.shared = true; });
 
-function createLimb(geometry, p1, p2, material) {
+const hairGeo = createHairGeometry();
+hairGeo.userData.shared = true;
+const hairMat = new THREE.MeshStandardMaterial({ color: HAIR_COLOR, roughness: 0.9, flatShading: true });
+
+function createLimb(geometry, p1, p2, material, girth) {
   const mesh = new THREE.Mesh(geometry, material);
+  mesh.userData.girth = girth;
   placeLimb(mesh, p1, p2);
   return mesh;
 }
@@ -452,13 +458,8 @@ function createJoint(geometry, position, material) {
 /**
  * 股関節〜肩を結ぶ背骨の断面列。直線から背中側へふくらませ、前傾が深いほど丸める。
  */
-function createSpineSections(hip, shoulder, torsoAngle, shoulderHalf) {
-  // [股関節からの割合, 前後の半径, 左右の半径]
-  const profile = [
-    [0, 72, 108], [0.16, 76, 107], [0.35, 82, 106], [0.48, 89, 114],
-    [0.6, 96, shoulderHalf * 0.67], [0.72, 100, shoulderHalf * 0.76],
-    [0.86, 94, shoulderHalf * 0.88], [0.98, 74, shoulderHalf * 0.94], [1.08, 46, shoulderHalf * 0.4],
-  ];
+function createSpineSections(hip, shoulder, torsoAngle, shoulderHalf, body) {
+  const profile = torsoProfile(shoulderHalf, body);
   const lean = 1 - THREE.MathUtils.smoothstep(torsoAngle, 20, 65);
   const bulge = THREE.MathUtils.lerp(15, 50, lean); // 背中のふくらみ (mm)。見た目で決めた値
   const axis = shoulder.clone().sub(hip).normalize();
@@ -466,18 +467,18 @@ function createSpineSections(hip, shoulder, torsoAngle, shoulderHalf) {
   const points = profile.map(([t]) =>
     hip.clone().lerp(shoulder, t).addScaledVector(back, bulge * Math.sin(Math.PI * Math.min(1, t) ** 1.2)));
 
-  return profile.map(([, rx, rz], i) => {
+  return profile.map(([, rx, rz, front], i) => {
     const prev = points[Math.max(0, i - 1)];
     const next = points[Math.min(points.length - 1, i + 1)];
-    return { point: points[i], dir: next.clone().sub(prev).normalize(), rx, rz };
+    return { point: points[i], dir: next.clone().sub(prev).normalize(), rx, rz, front };
   });
 }
 
 /** 断面を六角形でつなぐ胴体メッシュ。断面を共有するので、曲げても継ぎ目が開かない */
 function createTorsoLoft(sections, material) {
-  const rings = sections.map(({ point, dir, rx, rz }) => Array.from({ length: 6 }, (_, i) => {
+  const rings = sections.map(({ point, dir, rx, rz, front }) => Array.from({ length: 6 }, (_, i) => {
     const a = (i / 6) * Math.PI * 2;
-    const f = Math.sin(a) * rx; // 腹側が正
+    const f = Math.sin(a) * (Math.sin(a) > 0 ? rx + front : rx); // 腹側が正
     return { x: point.x + dir.y * f, y: point.y - dir.x * f, z: point.z + Math.cos(a) * rz };
   }));
   return new THREE.Mesh(loftGeometry([rings]), material);
@@ -786,12 +787,12 @@ function rebuildScene(pose = state) {
 
   // 骨盤（幾何学ブロック）
   const pelvisGeo = new THREE.CylinderGeometry(72, 62, 90, 6);
-  pelvisGeo.scale(0.95, 1, 1.45);
+  pelvisGeo.scale(0.95, 1, 1.45 * girthOf('pelvis', r.body));
   const pelvisMesh = new THREE.Mesh(pelvisGeo, MATS.shorts);
   pelvisMesh.position.copy(HipCenter);
 
   // 胴体（前傾が深いほど背中が丸まる。見た目だけで、股関節・肩の位置は変えない）
-  const spine = createSpineSections(HipCenter, ShoulderCenter, r.torsoAngle, r.shoulderWidth / 2);
+  const spine = createSpineSections(HipCenter, ShoulderCenter, r.torsoAngle, r.shoulderWidth / 2, r.body);
   pelvisMesh.rotation.z = Math.atan2(spine[0].dir.y, spine[0].dir.x) - Math.PI / 2;
   const torso = new THREE.Group();
   torso.matrixAutoUpdate = false; // 揺らすときに、行列を直接入れる
@@ -815,19 +816,27 @@ function rebuildScene(pose = state) {
   headGeo.scale(1.08, 1.05, 0.88);
   headGroup.add(new THREE.Mesh(headGeo, MATS.skin));
   headGroup.add(createHelmet(state.helmetColor));
+  headGroup.scale.setScalar(girthOf('head', r.body));
+  if (r.body > 0) {
+    const hair = new THREE.Mesh(hairGeo, hairMat);
+    hair.scale.setScalar(r.body); // 切り替えの途中は、少しずつ伸びる
+    headGroup.add(hair);
+  }
   riderGroup.add(headGroup);
-  const neck = createLimb(LIMBS.neck, ShoulderCenter, headGroup.position, MATS.skin);
+  const neck = createLimb(LIMBS.neck, ShoulderCenter, headGroup.position, MATS.skin, girthOf('neck', r.body));
   riderGroup.add(neck);
 
   // 腕（肩から上腕の途中までは半袖）
+  const armGirth = girthOf('arm', r.body);
   const arms = [
     [shoulderR, elbowIK_R.C, wristR, landmarks.gripR, 1],
     [shoulderL, elbowIK_L.C, wristL, landmarks.gripL, -1],
   ].map(([shoulder, elbow, wrist, grip, side]) => {
-    const sleeve = createLimb(LIMBS.sleeve, shoulder, elbow, MATS.jersey);
-    const upperArm = createLimb(LIMBS.upperArm, shoulder, elbow, armMat);
+    const sleeve = createLimb(LIMBS.sleeve, shoulder, elbow, MATS.jersey, armGirth);
+    const upperArm = createLimb(LIMBS.upperArm, shoulder, elbow, armMat, armGirth);
     const elbowJoint = createJoint(LIMBS.elbow, elbow, armMat);
-    const forearm = createLimb(LIMBS.forearm, elbow, wrist, armMat);
+    elbowJoint.scale.setScalar(armGirth);
+    const forearm = createLimb(LIMBS.forearm, elbow, wrist, armMat, armGirth);
     riderGroup.add(
       sleeve, upperArm, elbowJoint, forearm,
       createHand(toVec3(grip), side, MATS.skin, landmarks.gripWeights, deg2rad((s.handleAngle || 0) + 6))
@@ -964,6 +973,9 @@ function buildCrankAndLegs(landmarks, fit, s, r) {
       collar: new THREE.Mesh(LIMBS.collar, MATS.sock),
       shoe: createShoe(new THREE.Vector3(), 0, MATS.shoe, footLength),
     };
+    [meshes.shorts, meshes.lowerThigh].forEach((mesh) => { mesh.userData.girth = girthOf('thigh', r.body); });
+    [meshes.shin, meshes.sock, meshes.collar].forEach((mesh) => { mesh.userData.girth = girthOf('shin', r.body); });
+    meshes.knee.scale.setScalar(girthOf('shin', r.body));
     crankLegGroup.add(...Object.values(meshes));
     return meshes;
   });
@@ -1441,7 +1453,7 @@ function syncSliderUI(id, value, unit) {
 
 // ライダー体型
 function applyHeight(h) {
-  const derived = deriveFromHeight(h, state.setup.crankLength);
+  const derived = deriveFromHeight(h, state.setup.crankLength, state.rider.body);
   Object.assign(state.rider, derived.rider);
   Object.assign(state.setup, derived.setup);
   syncSliderUI('inseam', state.rider.inseam, ' mm');
@@ -1674,6 +1686,18 @@ function setHeight(height) {
     syncSliderUI('height', height, ' mm');
     applyHeight(height);
   });
+}
+
+/** 体型を変える。肩幅は、詳細設定で変えた分を残したまま、体型の差だけ動かす */
+function setBody(body) {
+  const { rider, setup } = state;
+  if (body === rider.body) return;
+  const shoulderOf = (each) => deriveFromHeight(rider.height, setup.crankLength, each).rider.shoulderWidth;
+  morphTo(() => {
+    rider.shoulderWidth += shoulderOf(body) - shoulderOf(rider.body);
+    rider.body = body;
+    syncSliderUI('shoulderWidth', rider.shoulderWidth, ' mm');
+  }, { showsGhost: false });
 }
 
 function setSaddleHeight(saddleHeight) {
@@ -1975,6 +1999,7 @@ try {
   Object.values(memorySlots).forEach((saved) => {
     saved.tireColor ??= DEFAULT_COLORS.tireColor;
     if (saved.setup) saved.setup.rearDisc ??= 0;
+    if (saved.rider) saved.rider.body ??= 0;
   });
 } catch {
   memorySlots = {};
@@ -2263,6 +2288,7 @@ dock = createMobileDock({
       stance,
       cadenceRange: CADENCE_RANGE,
       height: state.rider.height,
+      body: state.rider.body,
       heightRange,
       saddleHeight: state.setup.saddleHeight,
       saddleRange,
@@ -2347,6 +2373,7 @@ dock = createMobileDock({
   },
   selectModel,
   onFocus: setFocus,
+  setBody,
   shuffleColors: () => applyColors(randomColors()),
   setColor: (key, color) => applyColors({ frameColorMode: state.frameColorMode, colors: { [key]: color } }),
   garage: {

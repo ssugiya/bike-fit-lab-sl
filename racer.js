@@ -9,6 +9,7 @@ import { createCockpit, tapeMat } from './cockpit.js';
 import { createHand } from './hands.js';
 import { createShoe } from './shoe.js';
 import { createHelmet, shellMat } from './helmet.js';
+import { HAIR_COLOR, createHairGeometry, girthOf, torsoProfile } from './body.js';
 import { DEFAULT_FRAME, DEFAULT_SETUP, DEFAULT_RIDER, deriveFromHeight } from './defaults.js';
 import { computeBikeGeometry, computeRiderLandmarks, solveTorsoAngle, computePedalingFrame, solve2LinkIK3D, ELBOW_BEND_DIR } from './kinematics.js';
 import { DANCE_STYLES, danceMotion, mixPoses, mixStyles, rollAbout, standingPose } from './dance.js';
@@ -60,17 +61,17 @@ const LIMBS = {
 
 const TUCK_DEG = 17; // 座ったまま上体を下げる角度。見た目で決めた値
 
-function torsoGeometry(hip, shoulder, torsoAngle, half, jersey, shorts) {
-  const profile = [[-0.1, 60, 90], [0, 74, 108], [0.16, 76, 107], [0.35, 82, 106], [0.48, 89, 114],
-    [0.6, 96, half * 0.67], [0.72, 100, half * 0.76], [0.86, 94, half * 0.88], [0.98, 74, half * 0.94], [1.08, 46, half * 0.4]];
+function torsoGeometry(hip, shoulder, torsoAngle, half, body, jersey, shorts) {
+  const profile = [[-0.1, 60, 90], ...torsoProfile(half, body)];
   const bulge = THREE.MathUtils.lerp(15, 50, 1 - THREE.MathUtils.smoothstep(torsoAngle, 20, 65));
   const axis = shoulder.clone().sub(hip).normalize();
   const back = new THREE.Vector3(-axis.y, axis.x, 0);
-  const rings = profile.map(([t, rx, rz]) => {
+  const rings = profile.map(([t, rx, rz, front = 0]) => {
     const p = hip.clone().lerp(shoulder, t).addScaledVector(back, bulge * Math.sin(Math.PI * Math.max(0, Math.min(1, t)) ** 1.2));
     return Array.from({ length: 6 }, (_, i) => {
       const a = (i / 6) * Math.PI * 2;
-      return { x: p.x + axis.y * Math.sin(a) * rx, y: p.y - axis.x * Math.sin(a) * rx, z: Math.cos(a) * rz };
+      const f = Math.sin(a) * (Math.sin(a) > 0 ? rx + front : rx); // 腹側が正
+      return { x: p.x + axis.y * f, y: p.y - axis.x * f, z: Math.cos(a) * rz };
     });
   });
   return [tint(loftGeometry([rings.slice(0, 4)]), shorts), tint(loftGeometry([rings.slice(3)]), jersey)];
@@ -98,7 +99,7 @@ export function createRacer({ frame: savedFrame, setup: savedSetup, rider: saved
   const merged = (parts) => new THREE.Mesh(mergeGeometries(parts), material);
   const colors = { ...DEFAULT_COLORS, ...savedColors };
   const { jerseyColor: jersey, shortsColor: shorts } = colors;
-  const fitted = deriveFromHeight(savedRider?.height ?? 1780, DEFAULT_SETUP.crankLength);
+  const fitted = deriveFromHeight(savedRider?.height ?? 1780, DEFAULT_SETUP.crankLength, savedRider?.body);
   const frame = { ...DEFAULT_FRAME, ...savedFrame };
   const setup = { ...DEFAULT_SETUP, ...fitted.setup, ...savedSetup };
   const rider = { ...DEFAULT_RIDER, ...fitted.rider, ...savedRider };
@@ -159,9 +160,11 @@ export function createRacer({ frame: savedFrame, setup: savedSetup, rider: saved
   // --- 体 ---
   const hip = vec(marks.HipCenter);
   const shoulder = vec(marks.ShoulderCenter);
-  const torso = merged(torsoGeometry(hip, shoulder, rider.torsoAngle, rider.shoulderWidth / 2, jersey, shorts));
+  const torso = merged(torsoGeometry(hip, shoulder, rider.torsoAngle, rider.shoulderWidth / 2, rider.body, jersey, shorts));
   torso.matrixAutoUpdate = false;
-  const head = merged([tint(new THREE.IcosahedronGeometry(82, 0).scale(1.08, 1.05, 0.88), SKIN), ...flatten(createHelmet(colors.helmetColor))]);
+  const head = merged([tint(new THREE.IcosahedronGeometry(82, 0).scale(1.08, 1.05, 0.88), SKIN), ...flatten(createHelmet(colors.helmetColor)),
+    ...(rider.body ? [tint(createHairGeometry(), HAIR_COLOR)] : [])]);
+  head.scale.setScalar(girthOf('head', rider.body));
   const neckAngle = THREE.MathUtils.degToRad(Math.min(82, rider.torsoAngle + 26));
   const headOffset = new THREE.Vector3(30 + Math.cos(neckAngle) * 80, 79 + Math.sin(neckAngle) * 80, 0);
   head.rotation.z = -THREE.MathUtils.degToRad(Math.max(5, 28 - rider.torsoAngle * 0.35));
@@ -181,6 +184,13 @@ export function createRacer({ frame: savedFrame, setup: savedSetup, rider: saved
   arms.forEach((arm) => body.add(arm.upper, arm.fore));
 
   sharedColors.forEach(([color, original]) => color.copy(original));
+
+  neck.userData.girth = girthOf('neck', rider.body);
+  legs.forEach(({ thigh, shin }) => {
+    thigh.userData.girth = girthOf('thigh', rider.body);
+    shin.userData.girth = girthOf('shin', rider.body);
+  });
+  arms.forEach(({ upper, fore }) => { upper.userData.girth = fore.userData.girth = girthOf('arm', rider.body); });
 
   const poses = [DANCE_STYLES.standing, DANCE_STYLES.attack].map((style) => standingPose(setup, rider, marks, groundY, style));
   let low = 0; // 立った姿勢のうち、アタックの伏せた形に近い割合

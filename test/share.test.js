@@ -21,7 +21,7 @@ const editedState = () => {
     handleReach: 72, handleDrop: 118, handleAngle: 3, crankLength: 167.5, rimHeight: 35, rearDisc: 1, seatstayJoinPct: 70, gripMode: 'drops',
   });
   Object.assign(s.rider, {
-    height: 1700, inseam: 780, thighLength: 420, shinLength: 415, armLength: 610, upperArmLength: 315,
+    body: 1, height: 1700, inseam: 780, thighLength: 420, shinLength: 415, armLength: 610, upperArmLength: 315,
     forearmLength: 295, torsoLength: 505, shoulderWidth: 415, hipHeight: 72, hipSetback: 15, torsoAngle: 41.3, torsoMode: 'manual',
   });
   return s;
@@ -91,4 +91,12 @@ test('肩幅がない以前の共有URLは、身長から求めた肩幅で開�
   const state = newState();
   applyShareParams(new URLSearchParams('h=1500&hw=400'), state);
   assert.equal(state.rider.shoulderWidth, 337);
+});
+
+test('体型がない以前のURLと、不正な値は、モデルAで開く', () => {
+  for (const query of ['h=1700&sw=380', 'bm=0.5', 'bm=9', 'bm=abc']) {
+    const state = newState();
+    applyShareParams(new URLSearchParams(query), state);
+    assert.equal(state.rider.body, 0, query);
+  }
 });

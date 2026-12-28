@@ -27,7 +27,7 @@ const CLOSE_UPS = ['saddle', 'setback', 'bar', 'pedal', 'handleWidth']; // カ�
 export const formatSigned = (value, digits = 0) =>
   `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(digits)}`;
 
-export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat, shuffleColors, setColor, flashPart, garage, undo, actions, returnView, isNarrow, getShareUrl }) {
+export function createMobileDock({ getView, step, selectModel, setBody, onFocus, onRepeat, shuffleColors, setColor, flashPart, garage, undo, actions, returnView, isNarrow, getShareUrl }) {
   const byId = (id) => document.getElementById(id);
   const dockEl = byId('mobile-dock');
   const arrows = [...dockEl.querySelectorAll('.dock-arrow')];
@@ -52,6 +52,8 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   const garageStripEl = byId('garage-strip');
   const garageStrip = createGarageStrip(garageStripEl, { ...garage, onPickingChange: () => refresh(), onSortEnd: () => refresh() });
   const actionPad = createActionPad(byId('action-pad'), { actions, onRepeat });
+  const bodyBtns = [...byId('dock-bodies').children];
+  bodyBtns.forEach((btn, i) => btn.addEventListener('click', () => setBody(i)));
   const colorEditorEl = byId('color-editor');
   const colorEditor = createColorEditor(colorEditorEl, {
     setColor,
@@ -66,7 +68,8 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   function describe(view, text) {
     const { height, heightRange, model, modelIndex, models, sizeKey, sizeKeys } = view;
     if (activeStep() === 'height') {
-      return { value: `${height / 10} cm`, note: getHeightInFeet(height), atStart: height <= heightRange.min, atEnd: height >= heightRange.max };
+      const feet = getHeightInFeet(height);
+      return { value: `${height / 10} cm${feet ? ` (${feet})` : ''}`, atStart: height <= heightRange.min, atEnd: height >= heightRange.max };
     }
     if (activeStep() === 'setback') {
       const { noseSetback, setbackRange, kneeOffset, kneeOffsetChange } = view;
@@ -279,6 +282,12 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
       partsEl.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
 
+    // 名前は体型だけを指すよう、性別の言葉を使わない
+    byId('dock-bodies').hidden = target !== 'rider';
+    bodyBtns.forEach((btn, i) => {
+      btn.textContent = `${text.model} ${'AB'[i]}`;
+      btn.setAttribute('aria-pressed', String(view.body === i));
+    });
     actionPad.refresh(view, text, target === 'rider' ? 'full' : focusesClose() ? 'pedal' : 'none');
 
     listBrands(view.models);
