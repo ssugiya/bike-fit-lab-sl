@@ -333,12 +333,10 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
     byId('stage-torso-label').textContent = text.torso;
     showStat('stage-torso', `${view.torsoAngle}°`, view.torsoAngle - (view.previous?.torsoAngle ?? view.torsoAngle));
     shareBtn.textContent = text.share;
-    byId('stage-play').dataset.playing = String(view.playing);
-    byId('stage-play').setAttribute('aria-label', view.playing ? text.stop : text.play);
     byId('stage-undo').hidden = !view.canUndo;
     byId('stage-undo').setAttribute('aria-label', text.undo);
     // 印だけのボタンは、マウスを乗せると説明を出す
-    for (const btn of [saveBtn, byId('stage-play'), byId('stage-undo')]) btn.title = btn.getAttribute('aria-label');
+    for (const btn of [saveBtn, byId('stage-undo')]) btn.title = btn.getAttribute('aria-label');
     byId('stage-reset-label').textContent = CLOSE_UPS.includes(focusKey()) ? text.viewClose : text.viewSide;
     detailsBtn.setAttribute('aria-label', isDetailsOpen() ? text.close : text.details);
   }
@@ -489,7 +487,6 @@ export function createMobileDock({ getView, step, selectModel, onFocus, onRepeat
   } catch { }
 
   byId('stage-reset').addEventListener('click', returnView);
-  byId('stage-play').addEventListener('click', togglePlaying);
   byId('stage-undo').addEventListener('click', undo);
 
   shareBtn.addEventListener('click', async () => {

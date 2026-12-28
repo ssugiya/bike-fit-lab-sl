@@ -1477,9 +1477,14 @@ let cadence = parseCadence(null);
 try { cadence = parseCadence(localStorage.getItem(CADENCE_STORAGE_KEY)); } catch { }
 
 function setCadence(next) {
+  const wasStopped = cadence === 0;
   cadence = next;
   try { localStorage.setItem(CADENCE_STORAGE_KEY, String(next)); } catch { }
-  if (!state.rider.autoRotate) setPlaying(true); // 止まったままでは、変わったことが分からない
+  if (next === 0) {
+    if (state.rider.autoRotate) setPlaying(false);
+  } else if (wasStopped || !state.rider.autoRotate) {
+    setPlaying(true);
+  }
   dock.refresh();
 }
 
