@@ -661,6 +661,44 @@ body:not(.view-moved) #stage-reset {
   font-weight: 700;
 }
 
+/* ちぎった台数。上端のボタンの列に並べるが、押せないので面は敷かない */
+.crown:not([hidden]) {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top));
+  right: 68px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  color: #1f2530;
+  font-style: italic;
+  pointer-events: none;
+}
+
+.crown span {
+  font-size: 26px;
+  font-style: normal; /* 絵文字は傾けない */
+  line-height: 1;
+}
+
+.crown b {
+  font-size: 26px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.crown.won {
+  transform-origin: right center; /* 右のボタンに被らないよう、左へ膨らむ */
+  animation: crown-won 0.9s ease-out;
+}
+
+@keyframes crown-won {
+  30% { transform: scale(1.6); }
+  55% { transform: scale(0.95); }
+  75% { transform: scale(1.15); }
+}
+
+body:not(.on-road) .crown:not([hidden]),
 body:not(.on-road) .road-rpm {
   display: none;
 }
@@ -1261,6 +1299,49 @@ body:not(.on-road) .road-rpm {
 }
 
 /* すれ違うガレージの1台の名前 */
+.stamina:not([hidden]) {
+  width: 72px;
+  height: 7px;
+  margin: 3px 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.stamina i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: #34d27b;
+}
+
+.stamina[data-level="mid"] i {
+  background: #f2c230;
+}
+
+.stamina[data-level="low"] i {
+  background: #ff5a4d;
+}
+
+.stamina.spent {
+  background: rgba(255, 90, 77, 0.6);
+}
+
+.my-stamina:not([hidden]) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(24, 27, 36, 0.62);
+  pointer-events: none;
+}
+
+/* 相手が仕掛けてきた合図。速く漕がないと離される */
+.rival-name.attacking:not([hidden]) {
+  background: #c8321f;
+}
+
 .rival-name:not([hidden]) {
   position: absolute;
   top: 0;
@@ -1657,6 +1738,7 @@ body:not(.on-road) .road-rpm {
   }
 
   .details-open .road-rpm,
+  .details-open .crown:not([hidden]),
   .details-open .stage-place,
   .details-open .stage-lang,
   .details-open .stage-garage,

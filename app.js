@@ -52,6 +52,9 @@ import { createJointFan, KNEE_MAX_FAN, KNEE_MIN_FAN, ELBOW_FAN, TORSO_FAN } from
 import { createPlumbLine } from './plumb-line.js';
 import { pickRivals, roadSpeed } from './pace.js';
 import { createRivals } from './rivals.js';
+import { COAST_S, FOLLOW_GAP, parseWins, rivalSkill } from './duel.js';
+import { fadeAtEdge } from './edge-fade.js';
+import { createBuildings } from './buildings.js';
 import { createWorkshop } from './workshop.js';
 import { createGroundShadow } from './shadow.js';
 
@@ -117,6 +120,15 @@ const ROAD_ROOM_PX = 28; // 道では操作盤が枠の外にあるので、影�
 const HEAD_ROOM_PX = 10;
 const WIDE_CLOSENESS = 0.5;
 const VIEW_MS = 350;
+// 勝負の間は、前後に並んだ2台が入るまで引く
+const DUEL_VIEW_MS = 900;
+const DUEL_HALF_WIDTH = 1950;
+const DUEL_HALF_WIDTH_WIDE = 2500; // 広い画面では、右下の計器にも重ねない
+const DUEL_GROUND_SHARE = 0.5; // 縦長の画面で、中央から地面までの、画面の高さの半分に対する割合
+const DUEL_LINGER_S = 1.5;
+let duelLinger = 0;
+let isDueling = false;
+let duelPan = 0; // 2台の真ん中を映すために、カメラを前後へずらす量 (mm)
 let viewMoved = false;
 let viewMove = null; // カメラの移動中の { from, to, start }
 let focus = 'rider'; // 注目している調整。'road' は道を走っている間。'saddle' 'pedal' 'setback' は膝、'bar' は上体に寄り、扇や線を重ねる
@@ -131,15 +143,16 @@ function idealView() {
   const close = FOCUS_VIEWS[activeFocus()] ?? FULL_VIEW;
   const mix = (key) => THREE.MathUtils.lerp(FULL_VIEW[key], close[key], closeness);
   const tan = Math.tan(deg2rad(camera.fov / 2));
-  let distance = Math.max(mix('halfWidth') / (tan * camera.aspect), mix('halfHeight') / tan) + mix('depth');
-  const x = mix('x');
+  const inDuel = focus === 'road' && isDueling;
+  let distance = Math.max((!inDuel ? mix('halfWidth') : mobileQuery.matches ? DUEL_HALF_WIDTH : DUEL_HALF_WIDTH_WIDE) / (tan * camera.aspect), mix('halfHeight') / tan) + mix('depth');
+  const x = mix('x') + (focus === 'road' ? duelPan : 0);
   let y = mix('y');
   if (mobileQuery.matches && !activeFocus() && !document.body.classList.contains('details-open')) {
     const halfHeight = tan * distance;
     const mmPerPx = (2 * halfHeight) / container.clientHeight;
     const groundAtPad = GROUND_Y + halfHeight - (focus === 'road' ? ROAD_ROOM_PX : PAD_ROOM_PX) * mmPerPx;
     const headAtTop = HEAD_TOP_Y - halfHeight + TOP_ROOM_PX * mmPerPx; // 低い画面では、頭が隠れない方を優先する
-    y = Math.min(y, Math.max(groundAtPad, headAtTop));
+    y = inDuel ? GROUND_Y + halfHeight * DUEL_GROUND_SHARE : Math.min(y, Math.max(groundAtPad, headAtTop));
   } else if (!mobileQuery.matches && !activeFocus()) {
     const [bottomY, bottomRoom] = focus === 'road' ? [GROUND_Y, ROAD_ROOM_PX] : [WORKSHOP_FLOOR_Y, PARTS_ROOM_PX];
     const height = container.clientHeight;
@@ -173,7 +186,7 @@ function returnView() {
 }
 
 /** 注目箇所へカメラを寄せる。自分で視点を動かした後は、勝手に動かさない */
-function glideView() {
+function glideView(duration = VIEW_MS) {
   if (viewMoved) return;
   if (reducedMotion.matches) {
     resetView();
@@ -183,6 +196,7 @@ function glideView() {
     from: { target: controls.target.clone(), position: camera.position.clone() },
     to: idealView(),
     start: performance.now(),
+    duration,
   };
 }
 
@@ -196,8 +210,8 @@ function keepPicture(oldHeight, newHeight) {
 
 function updateViewMove(now) {
   if (!viewMove) return;
-  const { from, to, start } = viewMove;
-  const t = Math.min(1, Math.max(0, (now - start) / VIEW_MS));
+  const { from, to, start, duration } = viewMove;
+  const t = Math.min(1, Math.max(0, (now - start) / duration));
   const eased = THREE.MathUtils.smoothstep(t, 0, 1);
   controls.target.lerpVectors(from.target, to.target, eased);
   // 直線で結ぶと反対側から戻るときに自転車を突き抜けるので、注視点の周りを回す
@@ -515,15 +529,20 @@ let wheelGroups = [];
 let wheelAngle = 0;
 const roadDashes = [];
 let roadDistance = 0;
-const GRID_HALF_SIZE = 3000; // 奥のレーンを走る相手 (rivals.js) まで届く広さ
-const ROAD_DASH_LEN = 5000;
-const ROAD_DASH_SPACING = 10000;
-const ROAD_DASH_COUNT = 2;
+const GRID_HALF_SIZE = 5000; // カメラが引いても途切れない広さ。見える範囲は edge-fade.js で決める
+// スマホ幅でも常に切れ目が映り、流れる速さが分かる長さ
+const ROAD_DASH_LEN = 2000;
+const ROAD_DASH_SPACING = 4000;
+const ROAD_DASH_COUNT = 4;
 
 function updateRoadDashes() {
   roadDashes.forEach((dash, i) => {
     // 最初はグリッド前端 (+GRID_HALF_SIZE) のすぐ外で待機し、走り出すと進入してくる
-    const startFront = GRID_HALF_SIZE + i * ROAD_DASH_SPACING - roadDistance;
+    let startFront = GRID_HALF_SIZE + i * ROAD_DASH_SPACING - roadDistance;
+    // 後ろの端から出たものだけを、前の列の先頭へ回す
+    const cycle = ROAD_DASH_SPACING * ROAD_DASH_COUNT;
+    const gone = -GRID_HALF_SIZE - ROAD_DASH_LEN - startFront;
+    if (gone > 0) startFront += Math.ceil(gone / cycle) * cycle;
     const xMax = startFront + ROAD_DASH_LEN;
     const xMin = startFront;
     const visMin = Math.max(-GRID_HALF_SIZE, xMin);
@@ -539,13 +558,33 @@ function updateRoadDashes() {
   });
 }
 
+let riderHead = null; // 体力を頭の上に出すため
+
 // 地面は一度だけ作り、高さだけ動かす
-const roadGrid = new THREE.GridHelper(GRID_HALF_SIZE * 2, 60, 0x5f7fb0, 0x98a2ae);
+const roadGrid = new THREE.GridHelper(GRID_HALF_SIZE * 2, 100, 0x5f7fb0, 0x98a2ae);
 roadGrid.material.transparent = true;
+fadeAtEdge(roadGrid.material, { fadesBack: true });
 roadGrid.position.z = -700; // 奥のレーンの2台目まで地面を届かせる
-const dashMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true });
+// 進む向きと直角の線は、走り出すと流れて見えなくなる。止まって見える線が残ると、速さを感じにくい
+const crossLines = new THREE.LineSegments(roadGrid.geometry.clone(), roadGrid.material.clone());
+fadeAtEdge(crossLines.material, { fadesBack: true });
+{
+  // GridHelper は、進む向きの線と直角の線を交互に持つ
+  const vertices = Array.from({ length: roadGrid.geometry.attributes.position.count }, (_, i) => i);
+  roadGrid.geometry.setIndex(vertices.filter((i) => i % 4 < 2));
+  crossLines.geometry.setIndex(vertices.filter((i) => i % 4 >= 2));
+}
+roadGrid.add(crossLines);
+const CROSS_LINES_GONE = 3000; // この速さ (mm/s) で消える
+const buildings = createBuildings();
+function updateScenery() {
+  crossLines.material.opacity = (1 - indoor) * Math.max(0, 1 - speedMmPerSec / CROSS_LINES_GONE);
+  // 大きな背景が流れるので、「視差効果を減らす」では出さない
+  buildings.update({ distance: roadDistance, cameraZ: camera.position.z, amount: reducedMotion.matches ? 0 : 1 - indoor });
+}
+const dashMat = fadeAtEdge(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }));
 const roadShadow = createGroundShadow();
-groundGroup.add(roadGrid, roadShadow.mesh);
+groundGroup.add(roadGrid, roadShadow.mesh, buildings.group);
 {
   // 走行演出用の白いセンターライン（破線: グリッド上のみ表示、初期は前端外で待機）
   const dashGeo = new THREE.BoxGeometry(ROAD_DASH_LEN, 2, 150);
@@ -876,6 +915,7 @@ function rebuildScene(pose = state) {
     headGroup.add(hair);
   }
   riderGroup.add(headGroup);
+  riderHead = headGroup;
   const neck = createLimb(LIMBS.neck, ShoulderCenter, headGroup.position, MATS.skin, girthOf('neck', r.body));
   riderGroup.add(neck);
 
@@ -1178,7 +1218,7 @@ function placeUpperBody() {
 
 /** 上半身の揺れと立ち上がりを進める。止めるときも、なめらかに元の姿勢へ戻す。体を置き直す必要があれば true */
 function updateStance(elapsedMs) {
-  const sways = state.rider.autoRotate && !STILL_FOCUS.includes(activeFocus());
+  const sways = state.rider.autoRotate && !isCoasting() && !STILL_FOCUS.includes(activeFocus());
   // ガレージでは座る。扇は座った姿勢に重ね、寸法も座って見比べるため
   const stands = stance !== 'seated' && indoorGoal === 0;
   const before = [swayAmount, danceAmount, attackAmount];
@@ -1946,7 +1986,26 @@ let speedMmPerSec = 0;
 // 愛車とすれ違うのは、道を走っている間だけ
 const isRidingView = () => focus === 'road' && !document.hidden;
 let lastRival = null;
+const WINS_STORAGE_KEY = 'bikeFitWins_v1';
+let wins = 0; // ちぎった台数。この端末での通算
+try { wins = parseWins(localStorage.getItem(WINS_STORAGE_KEY)); } catch { }
+const crownEl = document.getElementById('crown');
+function showWins() {
+  crownEl.hidden = wins === 0;
+  crownEl.querySelector('b').textContent = wins;
+}
+showWins();
+
 const rivals = createRivals({
+  skill: () => rivalSkill(wins),
+  onWin() {
+    wins++;
+    try { localStorage.setItem(WINS_STORAGE_KEY, String(wins)); } catch { }
+    showWins();
+    crownEl.classList.remove('won');
+    void crownEl.offsetWidth; // 続けて勝っても、毎回動かし直す
+    crownEl.classList.add('won');
+  },
   pick(count) {
     const isRiding = (slot) => slot === openedSlot
       && memorySlots[slot].frameModel === frameModelSelect.value && memorySlots[slot].frameSize === frameSizeSelect.value;
@@ -1969,24 +2028,98 @@ const laneViewHalf = (z) =>
 
 const rivalNameEls = [...document.querySelectorAll('.rival-name')];
 const NAME_GAP_PX = 4;
+/** 表示の下端を point に合わせる。行数が増えてもヘルメットに被らない */
+function placeAboveHead(el, point) {
+  placeAt(el, point);
+  el.style.transform += ' translate(-50%, -50%)';
+}
+
 function placeRivalNames() {
   const labels = rivals.labels();
   rivalNameEls.forEach((el, i) => {
     const label = labels[i];
     el.hidden = !label || label.opacity <= 0;
     if (el.hidden) return;
-    el.textContent = label.name;
+    el.firstElementChild.textContent = label.name;
+    setStamina(el, label.stamina);
+    el.classList.toggle('attacking', label.isAttacking);
     el.style.opacity = label.opacity;
-    placeAt(el, label.point);
-    el.style.transform += ' translateX(-50%)';
+    placeAboveHead(el, label.point);
   });
-  // 2台が重なる間は、奥の名前を上へよける
   const [front, back] = rivalNameEls;
-  if (front.hidden || back.hidden) return;
-  const [a, b] = [front, back].map((el) => el.getBoundingClientRect());
+  if (!front.hidden && !back.hidden) liftAbove(back, front);
+}
+
+/** 2人が重なる間は、el の表示を other の上へよける */
+function liftAbove(el, other) {
+  const [a, b] = [other, el].map((each) => each.getBoundingClientRect());
   const gap = Math.max(a.left - b.right, b.left - a.right);
   const lift = Math.max(0, b.bottom - a.top + NAME_GAP_PX) * (1 - THREE.MathUtils.smoothstep(gap, 0, 40));
-  back.style.transform += ` translateY(${-lift}px)`;
+  el.style.transform += ` translateY(${-lift}px)`;
+}
+
+const meStaminaEl = document.getElementById('my-stamina');
+const HEAD_LABEL_GAP = 190;
+/** 自分の頭の上の体力。勝負の間だけ出す */
+function placeMyStamina() {
+  const { duel } = rivals;
+  meStaminaEl.hidden = !duel;
+  if (!duel || !riderHead) return;
+  setStamina(meStaminaEl, duel.stamina.me, isCoasting());
+  const point = riderHead.getWorldPosition(new THREE.Vector3());
+  point.y += HEAD_LABEL_GAP;
+  placeAboveHead(meStaminaEl, point);
+  rivalNameEls.filter((el) => !el.hidden).forEach((el) => liftAbove(el, meStaminaEl));
+}
+
+/** 勝負で体力が尽きたら、しばらく足を止めて惰性で走る。その後は、座って休める回転数から漕ぎ直す */
+let coastLeft = 0;
+let wasSpent = false;
+let pedalShare = 1; // 足を止める・動かし始める途中は、間の値になる
+const COAST_SLOWDOWN = 0.1; // 惰性の間に、1秒で落ちる速さの割合
+const isCoasting = () => coastLeft > 0;
+function updateCoasting(dt) {
+  const wasCoasting = isCoasting();
+  coastLeft = focus === 'road' && isPedaling() ? Math.max(0, coastLeft - dt) : 0;
+  const isSpent = rivals.duel?.isCoasting ?? false;
+  const hasJustSpent = isSpent && !wasSpent;
+  wasSpent = isSpent;
+  if (hasJustSpent) {
+    coastLeft = COAST_S;
+    stance = 'seated';
+    setCadence(STARTING_CADENCE);
+  }
+  if (isCoasting() !== wasCoasting) dock.refresh();
+  pedalShare += ((isCoasting() ? 0 : 1) - pedalShare) * Math.min(1, dt * 5);
+}
+
+function setStamina(el, value, isSpent = false) {
+  const bar = el.querySelector('.stamina');
+  bar.hidden = value === null;
+  if (value === null) return;
+  bar.firstElementChild.style.width = `${value * 100}%`;
+  bar.dataset.level = isSpent || value < 0.2 ? 'low' : value < 0.5 ? 'mid' : 'high';
+  bar.classList.toggle('spent', isSpent);
+}
+
+/** 勝負の間はカメラを引き、2台の真ん中をゆっくり追う。自分で向きを変えた後は動かさない */
+function updateDuelView(dt) {
+  const { duel } = rivals;
+  // 決着した直後は、足を止めて離れていく姿が見えるよう、少しだけ引いたまま残す
+  duelLinger = duel ? DUEL_LINGER_S : Math.max(0, duelLinger - dt);
+  const shows = Boolean(duel) || (duelLinger > 0 && focus === 'road');
+  if (isDueling !== shows) {
+    isDueling = shows;
+    if (focus === 'road') glideView(DUEL_VIEW_MS);
+  }
+  // 「視差効果を減らす」では、追い続けずに、前後が入れ替わったときだけ切り替える
+  const goal = !shows ? 0 : !duel ? duelPan : reducedMotion.matches ? (Math.sign(duel.x) * FOLLOW_GAP) / 2 : duel.x / 2;
+  const next = reducedMotion.matches ? goal : duelPan + (goal - duelPan) * Math.min(1, dt * 3);
+  const delta = next - duelPan;
+  duelPan = next;
+  if (Math.abs(delta) < 0.01 || viewMoved || focus !== 'road') return;
+  [controls.target, camera.position].forEach((point) => { point.x += delta; });
+  if (viewMove) [viewMove.from, viewMove.to].forEach(({ target, position }) => { target.x += delta; position.x += delta; });
 }
 
 function animate(now = performance.now()) {
@@ -2003,7 +2136,7 @@ function animate(now = performance.now()) {
   let isMoved = updateStance(dt * 1000);
   if (state.rider.autoRotate || spinRemaining > 0) {
     // 0 にして止めたときも、計測位置までは回し切る
-    const step = degPerSecond(state.rider.autoRotate ? cadence : cadence || STARTING_CADENCE) * dt;
+    const step = degPerSecond(state.rider.autoRotate ? cadence : cadence || STARTING_CADENCE) * dt * (state.rider.autoRotate ? pedalShare : 1);
     const turn = state.rider.autoRotate ? step : Math.min(step, spinRemaining);
     spinRemaining = Math.max(0, spinRemaining - turn);
     state.rider.crankAngle = (state.rider.crankAngle + turn) % 360;
@@ -2015,7 +2148,8 @@ function animate(now = performance.now()) {
 
   // ケイデンスに見合う速さで走る。止めたら惰性で止まる
   const speedGoal = isPedaling() ? roadSpeed(cadence) * 1000 : 0;
-  speedMmPerSec += (speedGoal - speedMmPerSec) * Math.min(1, dt * 3);
+  if (isCoasting()) speedMmPerSec *= 1 - COAST_SLOWDOWN * dt;
+  else speedMmPerSec += (speedGoal - speedMmPerSec) * Math.min(1, dt * 3);
   if (speedMmPerSec < 20 && speedGoal === 0) speedMmPerSec = 0;
   if (speedMmPerSec > 0) {
     invalidate();
@@ -2029,22 +2163,26 @@ function animate(now = performance.now()) {
     workshop.roll(speedMmPerSec * dt);
 
     // センターラインを前(+X)から後ろ(-X)へ同じ速度で流す（グリッド範囲内にクリップ）
-    roadDistance = (roadDistance + speedMmPerSec * dt) % (ROAD_DASH_SPACING * ROAD_DASH_COUNT);
+    roadDistance += speedMmPerSec * dt;
     updateRoadDashes();
   }
 
   if (isMoved) updatePedaling();
 
-  const me = { stance, cadence: isPedaling() ? cadence : 0 };
+  const me = { stance, cadence: isPedaling() && !isCoasting() ? cadence : 0, speed: speedMmPerSec / 1000, torsoAngle: state.rider.torsoAngle };
   if (rivals.update(dt, { isOn: isRidingView(), me, groundY: groundGroup.position.y, viewHalfAt: laneViewHalf })) invalidate();
+  updateCoasting(dt);
+  updateDuelView(dt);
 
   controls.update();
   if (!needsRender) return;
   needsRender = false;
+  updateScenery();
   updateGizmo();
   renderer.render(scene, camera);
   placeJointLabel();
   placeRivalNames();
+  placeMyStamina();
 }
 
 // 起動時に state から全スライダーUIを同期
@@ -2377,6 +2515,7 @@ dock = createMobileDock({
         modelNameOf: savedModelName,
       },
       isPedaling: isPedaling(),
+      isCoasting: isCoasting(),
       cadence,
       stance,
       cadenceRange: CADENCE_RANGE,

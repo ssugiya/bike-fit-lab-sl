@@ -48,3 +48,14 @@ test('2台で来るときも、今の1台と同じ1台は重ならない', () =>
   assert.deepEqual(picks(['1', '2'], 2), ['2']); // 愛車が足りなければ1台で来る
   assert.deepEqual(picks(['1'], 2), []);
 });
+
+test('後ろの端から出たものは前の端へ回り、間隔は変わらない', async () => {
+  const { loopX } = await import('../pace.js');
+  assert.equal(loopX(0, 9000), 0);
+  assert.equal(loopX(-9001, 9000), 8999);
+  for (const distance of [0, 1234, 1e7 + 5]) {
+    const xs = [0, 1, 2, 3, 4, 5].map((i) => loopX(i * 3000 - distance, 9000)).sort((a, b) => a - b);
+    assert.ok(xs[0] >= -9000 && xs[5] < 9000);
+    xs.slice(1).forEach((x, i) => assert.ok(Math.abs(x - xs[i] - 3000) < 1e-6));
+  }
+});

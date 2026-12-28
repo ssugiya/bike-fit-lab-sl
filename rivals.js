@@ -1,15 +1,18 @@
 // ==========================================
 // 愛車の1台が、奥のレーンを走ってすれ違う。たまに2台で来て、互いにも抜き合う
+// 抜かれている間に速く漕ぐと食いつき、同じ列で前後に並ぶ (duel.js)
 // どちらが抜くかは、いまの自分の漕ぎ方で決まり、途中でも入れ替わる
 // ==========================================
 import * as THREE from 'three';
 import { createRacer } from './racer.js';
 import { createGroundShadow } from './shadow.js';
-import { RIVAL_CADENCE, isFast, pairChance, pickRivalStance, relativeSpeed, roadSpeed } from './pace.js';
+import { createWind } from './wind.js';
+import { EDGE, fadeAtEdge, uEdge } from './edge-fade.js';
+import { canCatch, createDuel, dragOf, passingZ } from './duel.js';
+import { RIVAL_CADENCE, isFast, pairChance, pickRivalStance, relativeSpeed } from './pace.js';
 
 /** 自分の奥側。離すほど小さく映り、画面を横切るのに時間がかかる。2台目はさらに奥を、少し速く走る */
 const LANES = [{ z: -2500, pace: 1 }, { z: -3400, pace: 1.7 }];
-const EDGE = [2200, 2900];  // 地面の端に合わせて、この範囲で霧の中へ消える (mm)
 const START_RANGE = [2500, 4200]; // 現れる位置。狭い画面では近くから出し、映らない時間を短くする
 const HALF_LENGTH = 950;    // 自転車の長さの半分
 const CATCH_BEFORE = 600;   // 自分の横に並ぶより手前。狭い画面でも、抜いた後まで映る
@@ -19,37 +22,67 @@ const FIRST_WAIT_S = 3;
 const WAIT_S = [8, 12];
 const REACTION_S = 1;       // 急に速く（遅く）なったら、これ以内に次の1台を出す
 const LEAVE_S = 0.3;
+const DUEL_REACH = 1600;    // 勝負の間はカメラが引くので、その分だけ遠くまで映す (mm)
+const DUEL_LEAVE_X = 4500;  // 勝負が終わった相手が消える位置
+const JOIN_S = 1.2;         // 奥のレーンから同じ列へ入る時間
+const RIVAL_REST_AT = [0.5, 0.7]; // 疲れて後ろへ下がる体力。読まれないよう、相手ごとに変える
+const BEATEN_SPEED = 0.9;   // ちぎれた相手が下がる速さ (m/s)
+const RIVAL_STAMINA = [0.7, 1]; // 追いついてくるまでに、少し使っている
 const MIN_WHEEL_SPEED = 6;  // 自分が止まっていても、相手は走っている (m/s)
 
 /** 地面の端で薄くなる材質。uFade は全体の濃さ */
 const uFade = { value: 1 };
-const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, flatShading: true, transparent: true });
-material.onBeforeCompile = (shader) => {
-  shader.uniforms.uFade = uFade;
-  shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nvarying float vRivalX;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRivalX = (modelMatrix * vec4(position, 1.0)).x;');
-  shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform float uFade;\nvarying float vRivalX;')
-    .replace('#include <color_fragment>', `#include <color_fragment>
-diffuseColor.a *= uFade * (1.0 - smoothstep(${EDGE[0]}.0, ${EDGE[1]}.0, abs(vRivalX)));`);
-};
+const material = fadeAtEdge(
+  new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, flatShading: true, transparent: true }), { uFade });
 
 /**
  * pick(count): 次に出す相手 { saved, name } を count 台まで。いなければ空
+ * skill(): 相手が後ろでうまく休む度合い (0〜1)
+ * onWin(): 相手をちぎったとき
  */
-export function createRivals({ pick }) {
+export function createRivals({ pick, skill, onWin }) {
   const group = new THREE.Group();
   const shadows = LANES.map(() => createGroundShadow({ edge: EDGE }));
+  const wind = createWind();
+  group.add(wind.lines);
   let rivals = [];
   let wait = FIRST_WAIT_S;
   let speed = 0;
   let wasFast = false;
+  let fighting = null; // 勝負中の相手
+  let reach = 0;       // DUEL_REACH をどれだけ効かせるか。0〜1
 
   function remove(rival) {
     rival.racer.dispose();
     group.remove(rival.racer.group, rival.shadow.mesh);
     rivals = rivals.filter((each) => each !== rival);
+    if (fighting === rival) fighting = null;
+  }
+
+  function startDuel() {
+    fighting = rivals.find(({ x }) => canCatch(x)) ?? null;
+    if (!fighting) return;
+    fighting.duel = createDuel({ x: fighting.x, rivalStamina: THREE.MathUtils.lerp(...RIVAL_STAMINA, Math.random()), restAt: THREE.MathUtils.lerp(...RIVAL_REST_AT, Math.random()), skill: skill() });
+    fighting.pace = 1;
+    fighting.startX = DUEL_LEAVE_X;
+  }
+
+  /** 勝負を1こま進める。終わったら、ふつうのすれ違いに戻す */
+  function stepDuel(rival, dt, me) {
+    const { duel } = rival;
+    duel.step(dt, me);
+    if (duel.place === 'dropped' || duel.place === 'won') {
+      rival.isBeaten = duel.place === 'won'; // 足を止めたまま、後ろへ消える
+      rival.stance = rival.isBeaten ? 'seated' : 'attack';
+      rival.duel = null;
+      fighting = null;
+      if (rival.isBeaten) onWin();
+      return;
+    }
+    rival.x = duel.x;
+    // 前では座って引き、抜かれそうなときと、後ろで食らいつくときは立つ
+    rival.stance = duel.isRivalCoasting || (duel.isRivalResting && !isFast(me)) ? 'seated'
+      : duel.isRivalAttacking ? 'attack' : duel.place === 'front' ? (duel.x > 0 ? 'attack' : 'standing') : 'seated';
   }
 
   function appear(me, viewHalfAt) {
@@ -64,22 +97,27 @@ export function createRivals({ pick }) {
       return { racer, name, z, pace, startX, shadow: shadows[i], stance: pickRivalStance(me), x: 0, labelPoint: new THREE.Vector3() };
     });
     // 速い方を、1台目が CATCH_BEFORE まで来たときに追いつく分だけ後ろから出す
-    const reach = rivals[0]?.startX ?? 0;
-    rivals.forEach((rival) => { rival.x = -Math.sign(speed) * Math.max(rival.startX, (reach - CATCH_BEFORE) * rival.pace + CATCH_BEFORE); });
+    const travel = rivals[0]?.startX ?? 0;
+    rivals.forEach((rival) => { rival.x = -Math.sign(speed) * Math.max(rival.startX, (travel - CATCH_BEFORE) * rival.pace + CATCH_BEFORE); });
   }
 
   return {
     group,
+    /** 勝負の様子 { x: 相手の位置, stamina: { me, rival }, isCoasting }。勝負していなければ null */
+    get duel() { return fighting?.duel ?? null; },
     /** 名前と、置く場所と、濃さ */
-    labels: () => rivals.map(({ name, labelPoint, x, startX }) => ({
+    labels: () => rivals.map(({ name, labelPoint, x, startX, duel }) => ({
       name,
+      stamina: duel?.stamina.rival ?? null,
+      isAttacking: duel?.isRivalAttacking ?? false,
       point: labelPoint,
       opacity: uFade.value * (1 - THREE.MathUtils.smoothstep(Math.abs(x), startX - HALF_LENGTH - LABEL_FADE, startX - HALF_LENGTH)),
     })),
-    /** isOn: 出してよいか / me: { stance, cadence }。止まっていれば cadence は 0 / viewHalfAt(z): 奥行き z で見えている幅の半分 (mm)。描き直しが必要なら true */
+    /** isOn: 出してよいか / me: { stance, cadence, speed (m/s), torsoAngle }。漕いでいなければ cadence は 0 / viewHalfAt(z): 奥行き z で見えている幅の半分 (mm)。描き直しが必要なら true */
     update(dt, { isOn, me, groundY, viewHalfAt }) {
       const fast = isFast(me);
       if (fast !== wasFast) wait = Math.min(wait, REACTION_S);
+      if (fast && !wasFast && !fighting && isOn) startDuel();
       wasFast = fast;
       if (!rivals.length) {
         if (!isOn || me.cadence === 0) return false;
@@ -91,11 +129,17 @@ export function createRivals({ pick }) {
       }
       uFade.value = isOn ? Math.min(1, uFade.value + dt / LEAVE_S) : uFade.value - dt / LEAVE_S;
       speed += (relativeSpeed(me) - speed) * Math.min(1, dt * 2);
+      reach = THREE.MathUtils.clamp(reach + (fighting ? dt : -dt) / JOIN_S, 0, 1);
+      uEdge.value.set(...EDGE.map((x) => x + DUEL_REACH * reach));
       [...rivals].forEach((rival) => {
-        const { racer, shadow, stance, z, pace, startX } = rival;
-        const ownSpeed = speed * pace;
-        rival.x += ownSpeed * 1000 * dt;
-        const { x } = rival;
+        const { racer, shadow, startX } = rival;
+        if (rival.duel) stepDuel(rival, dt, me);
+        const ownSpeed = rival.duel ? rival.duel.velocity / 1000 : rival.isBeaten ? -BEATEN_SPEED : speed * rival.pace;
+        if (!rival.duel) rival.x += ownSpeed * 1000 * dt;
+        const { x, stance } = rival;
+        // 一度食いついた相手は、離れるときも同じ列のまま走る
+        if (rival.duel || rival.joined) rival.joined = Math.min(1, (rival.joined ?? 0) + dt / JOIN_S);
+        const z = THREE.MathUtils.lerp(rival.z, passingZ(x), THREE.MathUtils.smoothstep(rival.joined ?? 0, 0, 1));
         const isLeaving = Math.abs(x) > startX + 10 && Math.sign(x) === Math.sign(ownSpeed);
         if (uFade.value <= 0 || isLeaving) {
           remove(rival);
@@ -103,11 +147,18 @@ export function createRivals({ pick }) {
         }
         racer.group.position.set(x, groundY, z);
         shadow.place(x + racer.wheelSpan[0], x + racer.wheelSpan[1], groundY, z);
+        shadow.setEdge(uEdge.value.x, uEdge.value.y);
         shadow.setOpacity(uFade.value);
-        racer.update(dt, { stance, rpm: RIVAL_CADENCE[stance], speed: Math.max(MIN_WHEEL_SPEED, roadSpeed(me.cadence) + ownSpeed) });
+        const rpm = rival.isBeaten || rival.duel?.isRivalCoasting ? 0 : RIVAL_CADENCE[stance];
+        rival.rpm = (rival.rpm ?? rpm) + (rpm - (rival.rpm ?? rpm)) * Math.min(1, dt * 5);
+        racer.update(dt, { stance, rpm: rival.rpm, speed: Math.max(MIN_WHEEL_SPEED, me.speed + ownSpeed) });
         rival.labelPoint.copy(racer.headPosition()).add(racer.group.position);
         rival.labelPoint.y += LABEL_ABOVE_HEAD;
       });
+      // 前にいる方に風を当てる。抜く途中で入れ替わる
+      const duelX = fighting?.duel.x ?? 0;
+      const leadsMe = duelX > 0;
+      wind.update(dt, { x: leadsMe ? duelX : 0, z: leadsMe ? passingZ(duelX) : 0, groundY, amount: fighting ? reach * uFade.value : 0, drag: leadsMe ? 1 : dragOf(me) });
       return true;
     },
   };

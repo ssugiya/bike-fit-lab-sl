@@ -292,7 +292,7 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
       btn.textContent = `${text.model} ${'AB'[i]}`;
       btn.setAttribute('aria-pressed', String(view.body === i));
     });
-    byId('road-rpm-value').textContent = view.isPedaling ? view.cadence : 0;
+    byId('road-rpm-value').textContent = view.isPedaling && !view.isCoasting ? view.cadence : 0;
     actionPad.refresh(view, text, isOnRoad ? 'full' : target === 'rider' || CLOSE_UPS.includes(focusKey()) ? 'pedal' : 'none');
 
     listBrands(view.models);

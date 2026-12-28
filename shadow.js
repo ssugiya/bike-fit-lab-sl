@@ -55,6 +55,7 @@ export function createGroundShadow({ edge = [1e6, 2e6] } = {}) {
       mesh.position.set((rearX + frontX) / 2, groundY + LIFT, z);
       material.uniforms.uContact.value = halfBase / (halfBase + OVERHANG);
     },
+    setEdge(from, to) { material.uniforms.uEdge.value.set(from, to); },
     setOpacity(opacity) { material.uniforms.uOpacity.value = opacity; },
   };
 }

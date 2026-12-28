@@ -1,0 +1,206 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { COAST_S, FOLLOW_GAP, canCatch, createDuel, dragOf, effortCost, parseWins, rivalSkill, passSpeed, passingZ } from '../duel.js';
+
+const easy = { stance: 'seated', cadence: 80 };
+const fast = { stance: 'seated', cadence: 130 };
+const attack = { stance: 'attack', cadence: 170 };
+const DT = 1 / 60;
+/** done になるまで（最長 limit 秒）進め、かかった秒数を返す */
+const until = (duel, me, done, limit = 60) => {
+  let t = 0;
+  while (t < limit && !done(duel)) { duel.step(DT, me); t += DT; }
+  return t;
+};
+const run = (duel, me, seconds) => { until(duel, me, () => false, seconds); return duel.place; };
+// 相手が下がって休む動きは、専用のテストでだけ見る
+const settled = () => { const duel = createDuel({ x: 0, restAt: 0 }); run(duel, easy, 8); return duel; };
+
+test('食いつくと後ろに付き、休んでいる間は離されない', () => {
+  const duel = settled();
+  assert.ok(Math.abs(duel.x - FOLLOW_GAP) < 60);
+  assert.equal(run(duel, easy, 30), 'behind');
+});
+
+test('追い抜きは、じわじわ進む。速く回すほど早い', () => {
+  const pass = (me) => until(settled(), me, ({ x }) => x < -1700);
+  const [slow, quick] = [pass(fast), pass({ stance: 'seated', cadence: 200 })];
+  assert.ok(slow > 6 && slow < 11, `${slow}`);
+  assert.ok(quick > 3.5 && quick < slow, `${quick}`);
+  assert.ok(passSpeed(attack) > passSpeed({ ...attack, stance: 'seated' }));
+});
+
+test('緩めすぎると離される。一瞬なら離されない', () => {
+  const duel = settled();
+  assert.equal(run(duel, { ...easy, cadence: 70 }, 0.3), 'behind');
+  assert.equal(run(duel, easy, 1), 'behind');
+  assert.equal(run(duel, { ...easy, cadence: 0 }, 1), 'dropped');
+});
+
+test('体力の減りは緩やかで、後ろで休むとすぐ戻る', () => {
+  for (let cadence = 120; cadence <= 220; cadence += 10) {
+    for (const stance of ['seated', 'attack']) assert.ok(1 / effortCost({ stance, cadence }) >= 8, `${stance} ${cadence}`);
+  }
+  const duel = settled();
+  run(duel, attack, 7);
+  const used = 1 - duel.stamina.me;
+  assert.ok(used > 0.2);
+  const back = until(duel, easy, ({ stamina }) => stamina.me >= 0.99);
+  assert.ok(back < 14, `${back}`);
+});
+
+test('後ろで休んでから仕掛けると勝て、いきなり全開では体力が足りない', () => {
+  for (const rivalStamina of [0.7, 0.85, 1]) {
+    const rested = createDuel({ rivalStamina, restAt: 0 });
+    run(rested, easy, 20);
+    until(rested, attack, ({ place }) => place === 'won', 25);
+    assert.equal(rested.place, 'won', `${rivalStamina}`);
+    assert.ok(rested.x <= -1700, `${rested.x}`); // 抜き切ってから決着する
+  }
+  for (const rivalStamina of [0.85, 1]) {
+    const rash = createDuel({ rivalStamina });
+    until(rash, attack, ({ place, isCoasting }) => place === 'won' || isCoasting);
+    assert.equal(rash.isCoasting, true, `${rivalStamina}`);
+  }
+});
+
+test('ただ速く回すだけでは、相手は後ろで休めるのでちぎれない', () => {
+  const duel = settled();
+  until(duel, { stance: 'seated', cadence: 120 }, ({ isCoasting }) => isCoasting);
+  assert.ok(duel.stamina.rival > 0.3);
+});
+
+test('自分の体力が尽きると惰性で走り、その後休めば立て直せる', () => {
+  const duel = settled();
+  until(duel, fast, ({ isCoasting }) => isCoasting);
+  const time = until(duel, { ...easy, cadence: 0 }, ({ isCoasting }) => !isCoasting);
+  assert.ok(Math.abs(time - COAST_S) < 0.1, `${time}`);
+  assert.equal(run(duel, easy, 12), 'behind'); // 足を止めている間は、離されたことにならない
+  assert.ok(duel.stamina.me > 0.9);
+});
+
+test('休まずに仕掛け直すと、置いていかれる', () => {
+  const duel = settled();
+  until(duel, attack, ({ place }) => place === 'won' || place === 'dropped', 90);
+  const again = createDuel({ rivalStamina: 1 });
+  until(again, attack, ({ place }) => place === 'won' || place === 'dropped', 90);
+  assert.equal(again.place, 'dropped');
+});
+
+test('相手の体力が尽きると、足を止めて下がっていく。緩めていても抜ける', () => {
+  const duel = settled();
+  run(duel, easy, 12);
+  until(duel, attack, ({ isRivalCoasting }) => isRivalCoasting);
+  const from = duel.x;
+  run(duel, easy, 1.5);
+  assert.ok(duel.x < from || duel.place === 'won');
+});
+
+test('並ばれる前に加速すると自分が前で始まり、緩めると抜かれる', () => {
+  const duel = createDuel({ x: -1500 });
+  assert.equal(run(duel, fast, 3), 'front');
+  run(duel, easy, 10);
+  assert.ok(duel.x > 1700);
+});
+
+test('前後に並ぶと同じ列に入り、重なる間は横へよける', () => {
+  for (const x of [FOLLOW_GAP, -FOLLOW_GAP]) assert.ok(Math.abs(passingZ(x)) < 1);
+  for (const x of [0, 900, -1600]) assert.ok(passingZ(x) <= -790);
+  assert.ok(canCatch(500) && canCatch(-1500) && !canCatch(3000));
+});
+
+/** 相手が疲れて後ろへ下がり、回復してアタックを始めるところまで進める */
+const attacked = (options) => {
+  const duel = createDuel({ rivalStamina: 0.9, ...options });
+  until(duel, easy, ({ isRivalAttacking }) => isRivalAttacking);
+  return duel;
+};
+
+test('前を引いて疲れた相手は後ろへ下がって休み、回復するとアタックしてくる', () => {
+  for (const restAt of [0.5, 0.7]) {
+    const duel = createDuel({ rivalStamina: 0.9, restAt });
+    const tired = until(duel, easy, ({ isRivalResting }) => isRivalResting);
+    assert.ok(tired > 3 && tired < 25, `${tired}`);
+    until(duel, easy, ({ x }) => x < -1700, 12);
+    assert.equal(duel.place, 'front');
+    const rest = until(duel, easy, ({ isRivalAttacking }) => isRivalAttacking);
+    assert.ok(rest > 1.5 && rest < 8, `${rest}`);
+    assert.ok(duel.x < -1700);
+  }
+});
+
+test('相手のアタックは、速く漕げば食らいつけ、緩めたままだと離される', () => {
+  const held = attacked();
+  until(held, fast, ({ isRivalAttacking }) => !isRivalAttacking);
+  assert.equal(held.place, 'behind');
+  assert.ok(held.stamina.rival < 0.6); // 仕掛けた相手は疲れている
+  const late = attacked();
+  const time = until(late, easy, ({ place }) => place === 'dropped', 15);
+  assert.equal(late.place, 'dropped');
+  assert.ok(time > 4, `${time}`); // 気づいてから間に合うだけの時間がある
+});
+
+test('相手が後ろで休んでいる間に仕掛けると、ちぎれる', () => {
+  const duel = createDuel({ rivalStamina: 0.9, restAt: 0.6 });
+  until(duel, easy, ({ x, isRivalResting }) => isRivalResting && x < -1700);
+  until(duel, attack, ({ place }) => place === 'won', 20);
+  assert.equal(duel.place, 'won');
+});
+
+test('ちぎった台数を読む。保存がないときや壊れた値は0になる', () => {
+  assert.equal(parseWins('3'), 3);
+  for (const stored of [null, '', 'abc', '-2', '1.5', 'Infinity']) assert.equal(parseWins(stored), 0, `${stored}`);
+});
+
+test('ちぎった台数が増えるほど、相手は後ろでうまく休む', () => {
+  assert.equal(rivalSkill(0), 0);
+  assert.equal(rivalSkill(2), 0);
+  assert.ok(rivalSkill(3) > 0 && rivalSkill(8) > rivalSkill(3));
+  assert.equal(rivalSkill(1000), rivalSkill(100));
+  const left = [0, 8, 100].map((wins) => {
+    const duel = createDuel({ x: -1950, restAt: 0, skill: rivalSkill(wins) });
+    run(duel, attack, 5);
+    return duel.stamina.rival;
+  });
+  assert.ok(left[0] < left[1] && left[1] < left[2], `${left}`);
+});
+
+test('いちばん強い相手にも、アタックに合わせて仕掛ければ勝てる', () => {
+  for (const rivalStamina of [0.7, 1]) for (const restAt of [0.5, 0.7]) {
+    const duel = attacked({ rivalStamina, restAt, skill: rivalSkill(100) });
+    until(duel, easy, ({ x }) => x > 1700, 8);
+    run(duel, easy, 1); // 気づいて操作するまで
+    until(duel, attack, ({ place }) => place === 'won' || place === 'dropped', 30);
+    assert.equal(duel.place, 'won', `${rivalStamina} ${restAt}`);
+  }
+});
+
+test('上体を低くすると前での減りが抑えられ、起こすと後ろで早く回復する', () => {
+  const low = 25;
+  const high = 65;
+  const pulled = [low, 45, high].map((torsoAngle) => {
+    const duel = createDuel({ x: -1950, restAt: 0 });
+    run(duel, { ...fast, torsoAngle }, 5);
+    return duel.stamina.me;
+  });
+  assert.ok(pulled[0] > pulled[1] && pulled[1] > pulled[2], `${pulled}`);
+  const rested = [low, 45, high].map((torsoAngle) => {
+    const duel = createDuel({ x: -1950, restAt: 0 });
+    run(duel, fast, 12);
+    run(duel, { ...easy, torsoAngle }, 6);
+    return duel.stamina.me;
+  });
+  assert.ok(rested[0] < rested[1] && rested[1] < rested[2], `${rested}`);
+});
+
+test('アタック中は、座ったときの上体の角度に左右されない', () => {
+  assert.equal(dragOf({ ...attack, torsoAngle: 25 }), 1);
+  assert.equal(dragOf(easy), 1);
+  assert.ok(dragOf({ ...easy, stance: 'standing' }) > 1);
+});
+
+test('低くしても、休まずに170rpmで回し続けるだけでは強い相手に勝てない', () => {
+  const duel = createDuel({ rivalStamina: 1, restAt: 0.6, skill: rivalSkill(100) });
+  until(duel, { stance: 'seated', cadence: 170, torsoAngle: 25 }, ({ place }) => place === 'won' || place === 'dropped', 90);
+  assert.notEqual(duel.place, 'won');
+});

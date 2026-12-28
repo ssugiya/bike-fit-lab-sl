@@ -10,6 +10,9 @@ const lerp = (a, b, t) => a + (b - a) * Math.min(1, Math.max(0, t));
 /** ケイデンスに見合う、走る速さ (m/s) */
 export const roadSpeed = (cadence) => (cadence * KMH_PER_RPM) / 3.6;
 
+/** 後ろの端 (-half) から出たものを、前の端へ回した位置 */
+export const loopX = (x, half) => ((((x + half) % (half * 2)) + half * 2) % (half * 2)) - half;
+
 /** 相手を抜く側か。アタックしているか、速く回していれば抜く */
 export const isFast = ({ stance, cadence }) => cadence > 0 && (stance === 'attack' || cadence >= FAST_CADENCE);
 
