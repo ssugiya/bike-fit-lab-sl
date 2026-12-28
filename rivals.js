@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { createRacer } from './racer.js';
 import { createGroundShadow } from './shadow.js';
 import { createWind } from './wind.js';
-import { EDGE, fadeAtEdge, uEdge } from './edge-fade.js';
+import { EDGE, edgeAt, fadeAtEdge, uEdge } from './edge-fade.js';
 import { canCatch, createDuel, dragOf, passingZ } from './duel.js';
 import { RIVAL_CADENCE, isFast, pairChance, pickRivalStance, relativeSpeed } from './pace.js';
 
@@ -26,7 +26,9 @@ const DUEL_REACH = 1600;    // 勝負の間はカメラが引くので、その�
 const DUEL_LEAVE_X = 4500;  // 勝負が終わった相手が消える位置
 const JOIN_S = 1.2;         // 奥のレーンから同じ列へ入る時間
 const RIVAL_REST_AT = [0.5, 0.7]; // 疲れて後ろへ下がる体力。読まれないよう、相手ごとに変える
-const BEATEN_SPEED = 0.9;   // ちぎれた相手が下がる速さ (m/s)
+const BEATEN_SPEED = 0.9;   // ちぎれた相手が下がる速さ (m/s)。足を止めているので、だんだん速く離れる
+const BEATEN_GAIN = 1.1;    // 1秒ごとに速くなる分 (m/s)
+const BEATEN_LEAVE_X = 11000; // 斜め前から振り返って見送れるよう、遠くまで残す
 const RIVAL_STAMINA = [0.7, 1]; // 追いついてくるまでに、少し使っている
 const MIN_WHEEL_SPEED = 6;  // 自分が止まっていても、相手は走っている (m/s)
 
@@ -76,7 +78,11 @@ export function createRivals({ pick, skill, onWin }) {
       rival.stance = rival.isBeaten ? 'seated' : 'attack';
       rival.duel = null;
       fighting = null;
-      if (rival.isBeaten) onWin(rival.saved);
+      if (rival.isBeaten) {
+        rival.startX = BEATEN_LEAVE_X;
+        rival.beatenSpeed = BEATEN_SPEED;
+        onWin(rival.saved);
+      }
       return;
     }
     rival.x = duel.x;
@@ -132,22 +138,23 @@ export function createRivals({ pick, skill, onWin }) {
       reach = THREE.MathUtils.clamp(reach + (fighting ? dt : -dt) / JOIN_S, 0, 1);
       uEdge.value.set(...EDGE.map((x) => x + DUEL_REACH * reach));
       [...rivals].forEach((rival) => {
-        const { racer, shadow, startX } = rival;
+        const { racer, shadow } = rival;
         if (rival.duel) stepDuel(rival, dt, me);
-        const ownSpeed = rival.duel ? rival.duel.velocity / 1000 : rival.isBeaten ? -BEATEN_SPEED : speed * rival.pace;
+        if (rival.isBeaten) rival.beatenSpeed += BEATEN_GAIN * dt;
+        const ownSpeed = rival.duel ? rival.duel.velocity / 1000 : rival.isBeaten ? -rival.beatenSpeed : speed * rival.pace;
         if (!rival.duel) rival.x += ownSpeed * 1000 * dt;
         const { x, stance } = rival;
         // 一度食いついた相手は、離れるときも同じ列のまま走る
         if (rival.duel || rival.joined) rival.joined = Math.min(1, (rival.joined ?? 0) + dt / JOIN_S);
         const z = THREE.MathUtils.lerp(rival.z, passingZ(x), THREE.MathUtils.smoothstep(rival.joined ?? 0, 0, 1));
-        const isLeaving = Math.abs(x) > startX + 10 && Math.sign(x) === Math.sign(ownSpeed);
+        const isLeaving = Math.abs(x) > rival.startX + 10 && Math.sign(x) === Math.sign(ownSpeed);
         if (uFade.value <= 0 || isLeaving) {
           remove(rival);
           return;
         }
         racer.group.position.set(x, groundY, z);
         shadow.place(x + racer.wheelSpan[0], x + racer.wheelSpan[1], groundY, z);
-        shadow.setEdge(uEdge.value.x, uEdge.value.y);
+        shadow.setEdge(...edgeAt(x));
         shadow.setOpacity(uFade.value);
         const rpm = rival.isBeaten || rival.duel?.isRivalCoasting ? 0 : RIVAL_CADENCE[stance];
         rival.rpm = (rival.rpm ?? rpm) + (rpm - (rival.rpm ?? rpm)) * Math.min(1, dt * 5);

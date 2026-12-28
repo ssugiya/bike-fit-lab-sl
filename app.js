@@ -55,7 +55,7 @@ import { pickRivals, roadSpeed } from './pace.js';
 import { createRivals } from './rivals.js';
 import { COAST_S, FOLLOW_GAP, isMilestone, parseWins, rivalSkill } from './duel.js';
 import { createConfetti } from './confetti.js';
-import { fadeAtEdge } from './edge-fade.js';
+import { fadeAtEdge, uBehind } from './edge-fade.js';
 import { createBuildings } from './buildings.js';
 import { createAeroBar } from './aero-bar.js';
 import { createWorkshop } from './workshop.js';
@@ -130,7 +130,15 @@ const DUEL_HALF_WIDTH_WIDE = 2500; // 広い画面では、右下の計器にも
 const DUEL_GROUND_SHARE = 0.5; // 縦長の画面で、中央から地面までの、画面の高さの半分に対する割合
 const DUEL_LINGER_S = 1.5;
 let duelLinger = 0;
-let isDueling = false;
+let roadView = null; // 道での特別な見せ方。'duel' = 2台を真横から / 'cheer' = ちぎった後、斜め前から振り返る
+// ちぎった後の見せ方。moveMs かけて前へ回り込み、holdS たったら真横へ戻る。「視差効果を減らす」では、ゆっくり動かす
+const CHEER = { moveMs: 1300, holdS: 3.4 };
+const CHEER_REDUCED = { moveMs: 2200, holdS: 4.4 };
+const CHEER_TURN_DEG = { wide: 58, narrow: 76 }; // 狭い画面では、正面近くまで回らないと、後ろの相手が枠に入らない
+const CHEER_VIEW = { x: -250, halfWidth: 1050 };
+const CHEER_ROAD = 13000; // 振り返る間、道を後ろへ延ばす長さ (mm)
+const cheerStyle = () => (reducedMotion.matches ? CHEER_REDUCED : CHEER);
+let cheerLeft = 0;
 let duelPan = 0; // 2台の真ん中を映すために、カメラを前後へずらす量 (mm)
 let viewMoved = false;
 let viewMove = null; // カメラの移動中の { from, to, start }
@@ -146,9 +154,10 @@ function idealView() {
   const close = FOCUS_VIEWS[activeFocus()] ?? FULL_VIEW;
   const mix = (key) => THREE.MathUtils.lerp(FULL_VIEW[key], close[key], closeness);
   const tan = Math.tan(deg2rad(camera.fov / 2));
-  const inDuel = focus === 'road' && isDueling;
-  let distance = Math.max((!inDuel ? mix('halfWidth') : mobileQuery.matches ? DUEL_HALF_WIDTH : DUEL_HALF_WIDTH_WIDE) / (tan * camera.aspect), mix('halfHeight') / tan) + mix('depth');
-  const x = mix('x') + (focus === 'road' ? duelPan : 0);
+  const inDuel = focus === 'road' && roadView === 'duel';
+  const isCheering = focus === 'road' && roadView === 'cheer';
+  let distance = Math.max((isCheering ? CHEER_VIEW.halfWidth : !inDuel ? mix('halfWidth') : mobileQuery.matches ? DUEL_HALF_WIDTH : DUEL_HALF_WIDTH_WIDE) / (tan * camera.aspect), mix('halfHeight') / tan) + mix('depth');
+  const x = (isCheering ? CHEER_VIEW.x : mix('x')) + (focus === 'road' ? duelPan : 0);
   let y = mix('y');
   if (mobileQuery.matches && !activeFocus() && !document.body.classList.contains('details-open')) {
     const halfHeight = tan * distance;
@@ -164,7 +173,7 @@ function idealView() {
     const halfHeight = tan * distance;
     y = Math.min(y, bottomY + halfHeight - bottomRoom * (2 * halfHeight) / height);
   }
-  const turn = deg2rad(close.turnDeg ?? 0);
+  const turn = deg2rad(isCheering ? CHEER_TURN_DEG[mobileQuery.matches ? 'narrow' : 'wide'] : close.turnDeg ?? 0);
   return {
     target: new THREE.Vector3(x, y, 0),
     position: new THREE.Vector3(x + distance * Math.sin(turn), y + distance * 0.06, distance * Math.cos(turn)),
@@ -539,7 +548,8 @@ const GRID_HALF_SIZE = 5000; // カメラが引いても途切れない広さ。
 // スマホ幅でも常に切れ目が映り、流れる速さが分かる長さ
 const ROAD_DASH_LEN = 2000;
 const ROAD_DASH_SPACING = 4000;
-const ROAD_DASH_COUNT = 4;
+const ROAD_DASH_COUNT = 7;
+const ROAD_BACK = 17000; // 後ろは、斜め前から振り返ったときに見える長さまで
 
 function updateRoadDashes() {
   roadDashes.forEach((dash, i) => {
@@ -547,11 +557,11 @@ function updateRoadDashes() {
     let startFront = GRID_HALF_SIZE + i * ROAD_DASH_SPACING - roadDistance;
     // 後ろの端から出たものだけを、前の列の先頭へ回す
     const cycle = ROAD_DASH_SPACING * ROAD_DASH_COUNT;
-    const gone = -GRID_HALF_SIZE - ROAD_DASH_LEN - startFront;
+    const gone = -ROAD_BACK - ROAD_DASH_LEN - startFront;
     if (gone > 0) startFront += Math.ceil(gone / cycle) * cycle;
     const xMax = startFront + ROAD_DASH_LEN;
     const xMin = startFront;
-    const visMin = Math.max(-GRID_HALF_SIZE, xMin);
+    const visMin = Math.max(-ROAD_BACK, xMin);
     const visMax = Math.min(GRID_HALF_SIZE, xMax);
     const visLen = visMax - visMin;
     if (visLen <= 1) {
@@ -580,7 +590,8 @@ fadeAtEdge(crossLines.material, { fadesBack: true });
   roadGrid.geometry.setIndex(vertices.filter((i) => i % 4 < 2));
   crossLines.geometry.setIndex(vertices.filter((i) => i % 4 >= 2));
 }
-roadGrid.add(crossLines);
+crossLines.position.copy(roadGrid.position);
+roadGrid.scale.x = ROAD_BACK / GRID_HALF_SIZE; // 進む向きの線だけなので、伸ばしても間隔は変わらない
 const CROSS_LINES_GONE = 3000; // この速さ (mm/s) で消える
 const buildings = createBuildings();
 function updateScenery() {
@@ -590,7 +601,7 @@ function updateScenery() {
 }
 const dashMat = fadeAtEdge(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }));
 const roadShadow = createGroundShadow();
-groundGroup.add(roadGrid, roadShadow.mesh, buildings.group);
+groundGroup.add(roadGrid, crossLines, roadShadow.mesh, buildings.group);
 {
   // 走行演出用の白いセンターライン（破線: グリッド上のみ表示、初期は前端外で待機）
   const dashGeo = new THREE.BoxGeometry(ROAD_DASH_LEN, 2, 150);
@@ -2024,6 +2035,7 @@ const rivals = createRivals({
     void crownEl.offsetWidth; // 続けて勝っても、毎回動かし直す
     crownEl.classList.add('won');
     confetti.burst({ color: frameColor ?? DEFAULT_COLORS.frameColor, isMilestone: isMilestone(wins), isReduced: reducedMotion.matches });
+    cheerLeft = cheerStyle().holdS;
   },
   pick(count) {
     const isRiding = (slot) => slot === openedSlot
@@ -2124,15 +2136,25 @@ function setStamina(el, value, isSpent = false) {
 /** 勝負の間はカメラを引き、2台の真ん中をゆっくり追う。自分で向きを変えた後は動かさない */
 function updateDuelView(dt) {
   const { duel } = rivals;
-  // 決着した直後は、足を止めて離れていく姿が見えるよう、少しだけ引いたまま残す
+  // 負けた直後は、離れていく姿が見えるよう、少しだけ引いたまま残す
   duelLinger = duel ? DUEL_LINGER_S : Math.max(0, duelLinger - dt);
-  const shows = Boolean(duel) || (duelLinger > 0 && focus === 'road');
-  if (isDueling !== shows) {
-    isDueling = shows;
-    if (focus === 'road') glideView(DUEL_VIEW_MS, { always: true });
+  cheerLeft = duel || focus !== 'road' ? 0 : Math.max(0, cheerLeft - dt);
+  const nextView = duel ? 'duel' : cheerLeft > 0 ? 'cheer' : duelLinger > 0 && focus === 'road' && roadView === 'duel' ? 'duel' : null;
+  if (roadView !== nextView) {
+    // 始まったら、斜めから見ていても真横へ戻す。前後の並びを見て駆け引きするため
+    if (duel && !dragStart) {
+      viewMoved = false;
+      document.body.classList.remove('view-moved');
+    }
+    const isCheer = [roadView, nextView].includes('cheer');
+    roadView = nextView;
+    if (focus === 'road') glideView(isCheer ? cheerStyle().moveMs : DUEL_VIEW_MS, { always: true });
   }
+  const behind = uBehind.value + ((roadView === 'cheer' ? CHEER_ROAD : 0) - uBehind.value) * Math.min(1, dt * 3);
+  if (Math.abs(behind - uBehind.value) > 1) invalidate();
+  uBehind.value = behind < 1 ? 0 : behind;
   // 「視差効果を減らす」でも同じように追う。一気に切り替えると、自分の位置が飛んで見える
-  const goal = !shows ? 0 : !duel ? duelPan : duel.x / 2;
+  const goal = duel ? duel.x / 2 : roadView === 'duel' ? duelPan : 0;
   const next = duelPan + (goal - duelPan) * Math.min(1, dt * 3);
   const delta = next - duelPan;
   duelPan = next;

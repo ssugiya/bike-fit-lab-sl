@@ -6,7 +6,7 @@ import * as THREE from 'three';
 const COUNT = { normal: 130, milestone: 320 };
 const REDUCED_SHARE = 0.5;  // 「視差効果を減らす」では、枚数だけを減らす
 const LIFE_S = 1.6;
-const SPREAD_S = 0.35;      // 全部が同時に出ないよう、ずらす時間
+const SPREAD_S = 1.2;       // カメラが回り込む間も舞い続けるよう、出る時をずらす
 const SHRINK_S = 0.4;       // 消える前に小さくなる時間
 const START_X = [-500, 2300];
 const SIDES = [-1500, 750]; // 奥と手前の沿道
