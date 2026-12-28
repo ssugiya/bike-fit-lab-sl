@@ -34,3 +34,17 @@ export function pickRival(slots, { current, last }, random = Math.random) {
   const choices = fresh.length ? fresh : others;
   return choices[Math.floor(random() * choices.length)] ?? null;
 }
+
+/** たまに2台で来る割合。自分が速いときは、まとめて抜けるよう多めに出す */
+export const pairChance = (me) => (isFast(me) ? 0.5 : 0.3);
+
+/** 次に現れる相手を count 台まで選ぶ。同じ1台は2度入れない */
+export function pickRivals(slots, { current, last, count }, random = Math.random) {
+  const chosen = [];
+  while (chosen.length < count) {
+    const slot = pickRival(slots.filter((each) => !chosen.includes(each)), { current, last }, random);
+    if (!slot) break;
+    chosen.push(slot);
+  }
+  return chosen;
+}

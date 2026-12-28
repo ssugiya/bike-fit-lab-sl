@@ -1,7 +1,7 @@
 // ==========================================
 // 操作盤。道を走っている間、乗っている人の動きを変える
 // ガレージでは、漕ぐ・止めるだけを残す
-// 左の十字: 上下 = 前傾、左 = 姿勢、右 = 手の位置。右の縦列: ケイデンス
+// 左の十字: 上下 = 前傾、左 = 姿勢、右 = 手の位置。中央: 漕ぐ・止める、右の丸ボタン2つ: ケイデンス
 // 値は持たず、表示する内容は refresh() で受け取る
 // ==========================================
 
@@ -96,9 +96,7 @@ export function createActionPad(root, { actions, onRepeat }) {
       buttons.stance.innerHTML = ICONS[stance];
       buttons.hands.innerHTML = ICONS[grip];
       buttons.leanAuto.innerHTML = `<b>${Math.round(lean.angle)}°</b><small>${lean.isAuto ? 'AUTO' : '↺'}</small>`;
-      // ボタンが1つだけのときは、回転数ではなく、押すとどうなるかを見せる
-      buttons.pedal.innerHTML = !isPedaling ? `${PLAY}<small>${mode === 'full' && cadence ? cadence : ''}</small>`
-        : mode === 'full' ? `<b>${cadence}</b><small>rpm</small>` : PAUSE;
+      buttons.pedal.innerHTML = isPedaling ? PAUSE : PLAY;
 
       // 立っている間の上体は姿勢で決まるので、前傾は変えられない
       const isStanding = stance !== 'seated';

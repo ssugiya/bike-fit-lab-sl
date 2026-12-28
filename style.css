@@ -483,16 +483,14 @@ body {
 /* 場所は2つ。道では走る操作だけ、ガレージでは調整の操作だけを出す */
 .on-road .mobile-dock,
 .on-road .stage-stats,
-.on-road #stage-to-road,
 .on-road #stage-garage,
 .on-road #stage-save,
 .on-road #stage-share,
-.on-road:not(.details-open) #stage-undo,
-body:not(.on-road) .pad-to-garage {
+.on-road:not(.details-open) #stage-undo {
   display: none;
 }
 
-/* 狭い画面では2段目。道では上の段に何もないので詰める */
+/* 狭い画面では2段目。道では言語だけなので、場所のボタンの隣に詰める */
 .stage-second {
   position: absolute;
   top: 52px;
@@ -502,7 +500,7 @@ body:not(.on-road) .pad-to-garage {
 }
 
 .on-road .stage-second {
-  top: 0;
+  position: static;
 }
 
 /* 道では、操作部のあった下端を丸ごと操作盤にする。自転車に重ねない */
@@ -518,7 +516,7 @@ body {
   bottom: calc(var(--road-band) + 16px);
 }
 
-.stage-to-road {
+.stage-place {
   padding: 0 16px;
   background: var(--accent-hover);
   color: #fff;
@@ -526,6 +524,7 @@ body {
 }
 
 .stage-garage {
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -637,6 +636,35 @@ body:not(.view-moved) #stage-reset {
   pointer-events: none;
 }
 
+/* 走っている間の回転数。レースゲームの速度計の位置 */
+.road-rpm {
+  position: absolute;
+  right: 16px;
+  bottom: calc(var(--road-band) + 8px);
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  color: #1f2530;
+  font-style: italic;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.road-rpm b {
+  font-size: 46px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.road-rpm small {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+body:not(.on-road) .road-rpm {
+  display: none;
+}
+
 /* 操作盤。親指の届く両隅に置き、薄くして後ろを透かす */
 .action-pad {
   position: absolute;
@@ -658,25 +686,6 @@ body:not(.view-moved) #stage-reset {
   grid-template: repeat(3, 44px) / repeat(3, 44px);
   grid-template-areas: ". up ." "left center right" ". down .";
 }
-
-.pad-cadence {
-  display: grid;
-  grid-template: repeat(3, 44px) / 48px;
-  margin-left: auto;
-}
-
-.action-pad .pad-to-garage {
-  min-width: 0;
-  height: 48px;
-  margin: 0 auto;
-  padding: 0 20px;
-  border-radius: 24px;
-  background: var(--accent-hover);
-  font-size: 15px;
-  font-weight: 700;
-  touch-action: manipulation;
-}
-
 .action-pad[data-mode="full"] {
   left: 0;
   right: 0;
@@ -694,9 +703,15 @@ body:not(.view-moved) #stage-reset {
   grid-template-areas: ". up ." "left center right" ". down .";
 }
 
-.action-pad[data-mode="full"] .pad-cadence {
-  grid-template: repeat(3, 48px) / 60px;
-  margin-left: 0;
+/* ゲーム機と同じ並び。左に十字、右に丸ボタン2つ、間に漕ぐ・止める */
+.action-pad[data-mode="full"] {
+  justify-content: space-between;
+}
+
+.action-pad .pad-cadence button {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
 }
 
 .action-pad[data-mode="full"] .pad-caption {
@@ -705,6 +720,17 @@ body:not(.view-moved) #stage-reset {
 
 .action-pad[data-mode="full"] [data-act] {
   background: #2a3040;
+}
+
+.pad-cadence {
+  display: flex;
+  gap: 10px;
+}
+
+.action-pad .pad-pedal {
+  width: 60px;
+  height: 48px;
+  border-radius: 24px;
 }
 
 .action-pad button {
@@ -727,21 +753,14 @@ body:not(.view-moved) #stage-reset {
 
 .action-pad[data-mode="none"],
 .action-pad[data-mode="pedal"] .pad-cross,
-.action-pad[data-mode="pedal"] [data-act="faster"],
-.action-pad[data-mode="pedal"] [data-act="slower"] {
-  display: none;
-}
-
 .action-pad[data-mode="pedal"] .pad-cadence {
-  grid-template: 48px / 48px;
-}
-
-.action-pad[data-mode="pedal"] [data-act="pedal"] {
-  border-radius: 50%;
-}
-
-.action-pad[data-mode="pedal"] small {
   display: none;
+}
+
+.action-pad[data-mode="pedal"] .pad-pedal {
+  width: 48px;
+  margin-left: auto;
+  border-radius: 50%;
 }
 
 /* 押した瞬間に中の絵や数字が入れ替わるので、指はボタン自体で受ける */
@@ -754,10 +773,8 @@ body:not(.view-moved) #stage-reset {
 .action-pad [data-act="leanAuto"] { grid-area: center; }
 .action-pad [data-act="hands"] { grid-area: right; border-radius: 0 14px 14px 0; }
 .action-pad [data-act="leanDown"] { grid-area: down; }
-.action-pad [data-act="leanUp"],
-.action-pad [data-act="faster"] { border-radius: 14px 14px 0 0; }
-.action-pad [data-act="leanDown"],
-.action-pad [data-act="slower"] { border-radius: 0 0 14px 14px; }
+.action-pad [data-act="leanUp"] { border-radius: 14px 14px 0 0; }
+.action-pad [data-act="leanDown"] { border-radius: 0 0 14px 14px; }
 
 .action-pad[data-mode] button:not([aria-disabled="true"]):active {
   background: var(--accent-hover);
@@ -1478,10 +1495,6 @@ body:not(.view-moved) #stage-reset {
     display: contents;
   }
 
-  .stage-to-road {
-    order: -1;
-  }
-
   .stage-lang {
     order: 1;
   }
@@ -1512,6 +1525,11 @@ body:not(.view-moved) #stage-reset {
     top: auto;
     right: 12px;
     bottom: 12px;
+  }
+
+  /* 視点の操作の左隣 */
+  .road-rpm {
+    right: 140px;
   }
 
   .on-road .camera-gizmo {
@@ -1638,7 +1656,9 @@ body:not(.view-moved) #stage-reset {
     top: calc(114px + env(safe-area-inset-top));
   }
 
-  .details-open .stage-second,
+  .details-open .road-rpm,
+  .details-open .stage-place,
+  .details-open .stage-lang,
   .details-open .stage-garage,
   .details-open .stage-parts,
   .details-open .action-pad,
@@ -1659,6 +1679,10 @@ body:not(.view-moved) #stage-reset {
     left: auto;
     right: 62px;
   }
+
+  .details-open .stage-second {
+    position: static;
+  }
 }
 
 
@@ -1672,9 +1696,17 @@ body:not(.view-moved) #stage-reset {
     font-size: 13px;
   }
 
-  .action-pad .pad-to-garage {
-    padding: 0 12px;
-    font-size: 14px;
+  .pad-cadence {
+    gap: 8px;
+  }
+
+  .action-pad .pad-cadence button {
+    width: 54px;
+    height: 54px;
+  }
+
+  .action-pad[data-mode="full"] .pad-pedal {
+    width: 52px;
   }
 
   /* 上端の左右の組がぶつからないようにする */

@@ -50,8 +50,8 @@ import { createHistory } from './history.js';
 import { createMobileDock, formatSigned } from './mobile-dock.js';
 import { createJointFan, KNEE_MAX_FAN, KNEE_MIN_FAN, ELBOW_FAN, TORSO_FAN } from './joint-fan.js';
 import { createPlumbLine } from './plumb-line.js';
-import { pickRival, roadSpeed } from './pace.js';
-import { LANE_Z, createRivals } from './rivals.js';
+import { pickRivals, roadSpeed } from './pace.js';
+import { createRivals } from './rivals.js';
 import { createWorkshop } from './workshop.js';
 import { createGroundShadow } from './shadow.js';
 
@@ -542,6 +542,7 @@ function updateRoadDashes() {
 // 地面は一度だけ作り、高さだけ動かす
 const roadGrid = new THREE.GridHelper(GRID_HALF_SIZE * 2, 60, 0x5f7fb0, 0x98a2ae);
 roadGrid.material.transparent = true;
+roadGrid.position.z = -700; // 奥のレーンの2台目まで地面を届かせる
 const dashMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true });
 const roadShadow = createGroundShadow();
 groundGroup.add(roadGrid, roadShadow.mesh);
@@ -1942,38 +1943,50 @@ mobileQuery.addEventListener('change', () => {
 let lastTime = performance.now();
 let speedMmPerSec = 0;
 
-// ガレージの1台とすれ違うのは、乗り手を動かして遊ぶ「ライダー」の間だけ
+// 愛車とすれ違うのは、道を走っている間だけ
 const isRidingView = () => focus === 'road' && !document.hidden;
 let lastRival = null;
 const rivals = createRivals({
-  pick() {
+  pick(count) {
     const isRiding = (slot) => slot === openedSlot
       && memorySlots[slot].frameModel === frameModelSelect.value && memorySlots[slot].frameSize === frameSizeSelect.value;
     const slots = usedSlots(memorySlots);
     // 開いた1台の姿勢だけを変えて遊んでいる間も、その1台は今の1台とみなす
     const current = findSlot(memorySlots, takeSnapshot()) ?? slots.find(isRiding);
-    const slot = pickRival(slots, { current, last: lastRival });
-    if (!slot) return null;
-    lastRival = slot;
-    const saved = memorySlots[slot];
-    return { saved: { ...saved, rider: { ...LEGACY_RIDER, ...saved.rider } }, name: savedName(saved) };
+    const chosen = pickRivals(slots, { current, last: lastRival, count });
+    lastRival = chosen[0] ?? lastRival;
+    return chosen.map((slot) => {
+      const saved = memorySlots[slot];
+      return { saved: { ...saved, rider: { ...LEGACY_RIDER, ...saved.rider } }, name: savedName(saved) };
+    });
   },
 });
 scene.add(rivals.group);
 
-/** 奥のレーンで、画面に映る幅の半分 (mm)。注視点が中央からずれている分も足す */
-const laneViewHalf = () =>
-  (camera.position.distanceTo(controls.target) - LANE_Z) * Math.tan(deg2rad(camera.fov / 2)) * camera.aspect + Math.abs(controls.target.x);
+/** 奥行き z で、画面に映る幅の半分 (mm)。注視点が中央からずれている分も足す */
+const laneViewHalf = (z) =>
+  (camera.position.distanceTo(controls.target) - z) * Math.tan(deg2rad(camera.fov / 2)) * camera.aspect + Math.abs(controls.target.x);
 
-const rivalNameEl = document.getElementById('rival-name');
-function placeRivalName() {
-  const label = rivals.label();
-  rivalNameEl.hidden = !label || label.opacity <= 0;
-  if (rivalNameEl.hidden) return;
-  rivalNameEl.textContent = rivals.name;
-  rivalNameEl.style.opacity = label.opacity;
-  placeAt(rivalNameEl, label.point);
-  rivalNameEl.style.transform += ' translateX(-50%)';
+const rivalNameEls = [...document.querySelectorAll('.rival-name')];
+const NAME_GAP_PX = 4;
+function placeRivalNames() {
+  const labels = rivals.labels();
+  rivalNameEls.forEach((el, i) => {
+    const label = labels[i];
+    el.hidden = !label || label.opacity <= 0;
+    if (el.hidden) return;
+    el.textContent = label.name;
+    el.style.opacity = label.opacity;
+    placeAt(el, label.point);
+    el.style.transform += ' translateX(-50%)';
+  });
+  // 2台が重なる間は、奥の名前を上へよける
+  const [front, back] = rivalNameEls;
+  if (front.hidden || back.hidden) return;
+  const [a, b] = [front, back].map((el) => el.getBoundingClientRect());
+  const gap = Math.max(a.left - b.right, b.left - a.right);
+  const lift = Math.max(0, b.bottom - a.top + NAME_GAP_PX) * (1 - THREE.MathUtils.smoothstep(gap, 0, 40));
+  back.style.transform += ` translateY(${-lift}px)`;
 }
 
 function animate(now = performance.now()) {
@@ -2023,7 +2036,7 @@ function animate(now = performance.now()) {
   if (isMoved) updatePedaling();
 
   const me = { stance, cadence: isPedaling() ? cadence : 0 };
-  if (rivals.update(dt, { isOn: isRidingView(), me, groundY: groundGroup.position.y, viewHalf: laneViewHalf() })) invalidate();
+  if (rivals.update(dt, { isOn: isRidingView(), me, groundY: groundGroup.position.y, viewHalfAt: laneViewHalf })) invalidate();
 
   controls.update();
   if (!needsRender) return;
@@ -2031,7 +2044,7 @@ function animate(now = performance.now()) {
   updateGizmo();
   renderer.render(scene, camera);
   placeJointLabel();
-  placeRivalName();
+  placeRivalNames();
 }
 
 // 起動時に state から全スライダーUIを同期
@@ -2505,7 +2518,7 @@ initLanguageSwitcher(() => {
   rebuildScene();
 });
 // 開いた直後だけ「Language」の文字を添え、使い始めたら地球儀だけにする
-for (const id of ['mobile-dock', 'stage-save', 'stage-garage', 'stage-to-road', 'garage-strip', 'canvas-container']) {
+for (const id of ['mobile-dock', 'stage-save', 'stage-garage', 'stage-place', 'garage-strip', 'canvas-container']) {
   document.getElementById(id).addEventListener('pointerdown', () => {
     document.getElementById('stage-lang').classList.add('compact');
   }, { once: true });

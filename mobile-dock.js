@@ -44,8 +44,7 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
   const focusKey = () => (isOnRoad ? 'road' : ['setback', 'handleWidth'].includes(activeStep()) ? activeStep() : target);
   let listedModels = null;
   let targetBeforeGarage = target;
-  const toRoadBtn = byId('stage-to-road');
-  const toGarageBtn = byId('pad-to-garage');
+  const placeBtn = byId('stage-place');
   const garageBtn = byId('stage-garage'); // 愛車（保存した自転車の一覧）
   const garageCount = byId('stage-garage-count');
   const saveBtn = byId('stage-save');
@@ -229,8 +228,7 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
     const view = getView();
     const text = getDockText();
     document.body.classList.toggle('on-road', isOnRoad);
-    toRoadBtn.textContent = text.toRoad;
-    toGarageBtn.textContent = text.toGarage;
+    placeBtn.textContent = isOnRoad ? text.toGarage : text.toRoad;
     garageStripEl.hidden = isOnRoad || target !== 'garage';
     garageStrip.refresh(view.garage, text);
     renameBtn.hidden = target !== 'garage' || !view.garage.current;
@@ -294,6 +292,7 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
       btn.textContent = `${text.model} ${'AB'[i]}`;
       btn.setAttribute('aria-pressed', String(view.body === i));
     });
+    byId('road-rpm-value').textContent = view.isPedaling ? view.cadence : 0;
     actionPad.refresh(view, text, isOnRoad ? 'full' : target === 'rider' || CLOSE_UPS.includes(focusKey()) ? 'pedal' : 'none');
 
     listBrands(view.models);
@@ -381,8 +380,7 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
     onFocus(focusKey());
     refresh();
   }
-  toRoadBtn.addEventListener('click', () => setPlace(true));
-  toGarageBtn.addEventListener('click', () => setPlace(false));
+  placeBtn.addEventListener('click', () => setPlace(!isOnRoad));
 
   // もう一度押すと、愛車を開く前に選んでいた項目へ戻る
   function toggleGarage() {

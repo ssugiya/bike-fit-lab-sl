@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isFast, pickRival, pickRivalStance, relativeSpeed, roadSpeed } from '../pace.js';
+import { isFast, pickRival, pickRivals, pickRivalStance, relativeSpeed, roadSpeed } from '../pace.js';
 
 const slow = { stance: 'seated', cadence: 80 };
 const attack = { stance: 'attack', cadence: 80 };
@@ -39,4 +39,12 @@ test('今の1台は現れず、続けて同じ1台も避ける', () => {
   assert.equal(pickRival(['1'], { current: '1', last: null }, first), null);
   assert.equal(pickRival(['1', '2', '3'], { current: '1', last: '2' }, first), '3');
   assert.equal(pickRival(['1', '2'], { current: '1', last: '2' }, first), '2'); // ほかにいなければ同じ1台
+});
+
+test('2台で来るときも、今の1台と同じ1台は重ならない', () => {
+  const picks = (slots, count) => pickRivals(slots, { current: '1', last: null, count }, () => 0);
+  assert.deepEqual(picks(['1', '2', '3', '4'], 2), ['2', '3']);
+  assert.deepEqual(picks(['1', '2', '3', '4'], 1), ['2']);
+  assert.deepEqual(picks(['1', '2'], 2), ['2']); // 愛車が足りなければ1台で来る
+  assert.deepEqual(picks(['1'], 2), []);
 });
