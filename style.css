@@ -656,11 +656,12 @@ body:not(.view-moved) #stage-reset {
 /* サイクルコンピューター風の液晶 */
 .head-unit {
   position: absolute;
-  top: calc(62px + env(safe-area-inset-top));
-  left: 10px;
-  width: 82px;
-  box-sizing: border-box;
-  padding: 1px 6px;
+  right: calc(10px + env(safe-area-inset-right));
+  bottom: calc(var(--road-band) + 12px);
+  display: grid;
+  grid-template-columns: 56px 50px; /* 距離は5文字、パワーは4文字まで */
+  column-gap: 11px;
+  padding: 1px 5px;
   border: 4px solid #1c1d20;
   border-radius: 10px;
   background: linear-gradient(#cdd5c4, #bcc6b2);
@@ -686,25 +687,31 @@ body:not(.view-moved) #stage-reset {
   padding: 3px 0;
 }
 
-.head-unit > div + div {
+.head-unit > div:nth-child(n + 3) {
   border-top: 1px solid rgba(27, 32, 25, 0.3);
 }
 
 .head-unit b {
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-/* 実物と同じく、速さをいちばん大きく */
-.head-unit .speed b {
-  font-size: 22px;
-}
-
 .head-unit svg {
   flex: none;
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
+}
+
+/* 左右の列の境目 */
+.head-unit::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 66px;
+  width: 1px;
+  background: rgba(27, 32, 25, 0.3);
 }
 
 .head-unit .crown[hidden] {
@@ -1840,10 +1847,7 @@ body:not(.on-road) .head-unit {
 
   /* 視点の操作の左隣 */
   .head-unit {
-    top: auto;
     right: 140px;
-    bottom: calc(var(--road-band) + 12px);
-    left: auto;
   }
 
   .on-road .camera-gizmo {
