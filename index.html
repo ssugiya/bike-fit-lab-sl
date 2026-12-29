@@ -116,7 +116,11 @@
           <button type="button" data-act="leanDown">▼</button>
           <div class="pad-caption" aria-live="polite"></div>
         </div>
-        <button type="button" data-act="pedal" class="pad-pedal pad-center"></button>
+        <!-- 見出しは昔のゲーム機の START にならう。読み上げにはボタン自身の名前を使う -->
+        <div class="pad-start">
+          <span class="pad-start-label" aria-hidden="true">GO/STOP</span>
+          <button type="button" data-act="pedal" class="pad-pedal pad-center"></button>
+        </div>
         <div class="pad-cadence" role="group">
           <button type="button" data-act="slower"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
           <button type="button" data-act="faster"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>

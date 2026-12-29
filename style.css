@@ -810,9 +810,16 @@ body:not(.on-road) .road-rpm {
   display: none;
 }
 
+.action-pad[data-mode="pedal"] .pad-start {
+  margin-left: auto;
+}
+
+.action-pad[data-mode="pedal"] .pad-start-label {
+  display: none;
+}
+
 .action-pad[data-mode="pedal"] .pad-pedal {
   width: 48px;
-  margin-left: auto;
   border-radius: 50%;
 }
 
@@ -851,6 +858,149 @@ body:not(.on-road) .road-rpm {
   min-height: 11px;
   font-size: 10px;
   color: #cbd5e1;
+}
+
+/* 道の操作盤は、昔のゲーム機のコントローラー風。赤は、相手のアタックや体力の警告より暗くする */
+.action-pad[data-mode="full"] {
+  --pad-shell: #d3d1cb;
+  --pad-key: #18191b;
+  --pad-red: #a81f26;
+  --pad-band: #606165;
+  --pad-start: 124px; /* 中央の帯・見出し・台の幅 */
+  --pad-plate: 72px;
+  --pad-round: 30px;
+  padding-top: 6px;
+  padding-bottom: calc(6px + env(safe-area-inset-bottom));
+  border-top: 6px solid var(--pad-shell);
+  background: #37383b;
+}
+
+/* 十字の縁。縦と横の2枚を、ボタンの下に敷く */
+.action-pad[data-mode="full"] .pad-cross {
+  isolation: isolate;
+}
+
+.action-pad[data-mode="full"] .pad-cross::before,
+.action-pad[data-mode="full"] .pad-cross::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: calc(100% / 3 - 4px) -4px;
+  border-radius: 9px;
+  background: var(--pad-shell);
+}
+
+.action-pad[data-mode="full"] .pad-cross::after {
+  inset: -4px calc(100% / 3 - 4px);
+}
+
+.action-pad[data-mode="full"] .pad-cross button {
+  background: var(--pad-key);
+}
+
+.action-pad[data-mode="full"] .pad-cross [data-act="leanUp"] { border-radius: 6px 6px 0 0; }
+.action-pad[data-mode="full"] .pad-cross [data-act="stance"] { border-radius: 6px 0 0 6px; }
+.action-pad[data-mode="full"] .pad-cross [data-act="hands"] { border-radius: 0 6px 6px 0; }
+.action-pad[data-mode="full"] .pad-cross [data-act="leanDown"] { border-radius: 0 0 6px 6px; }
+
+.action-pad[data-mode="full"] .pad-cross button:not([aria-disabled="true"]):active {
+  background: #4b4d52;
+}
+
+/* 中央と右は、十字の中心より少し下げる */
+.action-pad[data-mode="full"] .pad-start,
+.action-pad[data-mode="full"] .pad-cadence {
+  align-self: flex-end;
+  margin-bottom: 10px;
+}
+
+/* 飾りの帯。見出しの上に2段、台の下に1段。端は操作盤の縁まで伸ばす */
+.pad-start {
+  position: relative;
+}
+
+.action-pad[data-mode="full"] .pad-start {
+  width: var(--pad-start);
+}
+
+.action-pad[data-mode="full"] .pad-start::before,
+.action-pad[data-mode="full"] .pad-start::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+
+.action-pad[data-mode="full"] .pad-start::before {
+  bottom: calc(100% + 6px);
+  height: 67px;
+  border-radius: 0 0 3px 3px;
+  background: linear-gradient(var(--pad-band) calc(50% - 3px), transparent 0 calc(50% + 3px), var(--pad-band) 0);
+}
+
+.action-pad[data-mode="full"] .pad-start::after {
+  top: calc(100% + 6px);
+  height: calc(10px + env(safe-area-inset-bottom));
+  border-radius: 3px 3px 0 0;
+  background: var(--pad-band);
+}
+
+.pad-start-label {
+  display: block;
+  margin-bottom: 6px;
+  padding: 3px 0;
+  border-radius: 3px;
+  background: #bdbcb8;
+  color: #9c1820;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* 見た目の黒いボタンは小さく、押せる範囲は台の全体 */
+.action-pad[data-mode="full"] .pad-pedal {
+  width: 100%;
+  height: 44px;
+  border-radius: 7px;
+  background: var(--pad-shell);
+}
+
+.action-pad[data-mode="full"] .pad-pedal svg {
+  box-sizing: border-box;
+  width: 60%;
+  height: 22px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--pad-key);
+}
+
+.action-pad[data-mode="full"] .pad-pedal:not([aria-disabled="true"]):active {
+  background: var(--pad-shell);
+}
+
+.action-pad[data-mode="full"] .pad-pedal:active svg {
+  background: #4b4d52;
+}
+
+.action-pad[data-mode="full"] .pad-cadence {
+  gap: 6px;
+}
+
+.action-pad[data-mode="full"] .pad-cadence button,
+.action-pad[data-mode="full"] .pad-cadence button:not([aria-disabled="true"]):active {
+  width: var(--pad-plate);
+  height: var(--pad-plate);
+  border-radius: 9px;
+  background:
+    radial-gradient(circle, var(--pad-red) calc(var(--pad-round) - 3px), #7d141a calc(var(--pad-round) - 2px) var(--pad-round), transparent calc(var(--pad-round) + 1px)),
+    var(--pad-shell);
+}
+
+.action-pad[data-mode="full"] .pad-cadence button:not([aria-disabled="true"]):active {
+  --pad-red: #7d141a;
 }
 
 .pad-caption {
@@ -1670,6 +1820,18 @@ body:not(.on-road) .road-rpm {
   }
 }
 
+@media (max-width: 480px) {
+  .action-pad[data-mode="full"] {
+    --pad-plate: 58px;
+    --pad-round: 26px;
+    --pad-start: clamp(72px, calc(100vw - 308px), 124px); /* 十字と丸ボタンの残りを使う */
+  }
+
+  .action-pad[data-mode="full"] .pad-cadence {
+    gap: 4px;
+  }
+}
+
 @media (max-width: 700px) {
   .garage-open {
     height: 56px;
@@ -1830,17 +1992,20 @@ body:not(.on-road) .road-rpm {
     font-size: 13px;
   }
 
-  .pad-cadence {
-    gap: 8px;
+  .action-pad[data-mode="full"] {
+    --pad-plate: 50px;
+    --pad-round: 22px;
+    --pad-start: clamp(52px, calc(100vw - 276px), 100px);
+    padding-inline: 10px;
   }
 
-  .action-pad .pad-cadence button {
-    width: 54px;
-    height: 54px;
+  .action-pad[data-mode="full"] .pad-cross {
+    grid-template: repeat(3, 44px) / repeat(3, 44px);
+    grid-template-areas: ". up ." "left center right" ". down .";
   }
 
-  .action-pad[data-mode="full"] .pad-pedal {
-    width: 52px;
+  .pad-start-label {
+    font-size: 10px;
   }
 
   /* 上端の左右の組がぶつからないようにする */
