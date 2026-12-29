@@ -1,12 +1,12 @@
-# RideLab
+# BikeRideLab
 
 **Build a road bike, see how your body fits it, then ride it against your own garage.**
 
-RideLab is a browser app with a real-scale (1 unit = 1 mm) 3D bike and a rider who actually pedals. Change the frame, the saddle or the stem while the rider keeps pedaling, and watch the joint angles respond. Save the bikes you like, then take one out on the road and race the others.
+BikeRideLab is a browser app with a real-scale (1 unit = 1 mm) 3D bike and a rider who actually pedals. Change the frame, the saddle or the stem while the rider keeps pedaling, and watch the joint angles respond. Save the bikes you like, then take one out on the road and race the others.
 
-**▶ Try it: https://ssugiya.github.io/ridelab/** — no install, works on phones and desktops.
+**▶ Try it: https://ssugiya.github.io/bikeridelab/** — no install, works on phones and desktops.
 
-![RideLab](docs/demo.gif)
+![BikeRideLab](docs/demo.gif)
 
 [日本語](#日本語)
 
@@ -74,7 +74,7 @@ Brands: Bianchi, BMC, BRIDGESTONE, Cannondale, Canyon, Cervélo, Colnago, DE ROS
 
 ## Disclaimer
 
-- RideLab gives fitting guidance only. It does not replace a professional bike fit.
+- BikeRideLab gives fitting guidance only. It does not replace a professional bike fit.
 - Check the geometry against the manufacturer's official specifications before buying.
 - If you have pain or a physical condition, consult a medical professional.
 - This project is not affiliated with any bicycle manufacturer. Brand and model names are used for identification only.
@@ -118,7 +118,7 @@ npm test
 
 ブラウザの中に、実寸の3D自転車と、実際にペダルを漕ぐ乗り手がいます。漕いだままフレームやサドル、ステムを変えると、関節の角度がその場で変わります。気に入った1台は愛車として残し、道に出て、ほかの愛車と競えます。
 
-**▶ 使ってみる: https://ssugiya.github.io/ridelab/** (インストール不要。スマホでもパソコンでも動きます)
+**▶ 使ってみる: https://ssugiya.github.io/bikeridelab/** (インストール不要。スマホでもパソコンでも動きます)
 
 ### ガレージ: 組んで、合わせる
 
