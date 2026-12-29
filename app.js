@@ -51,7 +51,7 @@ import { createHistory } from './history.js';
 import { createMobileDock, formatSigned } from './mobile-dock.js';
 import { createJointFan, KNEE_MAX_FAN, KNEE_MIN_FAN, ELBOW_FAN, TORSO_FAN } from './joint-fan.js';
 import { createPlumbLine } from './plumb-line.js';
-import { pickRivals, roadSpeed } from './pace.js';
+import { coastCadence, coastSpeed, pickRivals, roadSpeed } from './pace.js';
 import { createRivals } from './rivals.js';
 import { RESTING_BPM, formatDistance, pulseScale, shownPower, stepBpm, stepPower } from './head-unit.js';
 import { CLOSE_GAP, dragOf, COAST_S, FOLLOW_GAP, isMilestone, parseWins, rivalSkill } from './duel.js';
@@ -1358,8 +1358,9 @@ function placeAt(el, point, isCentered = false) {
   el.style.transform = `translate(${x}px, ${y}px) translateY(-50%)`;
 }
 
-/** 止めたときに、膝の扇の計測位置まであと何度回すか。扇を出していなければ、その場で止まる */
-function turnToMeasuringPosition() {
+/** 止めたときに、あと何度回すか。膝の扇を出していれば計測位置まで、道ではペダルが水平になるまで */
+function turnToRest() {
+  if (focus === 'road') return reducedMotion.matches ? 0 : (180 - (state.rider.crankAngle % 180)) % 180;
   const target = KNEE_TARGETS[activeFocus()];
   if (!target || !pedalingContext || reducedMotion.matches) return 0;
   const { setup, rider, landmarks } = pedalingContext;
@@ -1377,7 +1378,7 @@ function setFocus(next) {
   ghost.clear();
   torsoChange = 0;
   kneeOffsetChange = 0;
-  spinRemaining = state.rider.autoRotate ? 0 : turnToMeasuringPosition();
+  spinRemaining = state.rider.autoRotate ? 0 : turnToRest();
   glideView();
   rebuildScene();
 }
@@ -1638,7 +1639,8 @@ function setPlaying(playing) {
   state.rider.autoRotate = playing;
   document.getElementById('inp-autoRotate').checked = playing;
   try { localStorage.setItem(PLAYING_STORAGE_KEY, String(playing)); } catch { }
-  spinRemaining = playing ? 0 : turnToMeasuringPosition();
+  spinRemaining = playing ? 0 : turnToRest();
+  if (!playing && focus === 'road') stance = 'seated'; // 足を止めたら、座って惰性で進む
   dock.refresh();
 }
 
@@ -2178,7 +2180,6 @@ function placeMyStamina() {
 let coastLeft = 0;
 let wasSpent = false;
 let pedalShare = 1; // 足を止める・動かし始める途中は、間の値になる
-const COAST_SLOWDOWN = 0.1; // 惰性の間に、1秒で落ちる速さの割合
 const isCoasting = () => coastLeft > 0;
 function updateCoasting(dt) {
   const wasCoasting = isCoasting();
@@ -2258,9 +2259,10 @@ function animate(now = performance.now()) {
     isMoved = false;
   }
 
-  // ケイデンスに見合う速さで走る。止めたら惰性で止まる
+  // ケイデンスに見合う速さで走る。道で足を止めたら、惰性で進みながらだんだん遅くなる
+  const isRolling = focus === 'road' && (isCoasting() || !isPedaling());
   const speedGoal = isPedaling() ? roadSpeed(cadence) * 1000 : 0;
-  if (isCoasting()) speedMmPerSec *= 1 - COAST_SLOWDOWN * dt;
+  if (isRolling) speedMmPerSec = coastSpeed(speedMmPerSec / 1000, dt, dragOf({ stance: 'seated', torsoAngle: state.rider.torsoAngle })) * 1000;
   else speedMmPerSec += (speedGoal - speedMmPerSec) * Math.min(1, dt * 3);
   if (speedMmPerSec < 20 && speedGoal === 0) speedMmPerSec = 0;
   if (speedMmPerSec > 0) {
@@ -2282,7 +2284,9 @@ function animate(now = performance.now()) {
   if (isMoved) updatePedaling();
 
   const me = { stance: gripOfState === 'aero' ? 'seated' : stance, cadence: isPedaling() && !isCoasting() ? cadence : 0, speed: speedMmPerSec / 1000, torsoAngle: state.rider.torsoAngle };
-  const needsDraw = rivals.update(dt, { isOn: isRidingView(), me, groundY: groundGroup.position.y, viewHalfAt: laneViewHalf });
+  // 足を止めても、すぐには置いていかれない。落ちた速さの分だけ離される
+  const pace = isRolling && !isCoasting() ? { ...me, stance: 'seated', cadence: coastCadence(me.speed) } : me;
+  const needsDraw = rivals.update(dt, { isOn: isRidingView(), me: pace, groundY: groundGroup.position.y, viewHalfAt: laneViewHalf });
   if (needsDraw) invalidate();
   // まだ1台もちぎっていなければ、仕掛けどきにアタックのボタンを光らせる。言葉では教えない
   stanceButton.classList.toggle('is-calling', wins === 0 && isRidingView() && rivals.isCatchable);

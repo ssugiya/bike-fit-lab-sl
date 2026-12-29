@@ -276,3 +276,18 @@ test('200rpm では数秒で体力が尽き、休んだ後でも押し切れな�
     assert.notEqual(duel.place, 'won');
   }
 });
+
+test('勝負中に足を止めても、短ければ付いていけ、続ければ離される', async () => {
+  const { coastCadence, coastSpeed, roadSpeed } = await import('../pace.js');
+  const coast = (seconds) => {
+    const duel = createDuel({ x: 1950, rivalStamina: 1, restAt: 0 });
+    let speed = roadSpeed(80);
+    for (let t = 0; t < seconds && duel.place !== 'dropped'; t += 1 / 60) {
+      speed = coastSpeed(speed, 1 / 60);
+      duel.step(1 / 60, { stance: 'seated', cadence: coastCadence(speed) });
+    }
+    return duel.place;
+  };
+  assert.equal(coast(3), 'behind');
+  assert.equal(coast(12), 'dropped');
+});

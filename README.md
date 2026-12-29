@@ -43,7 +43,7 @@ Press **Go ride** and your saved bikes come past, each with its own fit and colo
 - **One rule** — ride hard to move ahead, ease off to recover behind. Sitting behind the rival costs less energy.
 - **Stamina** — empty the rival's bar first and drop them to win. Run out yourself and you coast for 3 seconds.
 - **Watch for attacks** — a rested rival attacks, and so does one who sees you nearly stop at the front, and their name tag turns red.
-- **Keep pedaling** — below 80 rpm you slip back, and below 40 rpm the rival rides away.
+- **Keep pedaling** — below 80 rpm you slip back, and below 40 rpm the rival rides away. Press **PEDAL** to stop pedaling and coast: you roll on, slowing down little by little, and fall back as your speed drops.
 - **Lower is faster** — a low torso saves energy at the front but recovers more slowly.
 
 A small bike computer shows power (bolt, W), heart rate (heart, bpm), cadence (crank, rpm), distance (road, km) and your total wins (crown) while you ride. Distance counts from when you open the page. Power and heart rate are calculated from how you pedal: power jumps right away and heart rate follows later. They are for show only and do not affect stamina.
@@ -60,7 +60,7 @@ Rivals get tougher as you win. Your total wins are kept in your browser. Press a
 | Seated → standing → attack | D-pad left | A |
 | Hand position | D-pad right | D |
 | Cadence (0–220 rpm) | − / ＋ | ↓ / ↑ |
-| Pedal / stop | Center button | Space |
+| Pedal / coast (stop in the garage) | Center button | Space |
 | Open saved bike 1–9 | Card list | 1–9 |
 | Undo (bike and body changes) | — | Ctrl / Cmd + Z |
 
@@ -158,7 +158,7 @@ npm test
 - **ルールは1つ:** 速く漕ぐと前へ出て、緩めると後ろで休めます。相手の後ろでは体力の減りが少なくなります。
 - **体力:** 相手の体力を先に使い切らせ、引き離せば勝ちです。自分が尽きると、3秒間は足が止まります。
 - **相手のアタック:** 休んだ相手は仕掛けてきます。前で足を止めかけたときも、その隙を突かれます。名前の札が赤くなるのが合図です。
-- **足を止めない:** 80rpmを下回ると少しずつ離され、40rpmを下回ると一気に逃げられます。
+- **足を止めない:** 80rpmを下回ると少しずつ離され、40rpmを下回ると一気に逃げられます。「PEDAL」を押すと、足を止めて惰性で進みます。だんだん遅くなり、速さが落ちた分だけ離されます。
 - **低い姿勢:** 前を走るときの消耗は減りますが、休んだときの回復は遅くなります。
 
 走っている間は、サイクルコンピューター風の液晶に、パワー(稲妻、W)・心拍数(ハート、bpm)・ケイデンス(クランク、rpm)・距離(道、km)・通算の勝ち数(王冠)が出ます。距離は、ページを開いてからの分です。パワーと心拍数は漕ぎ方から計算した演出用の数字です。パワーはすぐに、心拍数は遅れて変わります。体力には影響しません。
@@ -175,7 +175,7 @@ npm test
 | 座る → ダンシング → アタック | 十字の左 | A |
 | 手の位置 | 十字の右 | D |
 | ケイデンス(0〜220rpm) | − / ＋ | ↓ / ↑ |
-| 漕ぐ・止める | 中央のボタン | スペース |
+| 漕ぐ・足を止める(ガレージでは止まる) | 中央のボタン | スペース |
 | 愛車の1〜9台目を出す | カードの一覧 | 1〜9 |
 | 元に戻す(自転車と体型の変更) | なし | Ctrl / Cmd + Z |
 

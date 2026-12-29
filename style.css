@@ -986,11 +986,9 @@ body:not(.on-road) .head-unit {
   background: var(--pad-shell);
 }
 
-.action-pad[data-mode="full"] .pad-pedal svg {
-  box-sizing: border-box;
+.action-pad[data-mode="full"] .pad-pedal i {
   width: 60%;
   height: 22px;
-  padding: 3px;
   border-radius: 11px;
   background: var(--pad-key);
 }
@@ -999,7 +997,7 @@ body:not(.on-road) .head-unit {
   background: var(--pad-shell);
 }
 
-.action-pad[data-mode="full"] .pad-pedal:active svg {
+.action-pad[data-mode="full"] .pad-pedal:active i {
   background: #4b4d52;
 }
 

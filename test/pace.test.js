@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isFast, pickRival, pickRivals, pickRivalStance, relativeSpeed, roadSpeed } from '../pace.js';
+import { coastCadence, coastSpeed, isFast, pickRival, pickRivals, pickRivalStance, relativeSpeed, roadSpeed } from '../pace.js';
 
 const slow = { stance: 'seated', cadence: 80 };
 const attack = { stance: 'attack', cadence: 80 };
@@ -58,4 +58,24 @@ test('後ろの端から出たものは前の端へ回り、間隔は変わら�
     assert.ok(xs[0] >= -9000 && xs[5] < 9000);
     xs.slice(1).forEach((x, i) => assert.ok(Math.abs(x - xs[i] - 3000) < 1e-6));
   }
+});
+
+/** 惰性で seconds 秒進んだ後の速さ (m/s) */
+const coastFor = (speed, seconds, drag) => {
+  for (let t = 0; t < seconds; t += 1 / 60) speed = coastSpeed(speed, 1 / 60, drag);
+  return speed;
+};
+
+test('足を止めても、しばらく進んでから、だんだん遅くなって止まる', () => {
+  const start = roadSpeed(80);
+  assert.ok(coastFor(start, 3) > start * 0.7);
+  assert.ok(coastFor(start, 20) > 0);
+  assert.equal(coastFor(start, 27), 0);
+  assert.ok(coastFor(start, 5, 0.9) > coastFor(start, 5, 1.1)); // 伏せている方が、遠くまで進む
+});
+
+test('惰性の速さは、休んでいるときの回転数に読み替える', () => {
+  assert.equal(Math.round(coastCadence(roadSpeed(60))), 60);
+  assert.equal(coastCadence(roadSpeed(200)), 80);
+  assert.equal(coastCadence(0), 0);
 });

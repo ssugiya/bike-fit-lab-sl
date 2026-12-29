@@ -98,7 +98,9 @@ export function createActionPad(root, { actions, onRepeat }) {
       buttons.stance.innerHTML = ICONS[stance];
       buttons.hands.innerHTML = ICONS[grip];
       buttons.leanAuto.innerHTML = `<b>${Math.round(lean.angle)}°</b><small>${lean.isAuto ? 'AUTO' : '↺'}</small>`;
-      buttons.pedal.innerHTML = isPedaling ? PAUSE : PLAY;
+      // 道では、足を止めても惰性で進む。漕いでいるかは足を見れば分かるので、昔のゲーム機のような無地の黒いボタンにする
+      const isRoad = mode === 'full';
+      buttons.pedal.innerHTML = isRoad ? '<i></i>' : isPedaling ? PAUSE : PLAY;
 
       // 立っている間の上体は姿勢で決まるので、前傾は変えられない
       // TTバーでは、肘をパッドに乗せた角度に決まる
@@ -118,7 +120,7 @@ export function createActionPad(root, { actions, onRepeat }) {
         hands: `${text.hands}: ${text[grip]}`,
         faster: `${text.cadence}: ${text.faster}`,
         slower: `${text.cadence}: ${text.slower}`,
-        pedal: `${text.cadence} ${cadence} rpm: ${isPedaling ? text.stop : text.play}`,
+        pedal: `${text.cadence} ${cadence} rpm: ${isPedaling ? (isRoad ? text.coast : text.stop) : text.play}`,
       };
       Object.entries(buttons).forEach(([act, btn]) => {
         btn.setAttribute('aria-disabled', String(Boolean(disabled[act])));
