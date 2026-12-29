@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>BGM の試作</title>
+  <link rel="icon" href="data:," />
+  <style>
+    body { max-width: 640px; margin: 0 auto; padding: 20px 16px 48px; background: #181b24; color: #eceef2; font: 15px/1.6 system-ui, sans-serif; }
+    h1 { margin: 0 0 4px; font-size: 20px; }
+    h2 { margin: 28px 0 8px; font-size: 15px; }
+    p { margin: 0 0 12px; color: #b4b9c6; }
+    button { min-height: 48px; border: 0; border-radius: 12px; background: #2b3041; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: 0.35; cursor: default; }
+    button[aria-pressed="true"] { background: #2563eb; }
+    :focus-visible { outline: 2px solid #93b4ff; outline-offset: 2px; }
+    #scenes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    #ends { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+    #now { margin-top: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    #bars { display: grid; grid-auto-flow: column; gap: 4px; height: 10px; margin-top: 6px; }
+    #bars i { border-radius: 3px; background: #2b3041; }
+    #bars i.on { background: #f0c64a; }
+    .part { display: grid; grid-template-columns: 76px 1fr 110px; gap: 10px; align-items: center; min-height: 40px; border-top: 1px solid #2b3041; }
+    .part span { overflow: hidden; color: #8b91a1; text-overflow: ellipsis; white-space: nowrap; }
+    .part.on span { color: #f0c64a; }
+    input[type="range"] { width: 100%; }
+    code { color: #eceef2; }
+  </style>
+</head>
+<body>
+  <h1>BGM の試作</h1>
+  <p>場面を押すと、曲が途切れずに移ります。</p>
+  <div id="scenes">
+    <button type="button" data-scene="garage" aria-pressed="false">ガレージ</button>
+    <button type="button" data-scene="ride" aria-pressed="false">走行</button>
+    <button type="button" data-scene="battle" aria-pressed="false">バトル</button>
+  </div>
+  <div id="ends">
+    <button type="button" id="win" disabled>ちぎった</button>
+    <button type="button" id="lose" disabled>負けた</button>
+    <button type="button" id="stop" disabled>止める</button>
+  </div>
+  <div id="now" role="status">止まっています</div>
+  <div id="bars"></div>
+  <h2>重なっている層</h2>
+  <div id="parts"></div>
+  <h2>自分の曲で試す</h2>
+  <p>ファイル名の先頭を層の名前にします（例: <code>drums-01.mp3</code>、<code>bass-funky.mp3</code>）。選んだ層だけが、仮の素材と入れ替わります。ファイルはこの端末の中だけで使い、どこにも送りません。</p>
+  <input type="file" id="files" accept="audio/*" multiple aria-label="曲のファイル" />
+  <p id="picked" role="status"></p>
+  <script type="module" src="lab.js"></script>
+</body>
+</html>
