@@ -39,8 +39,14 @@ export const stepPower = (watts, dt, me) => {
 /** 表示するパワー。seconds は走り始めてからの秒数 */
 export const shownPower = (watts, seconds) => (watts < 8 ? 0 : Math.round(watts * (1 + WOBBLE * (Math.sin(seconds * 2.1) + Math.sin(seconds * 5.3)) / 2)));
 
-/** 走った距離 (km)。桁が増えても幅が変わらないよう、小数を減らす */
-export const formatDistance = (km) => km.toFixed(km < 10 ? 2 : km < 100 ? 1 : 0);
+/** 走った距離 (km)。1km に2分近くかかるので、桁が増えても、進んでいると分かるよう小数を1桁残す */
+export const formatDistance = (km) => km.toFixed(km < 10 ? 2 : 1);
+
+/** 端末に残した距離 (km) を読む。壊れた値は 0 とみなす */
+export function parseDistance(stored) {
+  const km = Number(stored);
+  return Number.isFinite(km) && km > 0 ? km : 0;
+}
 
 /** その漕ぎ方を続けたときに落ち着く心拍数 */
 export function steadyBpm({ stance, cadence, isSheltered = false }) {

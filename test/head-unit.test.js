@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RESTING_BPM, formatDistance, pulseScale, shownPower, steadyBpm, steadyPower, stepBpm, stepPower } from '../src/head-unit.js';
+import { RESTING_BPM, formatDistance, parseDistance, pulseScale, shownPower, steadyBpm, steadyPower, stepBpm, stepPower } from '../src/head-unit.js';
 
 const at = (cadence, stance = 'seated') => ({ stance, cadence });
 const after = (bpm, seconds, me) => {
@@ -63,5 +63,10 @@ test('表示するパワーの揺れは、4%までに収まる', () => {
 });
 
 test('距離は、増えるほど小数を減らして4文字までに収める', () => {
-  assert.deepEqual([0, 1.234, 12.34, 345.6].map(formatDistance), ['0.00', '1.23', '12.3', '346']);
+  assert.deepEqual([0, 1.234, 12.34, 345.67, 1234.56].map(formatDistance), ['0.00', '1.23', '12.3', '345.7', '1234.6']);
+});
+
+test('端末に残した距離を読む。壊れた値は 0 とみなす', () => {
+  assert.equal(parseDistance('12.345'), 12.345);
+  for (const stored of [null, '', 'abc', '-2', 'NaN', 'Infinity']) assert.equal(parseDistance(stored), 0, `${stored}`);
 });
