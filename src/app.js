@@ -1892,7 +1892,7 @@ function animate(now = performance.now()) {
 
   const me = { stance: gripOfState === 'aero' ? 'seated' : stance, cadence: isPedaling() && !isCoasting() ? cadence : 0, speed: speedMmPerSec / 1000, torsoAngle: state.rider.torsoAngle };
   // 足を止めても、すぐには置いていかれない。落ちた速さの分だけ離される
-  const pace = isRolling && !isCoasting() ? { ...me, stance: 'seated', cadence: coastCadence(me.speed) } : me;
+  const pace = isRolling && !isCoasting() ? { ...me, stance: 'seated', cadence: coastCadence(me.speed), isCoasting: true } : me;
   const needsDraw = rivals.update(dt, { isOn: isRidingView(), me: pace, groundY: groundGroup.position.y, viewHalfAt: laneViewHalf });
   if (needsDraw) invalidate();
   // まだ1台もちぎっていなければ、仕掛けどきにアタックのボタンを光らせる。言葉では教えない

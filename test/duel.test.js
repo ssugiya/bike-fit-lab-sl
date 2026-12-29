@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { PERSONAS } from '../src/persona.js';
 import { COAST_S, FOLLOW_GAP, canCatch, createDuel, dragOf, effortCost, isMilestone, parseWins, rivalSkill, spinCost, passSpeed, passingZ } from '../src/duel.js';
 
 const easy = { stance: 'seated', cadence: 80 };
@@ -290,4 +291,67 @@ test('勝負中に足を止めても、短ければ付いていけ、続けれ�
   };
   assert.equal(coast(3), 'behind');
   assert.equal(coast(12), 'dropped');
+});
+
+/** 並んだところ (x = 0) まで進める */
+const untilLevel = (duel, me) => { for (let t = 0; t < 30 && Math.abs(duel.x) > 30; t += 1 / 60) duel.step(1 / 60, me); };
+const keep = (duel, me, seconds) => { for (let t = 0; t < seconds; t += 1 / 60) duel.step(1 / 60, me); };
+const seated = (cadence) => ({ stance: 'seated', cadence });
+const attacking = (cadence) => ({ stance: 'attack', cadence });
+const coasting = { stance: 'seated', cadence: 70, isCoasting: true };
+
+test('抜かれている途中でも、アタックすればすぐに押し返せる', () => {
+  const duel = createDuel({ x: -1950, rivalStamina: 0.5 });
+  untilLevel(duel, seated(80));
+  assert.ok(duel.velocity > 0);
+  keep(duel, attacking(140), 0.8);
+  assert.ok(duel.velocity < 0);
+});
+
+test('相手のアタックには回転数で競り合え、強く回すほど抜かれにくい', () => {
+  const after = (cadence) => {
+    const duel = createDuel({ x: -1950, rivalStamina: 0.9 });
+    duel.step(1 / 60, seated(10)); // 隙を見せて、仕掛けさせる
+    assert.equal(duel.isRivalAttacking, true);
+    untilLevel(duel, seated(80));
+    keep(duel, attacking(cadence), 2);
+    return { x: duel.x, me: duel.stamina.me };
+  };
+  const [weak, even, strong] = [140, 180, 200].map(after);
+  assert.ok(weak.x > even.x && even.x > strong.x);
+  assert.ok(strong.x < 200);
+  assert.ok(strong.me < weak.me);
+});
+
+test('体力が尽きて抜かれたら、すぐには押し返せず、まず後ろに付く', () => {
+  const duel = createDuel({ x: -1950, rivalStamina: 1 });
+  while (!duel.isCoasting) duel.step(1 / 60, attacking(200));
+  while (duel.isCoasting) duel.step(1 / 60, seated(0));
+  assert.ok(duel.x < 1750);
+  keep(duel, attacking(140), 0.5);
+  assert.equal(duel.place, 'behind');
+});
+
+test('前で足を止めると、後ろで休んでいた相手もすぐ抜きにくる。余力があれば仕掛けてくる', () => {
+  for (const [rivalStamina, attacks] of [[0.9, true], [0.4, false]]) {
+    const duel = createDuel({ x: -1950, rivalStamina, persona: { ...PERSONAS.follower } });
+    keep(duel, seated(70), 0.5);
+    assert.equal(duel.place, 'front');
+    keep(duel, coasting, 1);
+    assert.equal(duel.isRivalAttacking, attacks);
+    assert.ok(duel.velocity > 0 && duel.x > -1950);
+  }
+});
+
+test('下がってくる途中の相手は、足を止めている間だけ前へ戻る。その間は相手も休む', () => {
+  const duel = createDuel({ x: 1950, rivalStamina: 0.62, restAt: 0.6 });
+  while (!duel.isRivalResting) duel.step(1 / 60, seated(80));
+  untilLevel(duel, seated(80));
+  assert.ok(duel.velocity < 0);
+  const from = duel.stamina.rival;
+  keep(duel, coasting, 1.5);
+  assert.ok(duel.velocity > 0);
+  assert.ok(duel.stamina.rival > from);
+  keep(duel, seated(80), 1.5);
+  assert.ok(duel.velocity < 0);
 });
