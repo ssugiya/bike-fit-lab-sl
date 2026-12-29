@@ -81,8 +81,8 @@ export function tubeSectionAt(tube_, t) {
   };
 }
 
-export const HEAD_BOTTOM = { depth: 58, width: 52 };
-export const HUB_HALF_WIDTH = 65;
+const HEAD_BOTTOM = { depth: 58, width: 52 };
+const HUB_HALF_WIDTH = 65;
 const BB_HALF_WIDTH = 36;
 
 /**
@@ -126,7 +126,7 @@ export function frameTubes(bike, { headTubeLength, seatTubeLength, seatstayJoinP
 }
 
 /** Z 軸方向に伸びる八角柱の断面列（BBシェルと後端に使う） */
-export function drumRings(center, radius, zFrom, zTo) {
+function drumRings(center, radius, zFrom, zTo) {
   const ring = (z) => Array.from({ length: 8 }, (_, i) => {
     const a = ((i + 0.5) / 8) * Math.PI * 2;
     return { x: center.x + Math.cos(a) * radius, y: center.y + Math.sin(a) * radius, z };

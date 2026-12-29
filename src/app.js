@@ -54,7 +54,7 @@ import { createPlumbLine } from './plumb-line.js';
 import { coastCadence, coastSpeed, pickRivals, roadSpeed } from './pace.js';
 import { createRivals } from './rivals.js';
 import { RESTING_BPM, formatDistance, pulseScale, shownPower, stepBpm, stepPower } from './head-unit.js';
-import { CLOSE_GAP, dragOf, COAST_S, FOLLOW_GAP, isMilestone, parseWins, rivalSkill } from './duel.js';
+import { CLOSE_GAP, dragOf, COAST_S, isMilestone, parseWins, rivalSkill } from './duel.js';
 import { createConfetti } from './confetti.js';
 import { fadeAtEdge, uBehind } from './edge-fade.js';
 import { createBuildings } from './buildings.js';

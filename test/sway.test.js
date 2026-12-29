@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fadeSway, shoulderSway } from '../sway.js';
+import { fadeSway, shoulderSway } from '../src/sway.js';
 
 test('肩は1回転に1往復し、踏み込む側へ寄る。上下は1回転に2往復する', () => {
   const [rightDown, leftDown] = [shoulderSway(0), shoulderSway(Math.PI)]; // ペダルが真ん前と真後ろ

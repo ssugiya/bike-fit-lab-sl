@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RESTING_BPM, formatDistance, pulseScale, shownPower, steadyBpm, steadyPower, stepBpm, stepPower } from '../head-unit.js';
+import { RESTING_BPM, formatDistance, pulseScale, shownPower, steadyBpm, steadyPower, stepBpm, stepPower } from '../src/head-unit.js';
 
 const at = (cadence, stance = 'seated') => ({ stance, cadence });
 const after = (bpm, seconds, me) => {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PALETTES, SWATCHES, describePalette, findPalette, luminance, nextSwatch, randomColors } from '../palettes.js';
-import { DEFAULT_COLORS, NEUTRAL_BIKES } from '../defaults.js';
+import { PALETTES, SWATCHES, describePalette, findPalette, luminance, nextSwatch, randomColors } from '../src/palettes.js';
+import { DEFAULT_COLORS, NEUTRAL_BIKES } from '../src/defaults.js';
 
 const contrast = (a, b) => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);

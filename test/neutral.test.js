@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { NEUTRAL_BIKES, pickNeutralBike } from '../defaults.js';
+import { NEUTRAL_BIKES, pickNeutralBike } from '../src/defaults.js';
 import { frameOf, simulate } from './helpers.js';
 
 test('最初に表示するバイクは、どれもフレーム一覧にあり、初期の体型で判定がすべて緑になる', () => {

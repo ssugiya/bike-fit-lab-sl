@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DOCK_TEXT, detectLanguage, formatFeet } from '../i18n.js';
+import { DOCK_TEXT, detectLanguage, formatFeet } from '../src/i18n.js';
 
 test('身長をフィートとインチにする。12インチは繰り上げる', () => {
   assert.equal(formatFeet(1500), '4′11″');

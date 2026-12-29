@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { encodeShareParams, applyShareParams, LEGACY_RIDER } from '../share.js';
-import { DEFAULT_FRAME, DEFAULT_SETUP, DEFAULT_RIDER, DEFAULT_COLORS } from '../defaults.js';
+import { encodeShareParams, applyShareParams, LEGACY_RIDER } from '../src/share.js';
+import { DEFAULT_FRAME, DEFAULT_SETUP, DEFAULT_RIDER, DEFAULT_COLORS } from '../src/defaults.js';
 
 const newState = () => ({
   ...DEFAULT_COLORS,

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_RIDER, DEFAULT_SETUP, NEUTRAL_BIKES, deriveFromHeight, pickNeutralBike } from '../defaults.js';
+import { DEFAULT_RIDER, DEFAULT_SETUP, NEUTRAL_BIKES, deriveFromHeight, pickNeutralBike } from '../src/defaults.js';
 
 test('初期体型とサドル高は、身長1780mmからの自動計算と一致する', () => {
   const { rider, setup } = deriveFromHeight(1780, DEFAULT_SETUP.crankLength);

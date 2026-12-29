@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { coastCadence, coastSpeed, isFast, pickRival, pickRivals, pickRivalStance, relativeSpeed, roadSpeed } from '../pace.js';
+import { coastCadence, coastSpeed, isFast, pickRival, pickRivals, pickRivalStance, relativeSpeed, roadSpeed } from '../src/pace.js';
 
 const slow = { stance: 'seated', cadence: 80 };
 const attack = { stance: 'attack', cadence: 80 };
@@ -50,7 +50,7 @@ test('2台で来るときも、今の1台と同じ1台は重ならない', () =>
 });
 
 test('後ろの端から出たものは前の端へ回り、間隔は変わらない', async () => {
-  const { loopX } = await import('../pace.js');
+  const { loopX } = await import('../src/pace.js');
   assert.equal(loopX(0, 9000), 0);
   assert.equal(loopX(-9001, 9000), 8999);
   for (const distance of [0, 1234, 1e7 + 5]) {

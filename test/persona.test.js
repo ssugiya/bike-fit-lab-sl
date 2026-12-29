@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDuel, rivalSkill } from '../duel.js';
-import { PERSONAS, SPREAD, pickPersona } from '../persona.js';
+import { createDuel, rivalSkill } from '../src/duel.js';
+import { PERSONAS, SPREAD, pickPersona } from '../src/persona.js';
 
 const DT = 1 / 30;
 const seat = (cadence) => ({ stance: 'seated', cadence });

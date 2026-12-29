@@ -3,7 +3,7 @@
 // ==========================================
 
 export const deg2rad = (deg) => (deg * Math.PI) / 180;
-export const rad2deg = (rad) => (rad * 180) / Math.PI;
+const rad2deg = (rad) => (rad * 180) / Math.PI;
 
 function vecAdd(a, b) {
   return { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z };
@@ -38,7 +38,7 @@ function clamp(val, min, max) {
 /**
  * 2ベクトル間の角度 (deg)
  */
-export function angleBetweenDeg(u, v) {
+function angleBetweenDeg(u, v) {
   const nu = vecNorm(u);
   const nv = vecNorm(v);
   return rad2deg(Math.acos(clamp(vecDot(nu, nv), -1, 1)));
@@ -235,7 +235,7 @@ const AERO_ELBOW_Z = 92;
 const AERO_HAND_Z = 48;
 export const AERO_TILT = deg2rad(20); // 前腕を起こし、手を顔の前に置く
 const WRIST_TO_GRIP = 54;
-export const AERO_WRIST_OFFSET = { x: -WRIST_TO_GRIP * Math.cos(AERO_TILT), y: -WRIST_TO_GRIP * Math.sin(AERO_TILT) };
+const AERO_WRIST_OFFSET = { x: -WRIST_TO_GRIP * Math.cos(AERO_TILT), y: -WRIST_TO_GRIP * Math.sin(AERO_TILT) };
 
 /** TTバーの肘と手の位置（右側）。棒の長さは、乗る人の前腕に合わせて切る */
 export function computeAeroBar(bike, rider) {
@@ -538,21 +538,6 @@ export function computePedalingFrame(setup, rider, landmarks, crankAngleDeg) {
     hipAngleDeg,
     ankleAngleDeg,
   };
-}
-
-/**
- * クランク1周 (1°刻み・左右両方) の最大膝内角および最小膝屈曲角を算出
- */
-export function computeMaxKneeAngle(setup, rider, landmarks) {
-  let maxKneeDeg = 0;
-  for (let deg = 0; deg < 360; deg += 1) {
-    const res = computePedalingFrame(setup, rider, landmarks, deg);
-    const maxLR = Math.max(res.kneeIK_R.interiorAngleDeg, res.kneeIK_L.interiorAngleDeg);
-    if (maxLR > maxKneeDeg) {
-      maxKneeDeg = maxLR;
-    }
-  }
-  return maxKneeDeg;
 }
 
 /** 右膝が一番伸びる位置 (max) と一番曲がる位置 (min) の、クランク角と膝の角度 */

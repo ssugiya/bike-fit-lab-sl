@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHistory } from '../history.js';
+import { createHistory } from '../src/history.js';
 
 test('変更した順の逆に戻り、なくなれば null を返す', () => {
   const history = createHistory();

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { frameTubes, frameDrums, forkSolids, logoQuads, stemRings, tubeSectionAt, octagonRing, loftData } from '../shapes.js';
-import { DEFAULT_FRAME, DEFAULT_SETUP } from '../defaults.js';
+import { frameTubes, frameDrums, forkSolids, logoQuads, stemRings, tubeSectionAt, octagonRing, loftData } from '../src/shapes.js';
+import { DEFAULT_FRAME, DEFAULT_SETUP } from '../src/defaults.js';
 import { allSizes, simulate } from './helpers.js';
 
 const TIRE_HALF_WIDTH = 14;

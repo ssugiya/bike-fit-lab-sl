@@ -98,6 +98,8 @@ Run the tests with Node.js 22 or later. There is nothing to install:
 npm test
 ```
 
+The code is in `src/`, and the tests are in `test/`.
+
 | Files | Role |
 |---|---|
 | `app.js` | State, 3D scene and camera |
@@ -109,7 +111,7 @@ npm test
 | `dance.js`, `sway.js` | Standing, attacking and upper-body motion |
 | `share.js` | Share URLs |
 | `i18n.js` | Translations |
-| `frames.json` | Frame geometry |
+| `frames.json` (top level) | Frame geometry |
 
 ## License
 

@@ -91,7 +91,7 @@ const leanOf = ({ stance, torsoAngle = NEUTRAL_LEAN }) =>
 /** 受ける風の強さ。上体 45° とアタックが 1 */
 export const dragOf = (me) => 1 + leanOf(me) * DRAG_PER_DEG;
 /** 休んだときの戻りやすさ。上体 45° が 1 */
-export const restOf = (me) => 1 + leanOf(me) * REST_PER_DEG;
+const restOf = (me) => 1 + leanOf(me) * REST_PER_DEG;
 
 /**
  * x: 始めたときの相手の位置。まだ後ろにいれば、自分が前のまま始める / rivalStamina: 相手の残り体力

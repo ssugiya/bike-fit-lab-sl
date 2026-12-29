@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { solve2LinkIK3D, saddleSetbackFromNose, findKneeExtremes, kneeOverPedal, slideSaddle, heldTorsoAngle, computeRiderLandmarks, gripWeights, GRIPS, gripsOf, computeAeroBar, headPose, TARGET_ELBOW_FLEX_DEG } from '../kinematics.js';
-import { DEFAULT_FRAME, DEFAULT_SETUP, deriveFromHeight } from '../defaults.js';
+import { solve2LinkIK3D, saddleSetbackFromNose, findKneeExtremes, kneeOverPedal, slideSaddle, heldTorsoAngle, computeRiderLandmarks, gripWeights, GRIPS, gripsOf, computeAeroBar, headPose, TARGET_ELBOW_FLEX_DEG } from '../src/kinematics.js';
+import { DEFAULT_FRAME, DEFAULT_SETUP, deriveFromHeight } from '../src/defaults.js';
 import { simulate, simulateHeight, distance, assertClose } from './helpers.js';
 
 const close = (...args) => assertClose(assert, ...args);

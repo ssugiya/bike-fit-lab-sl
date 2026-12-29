@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { frameOf } from './helpers.js';
-import { DEFAULT_RIDER, DEFAULT_SETUP, deriveFromHeight } from '../defaults.js';
+import { DEFAULT_RIDER, DEFAULT_SETUP, deriveFromHeight } from '../src/defaults.js';
 import {
   ELBOW_BEND_DIR, computeBikeGeometry, computePedalingFrame, computeRiderLandmarks, solve2LinkIK3D, solveTorsoAngle,
-} from '../kinematics.js';
-import { DANCE_STYLES, danceMotion, rollAbout, standingPose } from '../dance.js';
+} from '../src/kinematics.js';
+import { DANCE_STYLES, danceMotion, rollAbout, standingPose } from '../src/dance.js';
 
 const RIDERS = [['44', 1500], ['54', 1780], ['61', 1950]];
 

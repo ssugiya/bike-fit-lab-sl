@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_CADENCE, degPerSecond, parseCadence } from '../cadence.js';
+import { DEFAULT_CADENCE, degPerSecond, parseCadence } from '../src/cadence.js';
 
 test('80rpm は1秒に480度回る', () => {
   assert.equal(degPerSecond(80), 480);

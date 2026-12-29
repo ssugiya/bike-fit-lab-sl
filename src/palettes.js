@@ -4,7 +4,7 @@
 import { DEFAULT_COLORS } from './defaults.js';
 
 /** 側面が茶色いタイヤ（タンウォール） */
-export const TAN = '#b8864b';
+const TAN = '#b8864b';
 
 const palette = (name, frameColorMode, colors) => ({ name, frameColorMode, colors: { ...DEFAULT_COLORS, ...colors } });
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findSmallerSize } from '../crank-advice.js';
-import { deriveFromHeight } from '../defaults.js';
+import { findSmallerSize } from '../src/crank-advice.js';
+import { deriveFromHeight } from '../src/defaults.js';
 import { models, simulate } from './helpers.js';
 
 const model = models.find((m) => m.id === 'tarmac_sl8');

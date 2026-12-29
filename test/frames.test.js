@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { models, allSizes, frameOf } from './helpers.js';
-import { DEFAULT_FRAME } from '../defaults.js';
+import { DEFAULT_FRAME } from '../src/defaults.js';
 
 // 明らかな桁違い・単位違い・列ずれを見つけるための範囲。メーカーの規格値ではない
 const RANGES = {

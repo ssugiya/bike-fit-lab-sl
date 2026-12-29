@@ -1,5 +1,5 @@
 // 自分で選んだ言語だけを残す。選んでいない人には、開くたびに端末の言語で表示する
-export const LANG_STORAGE_KEY = 'bikeFitLang_v2';
+const LANG_STORAGE_KEY = 'bikeFitLang_v2';
 // 以前は、選んでいなくても初期値の en を保存していた。en 以外なら自分で選んだものとみなせる
 const OLD_LANG_STORAGE_KEY = 'bikeFitLang_v1';
 
@@ -826,7 +826,7 @@ function setControlLabel(id, text) {
   }
 }
 
-export function applyLanguage(lang) {
+function applyLanguage(lang) {
   const t = DICT[lang] || DICT.en;
   document.documentElement.lang = lang in DICT ? lang : 'en';
 

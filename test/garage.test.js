@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SLOT_KEYS, cleanName, findSlot, freeSlot, isSameSetup, moveSlot, nextSlot } from '../garage.js';
+import { SLOT_KEYS, cleanName, findSlot, freeSlot, isSameSetup, moveSlot, nextSlot } from '../src/garage.js';
 
 const bike = (height, extra = {}) => ({
   frameColor: '#ffffff', frameSize: '54', rider: { height, crankAngle: 0 }, setup: { stemLength: 100 }, ...extra,

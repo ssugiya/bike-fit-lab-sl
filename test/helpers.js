@@ -5,13 +5,13 @@ import {
   solveTorsoAngle,
   computePedalingFrame,
   evaluateJointFit,
-} from '../kinematics.js';
+} from '../src/kinematics.js';
 import {
   DEFAULT_FRAME,
   DEFAULT_SETUP,
   DEFAULT_RIDER,
   deriveFromHeight,
-} from '../defaults.js';
+} from '../src/defaults.js';
 
 export const models = JSON.parse(readFileSync(new URL('../frames.json', import.meta.url), 'utf8')).models;
 export const allSizes = models.flatMap((m) =>
