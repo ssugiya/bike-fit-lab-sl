@@ -53,7 +53,8 @@ import { createJointFan, KNEE_MAX_FAN, KNEE_MIN_FAN, ELBOW_FAN, TORSO_FAN } from
 import { createPlumbLine } from './plumb-line.js';
 import { pickRivals, roadSpeed } from './pace.js';
 import { createRivals } from './rivals.js';
-import { COAST_S, FOLLOW_GAP, isMilestone, parseWins, rivalSkill } from './duel.js';
+import { RESTING_BPM, formatDistance, pulseScale, shownPower, stepBpm, stepPower } from './head-unit.js';
+import { CLOSE_GAP, dragOf, COAST_S, FOLLOW_GAP, isMilestone, parseWins, rivalSkill } from './duel.js';
 import { createConfetti } from './confetti.js';
 import { fadeAtEdge, uBehind } from './edge-fade.js';
 import { createBuildings } from './buildings.js';
@@ -2011,6 +2012,40 @@ let lastTime = performance.now();
 let speedMmPerSec = 0;
 
 // 愛車とすれ違うのは、道を走っている間だけ
+// サイクルコンピューターのパワーと心拍数。見せるだけで、体力には影響しない
+const powerValueEl = document.getElementById('road-power-value');
+const POWER_REFRESH_S = 0.5; // 数字が読めるよう、間を置いて書き換える
+const distanceValueEl = document.getElementById('road-distance-value');
+let rideKm = 0; // 開いてから道を走った距離。ガレージのローラーの分は数えない
+let watts = 0;
+let rideSeconds = 0;
+let powerShownAt = -Infinity;
+const heartIconEl = document.getElementById('road-heart-icon');
+const crankIconEl = document.getElementById('road-crank-icon');
+const heartValueEl = document.getElementById('road-heart-value');
+let bpm = RESTING_BPM;
+let heartBeat = 0;
+function updateHeadUnit(dt, me) {
+  const { duel } = rivals;
+  const effort = { ...me, isSheltered: duel?.place === 'behind' && duel.x >= CLOSE_GAP, drag: dragOf(me) };
+  bpm = stepBpm(bpm, dt, effort);
+  watts = stepPower(watts, dt, effort);
+  rideSeconds += dt;
+  if (!isRidingView()) return;
+  rideKm += (speedMmPerSec * dt) / 1e6;
+  const distance = formatDistance(rideKm);
+  if (distanceValueEl.textContent !== distance) distanceValueEl.textContent = distance;
+  if (rideSeconds - powerShownAt >= POWER_REFRESH_S) {
+    powerShownAt = rideSeconds;
+    powerValueEl.textContent = shownPower(watts, rideSeconds);
+  }
+  crankIconEl.style.transform = `rotate(${Math.round(state.rider.crankAngle)}deg)`; // 実際の足に合わせて回る
+  heartBeat += (bpm / 60) * dt;
+  const shown = String(Math.round(bpm));
+  if (heartValueEl.textContent !== shown) heartValueEl.textContent = shown;
+  if (!reducedMotion.matches) heartIconEl.style.transform = `scale(${pulseScale(heartBeat).toFixed(3)})`;
+}
+
 const isRidingView = () => focus === 'road' && !document.hidden;
 let lastRival = null;
 const WINS_STORAGE_KEY = 'bikeFitWins_v1';
@@ -2217,6 +2252,7 @@ function animate(now = performance.now()) {
   const me = { stance: gripOfState === 'aero' ? 'seated' : stance, cadence: isPedaling() && !isCoasting() ? cadence : 0, speed: speedMmPerSec / 1000, torsoAngle: state.rider.torsoAngle };
   if (rivals.update(dt, { isOn: isRidingView(), me, groundY: groundGroup.position.y, viewHalfAt: laneViewHalf })) invalidate();
   if (confetti.update(dt, { isOn: isRidingView(), speed: speedMmPerSec, groundY: groundGroup.position.y })) invalidate();
+  updateHeadUnit(dt, me);
   updateCoasting(dt);
   updateDuelView(dt);
 

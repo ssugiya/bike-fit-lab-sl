@@ -20,7 +20,7 @@ const CATCH_RANGE = [-2300, 2600]; // 相手がこの範囲 (mm) にいる間に
 
 /** 前後に並んだときの、BBどうしの間隔 (mm)。自転車の長さに、車輪のすき間を足した長さ */
 export const FOLLOW_GAP = 1950;
-const CLOSE_GAP = 1750;     // これだけ離れたら、前後に並んだとみなす
+export const CLOSE_GAP = 1750; // これだけ離れたら、前後に並んだとみなす
 const AHEAD_X = -400;       // 相手がこれより後ろなら、抜かれる前に加速したとみなす
 const PASS_SIDE = -800;     // 追い越す間は、これだけ奥へよける
 const CATCH_SPEED = 1100;   // 食いつくまで (mm/s)

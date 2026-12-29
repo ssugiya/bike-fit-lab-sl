@@ -46,7 +46,9 @@ Press **Go ride** and your saved bikes come past, each with its own fit and colo
 - **Keep pedaling** — below 80 rpm you slip back, and below 40 rpm the rival rides away.
 - **Lower is faster** — a low torso saves energy at the front but recovers more slowly.
 
-Rivals get tougher as you win. Your total wins are shown next to the crown.
+A small bike computer shows power (bolt, W), heart rate (heart, bpm), cadence (crank, rpm), distance (road, km) and your total wins (crown) while you ride. Distance counts from when you open the page. Power and heart rate are calculated from how you pedal: power jumps right away and heart rate follows later. They are for show only and do not affect stamina.
+
+Rivals get tougher as you win. Your total wins are kept in your browser.
 
 ### Controls
 
@@ -101,6 +103,7 @@ npm test
 | `mobile-dock.js`, `action-pad.js` | Controls in the garage and on the road |
 | `garage.js`, `garage-strip.js`, `garage-sort.js` | Saved bikes |
 | `rivals.js`, `racer.js`, `duel.js`, `pace.js` | Rivals and the rules of a duel |
+| `head-unit.js` | Power and heart rate on the bike computer |
 | `dance.js`, `sway.js` | Standing, attacking and upper-body motion |
 | `share.js` | Share URLs |
 | `i18n.js` | Translations |
@@ -156,7 +159,9 @@ npm test
 - **足を止めない:** 80rpmを下回ると少しずつ離され、40rpmを下回ると一気に逃げられます。
 - **低い姿勢:** 前を走るときの消耗は減りますが、休んだときの回復は遅くなります。
 
-勝つほど相手は手ごわくなります。通算の勝ち数は、王冠の横に出ます。
+走っている間は、サイクルコンピューター風の液晶に、パワー(稲妻、W)・心拍数(ハート、bpm)・ケイデンス(クランク、rpm)・距離(道、km)・通算の勝ち数(王冠)が出ます。距離は、ページを開いてからの分です。パワーと心拍数は漕ぎ方から計算した演出用の数字です。パワーはすぐに、心拍数は遅れて変わります。体力には影響しません。
+
+勝つほど相手は手ごわくなります。通算の勝ち数は、お使いのブラウザに残ります。
 
 #### 操作
 

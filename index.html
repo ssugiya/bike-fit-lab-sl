@@ -103,9 +103,15 @@
       <div class="garage-strip" id="garage-strip" role="group" hidden></div>
       <div class="color-editor" id="color-editor" role="group" hidden></div>
       <!-- 走っている間の計器。操作ではないので、操作盤ではなく景色の側に出す -->
-      <!-- ちぎった台数 -->
-      <div class="crown" id="crown" role="status" hidden><span>👑</span><b></b></div>
-      <div class="road-rpm"><b id="road-rpm-value"></b><small>rpm</small></div>
+      <!-- 単位は絵で見せ、読み上げには aria-label を使う -->
+      <div class="head-unit">
+        <div><svg viewBox="0 0 24 24" role="img" aria-label="W" fill="currentColor"><path d="M14 1 4 14h6.5L9 23l11-13.5h-7z"/></svg><b id="road-power-value"></b></div>
+        <div><svg id="road-heart-icon" viewBox="0 0 24 24" role="img" aria-label="bpm" fill="currentColor"><path d="M12 21.5C5 16 1.5 12.5 1.5 8.2A5.7 5.7 0 0 1 12 5.2a5.7 5.7 0 0 1 10.5 3c0 4.3-3.5 7.8-10.5 13.3z"/></svg><b id="road-heart-value"></b></div>
+        <div><svg id="road-crank-icon" viewBox="0 0 24 24" role="img" aria-label="rpm" fill="currentColor"><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2.8"/><path d="M10.6 12h2.8v8h-2.8zM10.6 4h2.8v8h-2.8zM7.5 20h9v3.2h-9zM7.5 .8h9V4h-9z"/></svg><b id="road-rpm-value"></b></div>
+        <div><svg viewBox="0 0 24 24" role="img" aria-label="km" fill="currentColor"><path fill-rule="evenodd" d="M8 2h8l6.5 20h-21zM11 4.5v3.5h2V4.5zM10.8 10.5v4h2.400v-4zM10.5 17v5h3v-5z"/></svg><b id="road-distance-value"></b></div>
+        <!-- ちぎった台数 -->
+        <div class="crown" id="crown" role="status" hidden><svg viewBox="0 0 24 24" role="img" aria-label="♛" fill="currentColor"><path d="M2 6.5 7.5 11 12 3l4.5 8L22 6.5 19.5 18h-15zM4.5 19.5h15V22h-15z"/></svg><b></b></div>
+      </div>
       <!-- 操作盤: 左の十字は前傾・姿勢・手の位置、中央は漕ぐ・止める、右の2つはケイデンス -->
       <div class="action-pad" id="action-pad">
         <div class="pad-cross" role="group">
