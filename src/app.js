@@ -57,6 +57,7 @@ import { coastCadence, coastSpeed, pickRivals, roadSpeed } from './pace.js';
 import { createRivals } from './rivals.js';
 import { createBikeComputer } from './bike-computer.js';
 import { createHeadLabels } from './head-labels.js';
+import { createLinePicker, parseLines } from './rival-talk.js';
 import { createViewGizmo } from './view-gizmo.js';
 import { CLOSE_GAP, dragOf, COAST_S, isMilestone, rivalSkill } from './duel.js';
 import { createConfetti } from './confetti.js';
@@ -1757,7 +1758,22 @@ const isRiding = (slot) => slot === openedSlot
 /** いま乗っている1台の名前。愛車でなければモデル名 */
 const ridingName = () => (openedSlot && isRiding(openedSlot) ? savedName(memorySlots[openedSlot]) : savedModelName(takeSnapshot()));
 
+/** 相手のセリフ。いまの言語の分だけを読み込む。まだ読めていなければ、黙って走る */
+const rivalLines = {};
+const pickLine = createLinePicker();
+const currentLang = () => document.documentElement.lang || 'en';
+function loadRivalLines() {
+  const lang = currentLang();
+  if (rivalLines[lang]) return;
+  rivalLines[lang] = {};
+  fetch(`docs/rival-lines${lang === 'ja' ? '' : `.${lang}`}.md`)
+    .then((res) => (res.ok ? res.text() : Promise.reject(res.status)))
+    .then((text) => { rivalLines[lang] = parseLines(text); })
+    .catch(() => { delete rivalLines[lang]; }); // 次の相手が来たときに、もう一度試す
+}
+
 const rivals = createRivals({
+  say: (trigger, kind) => pickLine(rivalLines[currentLang()] ?? {}, trigger, kind),
   skill: () => rivalSkill(bikeComputer.wins),
   onWin({ frameColor }) {
     bikeComputer.addWin();
@@ -1765,6 +1781,7 @@ const rivals = createRivals({
     cheerLeft = cheerStyle().holdS;
   },
   pick(count) {
+    loadRivalLines(); // 勝負が始まるより数秒早い
     const slots = usedSlots(memorySlots);
     // 開いた1台の姿勢だけを変えて遊んでいる間も、その1台は今の1台とみなす
     const current = findSlot(memorySlots, takeSnapshot()) ?? slots.find(isRiding);
@@ -1790,6 +1807,16 @@ function placeHeadLabels() {
   const point = duel && riderHead?.getWorldPosition(new THREE.Vector3());
   if (point) point.y += HEAD_LABEL_GAP;
   headLabels.update(rivals.labels(), point && { point, getName: ridingName, stamina: duel.stamina.me, isSpent: isCoasting() });
+}
+
+/** 相手のひとこと。相手のハンドルの上に出す */
+const rivalLine = document.getElementById('rival-line');
+function placeRivalLine() {
+  const line = isRidingView() ? rivals.line : null;
+  rivalLine.hidden = !line;
+  if (!line) return;
+  if (rivalLine.textContent !== line.text) rivalLine.textContent = line.text;
+  placeAt(rivalLine, line.point, true);
 }
 
 /** 勝負で体力が尽きたら、しばらく足を止めて惰性で走る。その後は、座って休める回転数から漕ぎ直す */
@@ -1894,7 +1921,7 @@ function animate(now = performance.now()) {
   // 足を止めても、すぐには置いていかれない。落ちた速さの分だけ離される
   const pace = isRolling && !isCoasting() ? { ...me, stance: 'seated', cadence: coastCadence(me.speed), isCoasting: true } : me;
   const needsDraw = rivals.update(dt, { isOn: isRidingView(), me: pace, groundY: groundGroup.position.y, viewHalfAt: laneViewHalf });
-  if (needsDraw) invalidate();
+  if (needsDraw || !rivalLine.hidden) invalidate(); // 相手が消えた後も、ひとことを消すまでは描く
   // まだ1台もちぎっていなければ、仕掛けどきにアタックのボタンを光らせる。言葉では教えない
   stanceButton.classList.toggle('is-calling', bikeComputer.wins === 0 && isRidingView() && rivals.isCatchable);
   if (confetti.update(dt, { isOn: isRidingView(), speed: speedMmPerSec, groundY: groundGroup.position.y })) invalidate();
@@ -1912,6 +1939,7 @@ function animate(now = performance.now()) {
   renderer.render(scene, camera);
   placeJointLabel();
   placeHeadLabels();
+  placeRivalLine();
 }
 
 // 起動時に state から全スライダーUIを同期

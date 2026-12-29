@@ -10,6 +10,7 @@ import { createWind } from './wind.js';
 import { EDGE, edgeAt, fadeAtEdge, uEdge } from './edge-fade.js';
 import { canCatch, createDuel, dragOf, passingZ } from './duel.js';
 import { pickPersona } from './persona.js';
+import { createTalk } from './rival-talk.js';
 import { RIVAL_CADENCE, isFast, pairChance, pickRivalStance, relativeSpeed } from './pace.js';
 
 /** 自分の奥側。離すほど小さく映り、画面を横切るのに時間がかかる。2台目はさらに奥を、少し速く走る */
@@ -19,6 +20,7 @@ const HALF_LENGTH = 950;    // 自転車の長さの半分
 const CATCH_BEFORE = 600;   // 自分の横に並ぶより手前。狭い画面でも、抜いた後まで映る
 const LABEL_FADE = 400;
 const LABEL_ABOVE_HEAD = 190;
+const LINE_AT = { x: 480, y: 1260 }; // ひとことを出す、ハンドルの上で顔の下。体は漕ぐたびに揺れるので、BB の真下の地面から測る (mm)
 const FIRST_WAIT_S = 3;
 const WAIT_S = [8, 12];
 const REACTION_S = 1;       // 急に速く（遅く）なったら、これ以内に次の1台を出す
@@ -44,9 +46,10 @@ const material = fadeAtEdge(
 /**
  * pick(count): 次に出す相手 { saved, name } を count 台まで。いなければ空
  * skill(): 相手が後ろでうまく休む度合い (0〜1)
+ * say(trigger, kind): 性格 kind の相手が、その場面で話すセリフ。なければ null
  * onWin(saved): 相手をちぎったとき。saved はその1台
  */
-export function createRivals({ pick, skill, onWin }) {
+export function createRivals({ pick, skill, say, onWin }) {
   const group = new THREE.Group();
   const shadows = LANES.map(() => createGroundShadow({ edge: EDGE }));
   const wind = createWind();
@@ -56,6 +59,7 @@ export function createRivals({ pick, skill, onWin }) {
   let speed = 0;
   let wasFast = false;
   let fighting = null; // 勝負中の相手
+  let speaker = null;  // 最後に勝負した相手 { rival, talk, point: ひとことを出す場所 }。見えなくなっても、言い終えるまで残す
   let reach = 0;       // DUEL_REACH をどれだけ効かせるか。0〜1
 
   function remove(rival) {
@@ -68,7 +72,9 @@ export function createRivals({ pick, skill, onWin }) {
   function startDuel() {
     fighting = rivals.find(({ x }) => canCatch(x)) ?? null;
     if (!fighting) return;
-    fighting.duel = createDuel({ x: fighting.x, rivalStamina: THREE.MathUtils.lerp(...RIVAL_STAMINA, Math.random()), restAt: THREE.MathUtils.lerp(...RIVAL_REST_AT, Math.random()), skill: skill(), persona: pickPersona() });
+    const persona = pickPersona();
+    speaker = { rival: fighting, point: new THREE.Vector3(), talk: createTalk({ persona, say: (trigger) => say(trigger, persona.kind) }) };
+    fighting.duel = createDuel({ x: fighting.x, rivalStamina: THREE.MathUtils.lerp(...RIVAL_STAMINA, Math.random()), restAt: THREE.MathUtils.lerp(...RIVAL_REST_AT, Math.random()), skill: skill(), persona });
     fighting.pace = 1;
     fighting.startX = DUEL_LEAVE_X;
   }
@@ -77,6 +83,7 @@ export function createRivals({ pick, skill, onWin }) {
   function stepDuel(rival, dt, me) {
     const { duel } = rival;
     duel.step(dt, me);
+    speaker.talk.update(dt, duel, me);
     if (duel.place === 'dropped' || duel.place === 'won') {
       rival.isBeaten = duel.place === 'won'; // 足を止めたまま、後ろへ消える
       rival.stance = rival.isBeaten ? 'seated' : 'attack';
@@ -117,6 +124,8 @@ export function createRivals({ pick, skill, onWin }) {
     group,
     /** 勝負の様子 { x: 相手の位置, stamina: { me, rival }, isCoasting }。勝負していなければ null */
     get duel() { return fighting?.duel ?? null; },
+    /** 相手のひとこと { text, point }。黙っていれば null */
+    get line() { return speaker?.talk.line ? { text: speaker.talk.line, point: speaker.point } : null; },
     /** 画面に見えていて、いま速く漕ぎ出せば食いつける相手がいるか */
     get isCatchable() { return !fighting && !wasFast && rivals.some(({ x, isSeen }) => isSeen && canCatch(x)); },
     /** 名前と、置く場所と、濃さ */
@@ -129,6 +138,7 @@ export function createRivals({ pick, skill, onWin }) {
     })),
     /** isOn: 出してよいか / me: { stance, cadence, speed (m/s), torsoAngle }。漕いでいなければ cadence は 0 / viewHalfAt(z): 奥行き z で見えている幅の半分 (mm)。描き直しが必要なら true */
     update(dt, { isOn, me, groundY, viewHalfAt }) {
+      if (!fighting) speaker?.talk.update(dt, null, me);
       const fast = isFast(me);
       if (fast !== wasFast) wait = Math.min(wait, REACTION_S);
       if (fast && !wasFast && !fighting && isOn) startDuel();
@@ -163,6 +173,7 @@ export function createRivals({ pick, skill, onWin }) {
         }
         rival.isSeen = Math.abs(x) < viewHalfAt(z);
         racer.group.position.set(x, groundY, z);
+        if (speaker?.rival === rival) speaker.point.set(x + LINE_AT.x, groundY + LINE_AT.y, z);
         shadow.place(x + racer.wheelSpan[0], x + racer.wheelSpan[1], groundY, z);
         shadow.setEdge(...edgeAt(x));
         shadow.setOpacity(uFade.value);

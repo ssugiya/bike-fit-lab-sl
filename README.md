@@ -49,7 +49,7 @@ Press **Go ride** and your saved bikes come past, each with its own fit and colo
 
 A small bike computer shows power (bolt, W), heart rate (heart, bpm), cadence (crank, rpm), total distance (road, km) and your total wins (crown) while you ride. Power and heart rate are calculated from how you pedal: power jumps right away and heart rate follows later. They are for show only and do not affect stamina.
 
-Each rival has a personality, picked at random when a duel starts: an all-rounder, a follower who sits on your wheel, an escaper who keeps trying to get away, a diesel with a big tank who recovers slowly, or a sprinter with a small tank and sharp attacks. Easing off at the front does not always bring them past you.
+Each rival has a personality, picked at random when a duel starts: an all-rounder, a follower who sits on your wheel, an escaper who keeps trying to get away, a diesel with a big tank who recovers slowly, or a sprinter with a small tank and sharp attacks. Easing off at the front does not always bring them past you. Rivals also talk during a duel, in your language, and what they say hints at when they are tired or about to attack. The lines are in `docs/rival-lines.*.md`.
 
 Rivals get tougher as you win. Your total distance and wins are kept in your browser. Press and hold the bike computer to reset distance and wins to zero.
 
@@ -169,7 +169,7 @@ The code is in `src/`, and the tests are in `test/`.
 
 走っている間は、サイクルコンピューター風の液晶に、パワー(稲妻、W)・心拍数(ハート、bpm)・ケイデンス(クランク、rpm)・通算の距離(道、km)・通算の勝ち数(王冠)が出ます。パワーと心拍数は漕ぎ方から計算した演出用の数字です。パワーはすぐに、心拍数は遅れて変わります。体力には影響しません。
 
-相手には性格があり、勝負が始まるたびに変わります。万能型、ずっと後ろに付いてくる型、何度も逃げようとする型、体力は多いが戻りの遅い型、体力は少ないが鋭く仕掛ける型の5つです。前で緩めても、相手が前へ出てくれるとは限りません。
+相手には性格があり、勝負が始まるたびに変わります。万能型、ずっと後ろに付いてくる型、何度も逃げようとする型、体力は多いが戻りの遅い型、体力は少ないが鋭く仕掛ける型の5つです。前で緩めても、相手が前へ出てくれるとは限りません。相手は勝負の間、選んでいる言語でひとこと話します。疲れたときや仕掛けるときの合図にもなります。セリフは `docs/rival-lines.md` にあり、1行ずつ書き換えられます。
 
 勝つほど相手は手ごわくなります。通算の勝ち数は、お使いのブラウザに残ります。サイクルコンピューターを長押しすると、距離と勝ち数を0に戻せます。
 
