@@ -658,7 +658,7 @@ body:not(.view-moved) #stage-reset {
   position: absolute;
   top: calc(62px + env(safe-area-inset-top));
   left: 10px;
-  width: 74px;
+  width: 82px;
   box-sizing: border-box;
   padding: 1px 6px;
   border: 4px solid #1c1d20;
@@ -697,6 +697,7 @@ body:not(.view-moved) #stage-reset {
 }
 
 .head-unit svg {
+  flex: none;
   width: 14px;
   height: 14px;
 }

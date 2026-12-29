@@ -39,8 +39,8 @@ export const stepPower = (watts, dt, me) => {
 /** 表示するパワー。seconds は走り始めてからの秒数 */
 export const shownPower = (watts, seconds) => (watts < 8 ? 0 : Math.round(watts * (1 + WOBBLE * (Math.sin(seconds * 2.1) + Math.sin(seconds * 5.3)) / 2)));
 
-/** 走った距離 (km)。1km に2分近くかかるので、桁が増えても、進んでいると分かるよう小数を1桁残す */
-export const formatDistance = (km) => km.toFixed(km < 10 ? 2 : 1);
+/** 走った距離 (km)。1km に2分近くかかるので、桁が増えても、進んでいると分かるよう小数を1桁残す。1000km からは画面に収まらないので整数 */
+export const formatDistance = (km) => km.toFixed(km < 10 ? 2 : km < 1000 ? 1 : 0);
 
 /** 端末に残した距離 (km) を読む。壊れた値は 0 とみなす */
 export function parseDistance(stored) {
