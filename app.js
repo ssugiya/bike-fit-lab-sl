@@ -2061,6 +2061,12 @@ showWins();
 const confetti = createConfetti();
 scene.add(confetti.mesh);
 
+/** いま乗っているのが、愛車の slot の1台か。姿勢や色を変えていても、同じ1台とみなす */
+const isRiding = (slot) => slot === openedSlot
+  && memorySlots[slot].frameModel === frameModelSelect.value && memorySlots[slot].frameSize === frameSizeSelect.value;
+/** いま乗っている1台の名前。愛車でなければモデル名 */
+const ridingName = () => (openedSlot && isRiding(openedSlot) ? savedName(memorySlots[openedSlot]) : savedModelName(takeSnapshot()));
+
 const rivals = createRivals({
   skill: () => rivalSkill(wins),
   onWin({ frameColor }) {
@@ -2074,8 +2080,6 @@ const rivals = createRivals({
     cheerLeft = cheerStyle().holdS;
   },
   pick(count) {
-    const isRiding = (slot) => slot === openedSlot
-      && memorySlots[slot].frameModel === frameModelSelect.value && memorySlots[slot].frameSize === frameSizeSelect.value;
     const slots = usedSlots(memorySlots);
     // 開いた1台の姿勢だけを変えて遊んでいる間も、その1台は今の1台とみなす
     const current = findSlot(memorySlots, takeSnapshot()) ?? slots.find(isRiding);
@@ -2134,6 +2138,7 @@ const HEAD_LABEL_GAP = 190;
 /** 自分の頭の上の体力。勝負の間だけ出す */
 function placeMyStamina() {
   const { duel } = rivals;
+  if (duel && meStaminaEl.hidden) meStaminaEl.firstElementChild.textContent = ridingName(); // 勝負の間は変わらない
   meStaminaEl.hidden = !duel;
   if (!duel || !riderHead) return;
   setStamina(meStaminaEl, duel.stamina.me, isCoasting());

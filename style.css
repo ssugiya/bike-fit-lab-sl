@@ -1504,21 +1504,12 @@ body:not(.on-road) .head-unit {
   background: rgba(255, 90, 77, 0.6);
 }
 
-.my-stamina:not([hidden]) {
-  position: absolute;
-  top: 0;
-  left: 0;
-  padding: 2px 8px;
-  border-radius: 10px;
-  background: rgba(24, 27, 36, 0.62);
-  pointer-events: none;
-}
-
 /* 相手が仕掛けてきた合図。速く漕がないと離される */
 .rival-name.attacking:not([hidden]) {
   background: #c8321f;
 }
 
+.my-stamina:not([hidden]),
 .rival-name:not([hidden]) {
   position: absolute;
   top: 0;
@@ -1536,7 +1527,8 @@ body:not(.on-road) .head-unit {
   max-width: min(200px, 45%);
 }
 
-/* 長い名前は省略し、札が相手の頭の上から離れないようにする */
+/* 長い名前は省略し、札が頭の上から離れないようにする */
+.my-stamina span,
 .rival-name span {
   display: block;
   overflow: hidden;
