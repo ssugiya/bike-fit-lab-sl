@@ -9,6 +9,7 @@ import { createGroundShadow } from './shadow.js';
 import { createWind } from './wind.js';
 import { EDGE, edgeAt, fadeAtEdge, uEdge } from './edge-fade.js';
 import { canCatch, createDuel, dragOf, passingZ } from './duel.js';
+import { pickPersona } from './persona.js';
 import { RIVAL_CADENCE, isFast, pairChance, pickRivalStance, relativeSpeed } from './pace.js';
 
 /** 自分の奥側。離すほど小さく映り、画面を横切るのに時間がかかる。2台目はさらに奥を、少し速く走る */
@@ -67,7 +68,7 @@ export function createRivals({ pick, skill, onWin }) {
   function startDuel() {
     fighting = rivals.find(({ x }) => canCatch(x)) ?? null;
     if (!fighting) return;
-    fighting.duel = createDuel({ x: fighting.x, rivalStamina: THREE.MathUtils.lerp(...RIVAL_STAMINA, Math.random()), restAt: THREE.MathUtils.lerp(...RIVAL_REST_AT, Math.random()), skill: skill() });
+    fighting.duel = createDuel({ x: fighting.x, rivalStamina: THREE.MathUtils.lerp(...RIVAL_STAMINA, Math.random()), restAt: THREE.MathUtils.lerp(...RIVAL_REST_AT, Math.random()), skill: skill(), persona: pickPersona() });
     fighting.pace = 1;
     fighting.startX = DUEL_LEAVE_X;
   }
@@ -116,6 +117,8 @@ export function createRivals({ pick, skill, onWin }) {
     group,
     /** 勝負の様子 { x: 相手の位置, stamina: { me, rival }, isCoasting }。勝負していなければ null */
     get duel() { return fighting?.duel ?? null; },
+    /** 画面に見えていて、いま速く漕ぎ出せば食いつける相手がいるか */
+    get isCatchable() { return !fighting && !wasFast && rivals.some(({ x, isSeen }) => isSeen && canCatch(x)); },
     /** 名前と、置く場所と、濃さ */
     labels: () => rivals.map(({ name, labelPoint, x, startX, duel }) => ({
       name,
@@ -158,6 +161,7 @@ export function createRivals({ pick, skill, onWin }) {
           remove(rival);
           return;
         }
+        rival.isSeen = Math.abs(x) < viewHalfAt(z);
         racer.group.position.set(x, groundY, z);
         shadow.place(x + racer.wheelSpan[0], x + racer.wheelSpan[1], groundY, z);
         shadow.setEdge(...edgeAt(x));

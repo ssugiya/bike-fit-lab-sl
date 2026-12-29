@@ -2052,11 +2052,38 @@ const WINS_STORAGE_KEY = 'bikeFitWins_v1';
 let wins = 0; // ちぎった台数。この端末での通算
 try { wins = parseWins(localStorage.getItem(WINS_STORAGE_KEY)); } catch { }
 const crownEl = document.getElementById('crown');
+const stanceButton = document.querySelector('.action-pad [data-act="stance"]');
 function showWins() {
   crownEl.hidden = wins === 0;
   crownEl.querySelector('b').textContent = wins;
 }
 showWins();
+
+// 実物のように、サイクルコンピューターを長押しすると、距離と勝ち数を0に戻す
+const HOLD_MS = 700;
+const HOLD_SLIP_PX = 10; // 指がこれより動いたら、長押しとみなさない
+const headUnitEl = document.querySelector('.head-unit');
+let holdTimer = 0;
+let holdFrom = null;
+const cancelHold = () => clearTimeout(holdTimer);
+function resetHeadUnit() {
+  if (!window.confirm(getDockText().resetConfirm)) return;
+  rideKm = 0;
+  wins = 0;
+  try { localStorage.removeItem(WINS_STORAGE_KEY); } catch { }
+  showWins();
+}
+headUnitEl.addEventListener('pointerdown', (event) => {
+  cancelHold();
+  if (!event.isPrimary || event.button !== 0) return;
+  holdFrom = event;
+  holdTimer = setTimeout(resetHeadUnit, HOLD_MS);
+});
+headUnitEl.addEventListener('pointermove', ({ clientX, clientY }) => {
+  if (holdFrom && Math.hypot(clientX - holdFrom.clientX, clientY - holdFrom.clientY) > HOLD_SLIP_PX) cancelHold();
+});
+for (const type of ['pointerup', 'pointercancel', 'pointerleave']) headUnitEl.addEventListener(type, cancelHold);
+headUnitEl.addEventListener('contextmenu', (event) => event.preventDefault()); // Android の長押しメニューを出さない
 
 const confetti = createConfetti();
 scene.add(confetti.mesh);
@@ -2255,7 +2282,10 @@ function animate(now = performance.now()) {
   if (isMoved) updatePedaling();
 
   const me = { stance: gripOfState === 'aero' ? 'seated' : stance, cadence: isPedaling() && !isCoasting() ? cadence : 0, speed: speedMmPerSec / 1000, torsoAngle: state.rider.torsoAngle };
-  if (rivals.update(dt, { isOn: isRidingView(), me, groundY: groundGroup.position.y, viewHalfAt: laneViewHalf })) invalidate();
+  const needsDraw = rivals.update(dt, { isOn: isRidingView(), me, groundY: groundGroup.position.y, viewHalfAt: laneViewHalf });
+  if (needsDraw) invalidate();
+  // まだ1台もちぎっていなければ、仕掛けどきにアタックのボタンを光らせる。言葉では教えない
+  stanceButton.classList.toggle('is-calling', wins === 0 && isRidingView() && rivals.isCatchable);
   if (confetti.update(dt, { isOn: isRidingView(), speed: speedMmPerSec, groundY: groundGroup.position.y })) invalidate();
   updateHeadUnit(dt, me);
   updateCoasting(dt);

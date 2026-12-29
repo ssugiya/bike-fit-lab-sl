@@ -42,13 +42,15 @@ Press **Go ride** and your saved bikes come past, each with its own fit and colo
 - **Catch on** — when a rival is passing you, attack or spin at 120 rpm or more to start a duel.
 - **One rule** — ride hard to move ahead, ease off to recover behind. Sitting behind the rival costs less energy.
 - **Stamina** — empty the rival's bar first and drop them to win. Run out yourself and you coast for 3 seconds.
-- **Watch for attacks** — a rested rival attacks, and their name tag turns red.
+- **Watch for attacks** — a rested rival attacks, and so does one who sees you nearly stop at the front, and their name tag turns red.
 - **Keep pedaling** — below 80 rpm you slip back, and below 40 rpm the rival rides away.
 - **Lower is faster** — a low torso saves energy at the front but recovers more slowly.
 
 A small bike computer shows power (bolt, W), heart rate (heart, bpm), cadence (crank, rpm), distance (road, km) and your total wins (crown) while you ride. Distance counts from when you open the page. Power and heart rate are calculated from how you pedal: power jumps right away and heart rate follows later. They are for show only and do not affect stamina.
 
-Rivals get tougher as you win. Your total wins are kept in your browser.
+Each rival has a personality, picked at random when a duel starts: an all-rounder, a follower who sits on your wheel, an escaper who keeps trying to get away, a diesel with a big tank who recovers slowly, or a sprinter with a small tank and sharp attacks. Easing off at the front does not always bring them past you.
+
+Rivals get tougher as you win. Your total wins are kept in your browser. Press and hold the bike computer to reset distance and wins to zero.
 
 ### Controls
 
@@ -102,7 +104,7 @@ npm test
 | `kinematics.js`, `defaults.js` | Bike geometry, inverse kinematics, fit evaluation, body proportions |
 | `mobile-dock.js`, `action-pad.js` | Controls in the garage and on the road |
 | `garage.js`, `garage-strip.js`, `garage-sort.js` | Saved bikes |
-| `rivals.js`, `racer.js`, `duel.js`, `pace.js` | Rivals and the rules of a duel |
+| `rivals.js`, `racer.js`, `duel.js`, `persona.js`, `pace.js` | Rivals and the rules of a duel |
 | `head-unit.js` | Power and heart rate on the bike computer |
 | `dance.js`, `sway.js` | Standing, attacking and upper-body motion |
 | `share.js` | Share URLs |
@@ -155,13 +157,15 @@ npm test
 - **食いつく:** 抜かれている間に、アタックするか120rpm以上で回すと勝負が始まります。
 - **ルールは1つ:** 速く漕ぐと前へ出て、緩めると後ろで休めます。相手の後ろでは体力の減りが少なくなります。
 - **体力:** 相手の体力を先に使い切らせ、引き離せば勝ちです。自分が尽きると、3秒間は足が止まります。
-- **相手のアタック:** 休んだ相手は仕掛けてきます。名前の札が赤くなるのが合図です。
+- **相手のアタック:** 休んだ相手は仕掛けてきます。前で足を止めかけたときも、その隙を突かれます。名前の札が赤くなるのが合図です。
 - **足を止めない:** 80rpmを下回ると少しずつ離され、40rpmを下回ると一気に逃げられます。
 - **低い姿勢:** 前を走るときの消耗は減りますが、休んだときの回復は遅くなります。
 
 走っている間は、サイクルコンピューター風の液晶に、パワー(稲妻、W)・心拍数(ハート、bpm)・ケイデンス(クランク、rpm)・距離(道、km)・通算の勝ち数(王冠)が出ます。距離は、ページを開いてからの分です。パワーと心拍数は漕ぎ方から計算した演出用の数字です。パワーはすぐに、心拍数は遅れて変わります。体力には影響しません。
 
-勝つほど相手は手ごわくなります。通算の勝ち数は、お使いのブラウザに残ります。
+相手には性格があり、勝負が始まるたびに変わります。万能型、ずっと後ろに付いてくる型、何度も逃げようとする型、体力は多いが戻りの遅い型、体力は少ないが鋭く仕掛ける型の5つです。前で緩めても、相手が前へ出てくれるとは限りません。
+
+勝つほど相手は手ごわくなります。通算の勝ち数は、お使いのブラウザに残ります。サイクルコンピューターを長押しすると、距離と勝ち数を0に戻せます。
 
 #### 操作
 

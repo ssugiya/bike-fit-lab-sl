@@ -3,6 +3,7 @@
 // ルールは1つ。速く漕ぐと前へ出て、緩めると後ろで休む。相手の体力を先に使い切らせたら勝ち
 // ==========================================
 import { isFast } from './pace.js';
+import { STANDARD } from './persona.js';
 
 const HOLD_CADENCE = 80;    // 後ろは風よけになるので、これだけ回せば離されない。下回ると、その分だけ少しずつ離れる
 const SLIP_PER_RPM = 15;    // 1rpm 足りないごとに離れる速さ (mm/s)
@@ -10,7 +11,9 @@ const SLIP_MAX = 700;
 const FLEE_CADENCE = 40;    // これを下回ると、相手は待たずに逃げていく。遅いほど速い
 const FLEE_MAX = 4500;      // 足を止めたとき (mm/s)
 const FLEE_EASE_S = 1.5;    // 一瞬で消えないよう、加速が見える長さ
-const EASED_S = 0.5;        // 前でこれより長く緩めたら、後ろで休む相手が抜きにくる
+const SWAP_CADENCE = 70;    // これだけ回していれば、前を引くのに疲れた相手は自分の後ろへ下がる。遅ければ、そのまま離れていく
+const SURGE_FROM = 0.4;     // 逃げようとするのは、体力がこれより残っているとき
+const PASS_S = 4;           // 相手が仕掛けて、後ろから前へ出るまでのおよその長さ
 const SNAP_S = 1;           // 追いついた直後は、速く漕いでいても、まず後ろに付く
 /** 体力が尽きた後、足を止めて惰性で走る秒数 */
 export const COAST_S = 3;
@@ -41,9 +44,9 @@ const PULL_COST = 0.025;    // 相手が前で風を受けている間
 const PULL_FLOOR = 0.3;     // 前を引くだけでは、相手はここまでしか減らない
 const CHASE_REST = 0.04;    // 相手が、速い自分の後ろで休む分
 const RIVAL_REST = 0.06;    // 相手が、緩めた自分の後ろで休む分
-const RIVAL_READY = 0.85;   // 相手がここまで回復したら、アタックを仕掛ける
 // 相手のアタック。抜いた後、速く漕いで食らいつかないと引き離される
-const RIVAL_ATTACK = { cost: 0.06, passSpeed: 900, minPassSpeed: 250, pullAway: 400, holdS: 3.5, maxS: 9 };
+// 体力の使い方と引き離し方は、性格で変わる (persona.js)
+const RIVAL_ATTACK = { passSpeed: 900, minPassSpeed: 250, maxS: 9 };
 const CHASE_SHARE = 1.4;    // 相手が付いてくるために使う体力。自分の減りに対する割合。
                             // 休んでから仕掛ければ勝て、いきなり全開では足りないところに合わせた
 const RIVAL_RECOVERED = 0.25; // 惰性の間にちぎれなかった相手が、また漕ぎ出すときの体力
@@ -93,21 +96,25 @@ export const restOf = (me) => 1 + leanOf(me) * REST_PER_DEG;
 /**
  * x: 始めたときの相手の位置。まだ後ろにいれば、自分が前のまま始める / rivalStamina: 相手の残り体力
  * restAt: 前を引く相手の体力がここまで減ったら、自分の後ろへ下がって休む
+ * persona: 相手の性格 (persona.js) / random: 前へ出るか、いつ逃げるかを決める乱数
  * skill: 相手が後ろでうまく休む度合い。1 で、自分が後ろにいるときと同じ減り方になる
  */
-export function createDuel({ x = 0, rivalStamina = 1, restAt = 0.6, skill = 0 } = {}) {
+export function createDuel({ x = 0, rivalStamina = 1, restAt = 0.6, skill = 0, persona = { ...STANDARD, follow: 0 }, random = Math.random } = {}) {
   const chaseShare = CHASE_SHARE + (SHELTER - CHASE_SHARE) * skill;
   const chaseRest = CHASE_REST * (1 - skill);
   // 'behind' = 自分が後ろ, 'front' = 自分が前, 'dropped' = 置いていかれた, 'won' = ちぎった
   let place = x < AHEAD_X ? 'front' : 'behind';
   let isCaught = place === 'front';
   let held = 0;      // 後ろに付いてからの秒数
-  let eased = 0;     // 緩めすぎている秒数
+  const nextSurge = () => (persona.surgeEvery ? persona.surgeEvery * (0.6 + 0.8 * random()) : Infinity);
+  let surgeIn = nextSurge(); // 次に逃げようとするまでの秒数
   const coast = { me: 0, rival: 0 }; // 惰性で走る残りの秒数
   let velocity = 0;
   let isRivalResting = false;
   let attack = null; // 相手のアタック中の { total: 始めてからの秒数, ahead: 前に出てからの秒数 }
   const stamina = { me: 1, rival: rivalStamina };
+  // 後ろから抜いて引き離すまでに使う体力。足りないのに誘いに乗ると、途中で尽きて自滅する
+  const attackNeed = (persona.attack.cost / persona.tank) * (PASS_S + persona.attack.holdS) + 0.15;
 
   function updateStamina(dt, me) {
     const cost = effortCost(me);
@@ -126,9 +133,11 @@ export function createDuel({ x = 0, rivalStamina = 1, restAt = 0.6, skill = 0 } 
     if (!coast.me) mine -= spinCost(me);
     stamina.me = clamp(stamina.me + mine * dt, 0, 1);
     if (!coast.rival) {
-      if (attack) stamina.rival = clamp(stamina.rival - RIVAL_ATTACK.cost * dt, 0, 1);
-      else if (place === 'front') stamina.rival = clamp(stamina.rival + (cost ? chaseRest - cost * chaseShare : x <= -CLOSE_GAP ? RIVAL_REST : 0) * dt, 0, 1); // 下がっている途中では休めない
-      else if (stamina.rival > PULL_FLOOR) stamina.rival -= PULL_COST * dt;
+      let change = 0;
+      if (attack) change = -persona.attack.cost;
+      else if (place === 'front') change = cost ? chaseRest - cost * chaseShare : x <= -CLOSE_GAP ? RIVAL_REST : 0; // 下がっている途中では休めない
+      else if (stamina.rival > PULL_FLOOR) change = -PULL_COST;
+      stamina.rival = clamp(stamina.rival + ((change > 0 ? change * persona.recover : change) / persona.tank) * dt, 0, 1);
     }
   }
 
@@ -151,16 +160,26 @@ export function createDuel({ x = 0, rivalStamina = 1, restAt = 0.6, skill = 0 } 
       if (x <= -CLOSE_GAP) place = 'won';
       return;
     }
-    eased = !coast.me && me.cadence < HOLD_CADENCE ? eased + dt : 0;
     if (place === 'front') {
-      if (isRivalResting && stamina.rival >= RIVAL_READY) {
+      if (isRivalResting && stamina.rival >= persona.ready) {
         isRivalResting = false;
         attack = { total: 0, ahead: 0 };
         place = 'behind';
         held = 0;
         return;
       }
-      if (coast.me || eased >= EASED_S) isRivalResting = false;
+      // 緩めただけでは、相手は前へ出てくれるとは限らない。後ろに付いたまま休み、回復したら仕掛ける
+      const isTempted = !isFast(me) && !isRivalResting && x <= -CLOSE_GAP;
+      if (isTempted && random() < persona.follow) isRivalResting = true;
+      // 極端に緩めれば、その隙に仕掛けてくる。一瞬だけ緩めて前へ出させ、後ろで休む手は通じない
+      if (!coast.me && me.cadence < FLEE_CADENCE && x <= -CLOSE_GAP && stamina.rival >= attackNeed) {
+        isRivalResting = false;
+        attack = { total: 0, ahead: 0 };
+        place = 'behind';
+        held = 0;
+        return;
+      }
+      if (coast.me || me.cadence < FLEE_CADENCE) isRivalResting = false;
       if (coast.me || (!isFast(me) && !isRivalResting)) {
         place = 'behind';
         held = 0;
@@ -174,15 +193,22 @@ export function createDuel({ x = 0, rivalStamina = 1, restAt = 0.6, skill = 0 } 
     if (attack) {
       attack.total += dt;
       if (x >= CLOSE_GAP) attack.ahead += dt;
-      if (attack.ahead >= RIVAL_ATTACK.holdS || attack.total >= RIVAL_ATTACK.maxS) attack = null;
+      if (attack.ahead >= persona.attack.holdS || attack.total >= RIVAL_ATTACK.maxS) attack = null;
       return;
     }
     // 前を引くのに疲れた相手は、自分の後ろへ下がる
-    // 自分が遅すぎれば、休まずにそのまま離れていく
-    if (isCaught && !coast.me && me.cadence >= HOLD_CADENCE && x >= CLOSE_GAP && stamina.rival <= restAt) {
+    if (isCaught && !coast.me && me.cadence >= SWAP_CADENCE && x >= CLOSE_GAP && stamina.rival <= restAt - persona.grit) {
       isRivalResting = true;
       place = 'front';
       return;
+    }
+    if (isCaught && !coast.me && x >= CLOSE_GAP && stamina.rival > SURGE_FROM) {
+      surgeIn -= dt;
+      if (surgeIn <= 0) {
+        surgeIn = nextSurge();
+        attack = { total: 0, ahead: 0 };
+        return;
+      }
     }
     if (coast.me) held = 0;
     else if (x >= CLOSE_GAP) held += dt;
@@ -203,7 +229,7 @@ export function createDuel({ x = 0, rivalStamina = 1, restAt = 0.6, skill = 0 } 
     if (isFleeing(me)) return fleeSpeed(me);
     if (attack) {
       if (x < CLOSE_GAP) return Math.max(RIVAL_ATTACK.minPassSpeed, RIVAL_ATTACK.passSpeed - (isFast(me) ? passSpeed(me) - 450 : 0));
-      return isFast(me) ? clamp((FOLLOW_GAP - x) * 1.5, -FALL_SPEED, FALL_SPEED) : Math.max(RIVAL_ATTACK.pullAway, slipSpeed(me));
+      return isFast(me) ? clamp((FOLLOW_GAP - x) * 1.5, -FALL_SPEED, FALL_SPEED) : Math.max(persona.attack.pullAway, slipSpeed(me));
     }
     if (place === 'behind' && x >= CLOSE_GAP && me.cadence < HOLD_CADENCE) return slipSpeed(me);
     const limit = place === 'front' && isFast(me) ? passSpeed(me) : isCaught ? FALL_SPEED : CATCH_SPEED;

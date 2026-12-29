@@ -257,7 +257,7 @@ test('前では90rpm、後ろでは110rpmが体力の維持。上なら減り、
 test('緩めたままなら、相手が疲れていても、どの場面からでもいずれ離される', () => {
   for (const x of [-1950, 0, 1950]) for (const rivalStamina of [0.3, 0.6, 1]) for (const cadence of [0, 60, 70]) {
     const duel = createDuel({ x, rivalStamina, restAt: 0.7 });
-    const time = until(duel, { ...easy, cadence }, ({ place }) => place === 'dropped', 25);
+    const time = until(duel, { ...easy, cadence }, ({ place }) => place === 'dropped', 45);
     assert.equal(duel.place, 'dropped', `${x} ${rivalStamina} ${cadence}: ${time}`);
   }
 });
