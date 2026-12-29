@@ -107,7 +107,9 @@ The code is in `src/`, and the tests are in `test/`.
 | `mobile-dock.js`, `action-pad.js` | Controls in the garage and on the road |
 | `garage.js`, `garage-strip.js`, `garage-sort.js` | Saved bikes |
 | `rivals.js`, `racer.js`, `duel.js`, `persona.js`, `pace.js` | Rivals and the rules of a duel |
-| `head-unit.js` | Power and heart rate on the bike computer |
+| `bike-computer.js`, `head-unit.js` | The bike computer: display, and the power and heart rate behind it |
+| `head-labels.js` | Names and stamina above the riders |
+| `saddle.js`, `crank.js`, `wheel.js`, `fork.js`, `cockpit.js` | Shapes of the bike parts |
 | `dance.js`, `sway.js` | Standing, attacking and upper-body motion |
 | `share.js` | Share URLs |
 | `i18n.js` | Translations |

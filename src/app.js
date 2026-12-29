@@ -21,6 +21,8 @@ import {
 import { createCockpit, tapeMat } from './cockpit.js';
 import { createHand } from './hands.js';
 import { createShoe } from './shoe.js';
+import { createSaddle } from './saddle.js';
+import { crankArmGeometry, spiderArmGeometry } from './crank.js';
 import { createHelmet, shellMat } from './helmet.js';
 import { HAIR_COLOR, createHairGeometry, girthOf, torsoProfile } from './body.js';
 import { CADENCE_RANGE, STARTING_CADENCE, degPerSecond, parseCadence } from './cadence.js';
@@ -53,8 +55,10 @@ import { createJointFan, KNEE_MAX_FAN, KNEE_MIN_FAN, ELBOW_FAN, TORSO_FAN } from
 import { createPlumbLine } from './plumb-line.js';
 import { coastCadence, coastSpeed, pickRivals, roadSpeed } from './pace.js';
 import { createRivals } from './rivals.js';
-import { RESTING_BPM, formatDistance, pulseScale, shownPower, stepBpm, stepPower } from './head-unit.js';
-import { CLOSE_GAP, dragOf, COAST_S, isMilestone, parseWins, rivalSkill } from './duel.js';
+import { createBikeComputer } from './bike-computer.js';
+import { createHeadLabels } from './head-labels.js';
+import { createViewGizmo } from './view-gizmo.js';
+import { CLOSE_GAP, dragOf, COAST_S, isMilestone, rivalSkill } from './duel.js';
 import { createConfetti } from './confetti.js';
 import { fadeAtEdge, uBehind } from './edge-fade.js';
 import { createBuildings } from './buildings.js';
@@ -350,122 +354,6 @@ function disposeGroup(group) {
   });
   group.clear();
 }
-
-/**
- * 2点間を結ぶ円柱メッシュを生成
- */
-function createTube(p1, p2, radius, material) {
-  const dir = new THREE.Vector3().subVectors(p2, p1);
-  const len = dir.length();
-  if (len < 0.001) return new THREE.Object3D();
-
-  const geo = new THREE.CylinderGeometry(radius, radius, len, 8);
-  const mesh = new THREE.Mesh(geo, material);
-  mesh.position.copy(p1).addScaledVector(dir, 0.5);
-  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-  return mesh;
-}
-
-
-/**
- * ローポリ・サドルを生成
- *
- * 上面輪郭（後部が広く、ノーズへ向けて細くなる）と側面プロファイル
- * （後部がわずかに高く、中央が沈み、ノーズがやや下がる）を
- * 断面ロフトでつなぐ。上面中央には浅い溝を付け、座面らしく見せる。
- * 原点は座面トップ中央付近、X+ が前方、単位は mm。
- */
-function createSaddle(material, railMaterial, length) {
-  // [x, 半幅, 上面Y, 下面Y] 後端 → ノーズ先端
-  const sections = [
-    [-132, 46, -2, -16],
-    [-118, 68, 2, -21],
-    [-84, 70, 1, -23],
-    [-40, 52, -3, -23],
-    [10, 36, -5, -21],
-    [62, 26, -5, -19],
-    [104, 19, -3, -16],
-    [132, 13, -3, -13],
-    [142, 5, -5, -11],
-  ];
-
-  // 上面は左右の座骨部が高く中央が沈む八角形断面
-  const ring = (halfWidth, topY, bottomY) => [
-    [-halfWidth, topY - 9],
-    [-halfWidth * 0.58, topY],
-    [0, topY - 4],
-    [halfWidth * 0.58, topY],
-    [halfWidth, topY - 9],
-    [halfWidth * 0.66, bottomY],
-    [0, bottomY - 3],
-    [-halfWidth * 0.66, bottomY],
-  ];
-
-  const positions = [];
-  const indices = [];
-  const ringSize = 8;
-
-  sections.forEach(([x, halfWidth, topY, bottomY]) => {
-    ring(halfWidth, topY, bottomY).forEach(([z, y]) => {
-      positions.push(x, y, z);
-    });
-  });
-
-  for (let s = 0; s < sections.length - 1; s++) {
-    for (let i = 0; i < ringSize; i++) {
-      const a = s * ringSize + i;
-      const b = s * ringSize + ((i + 1) % ringSize);
-      const c = (s + 1) * ringSize + i;
-      const d = (s + 1) * ringSize + ((i + 1) % ringSize);
-      indices.push(a, c, b, b, c, d);
-    }
-  }
-
-  // 後端・ノーズ先端のキャップ（扇形）
-  const capCenter = (sectionIndex) => {
-    const [x, , topY, bottomY] = sections[sectionIndex];
-    positions.push(x, (topY + bottomY) / 2, 0);
-    return positions.length / 3 - 1;
-  };
-  const rearCenter = capCenter(0);
-  const noseCenter = capCenter(sections.length - 1);
-  const noseBase = (sections.length - 1) * ringSize;
-  for (let i = 0; i < ringSize; i++) {
-    const next = (i + 1) % ringSize;
-    indices.push(rearCenter, next, i);
-    indices.push(noseCenter, noseBase + i, noseBase + next);
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setIndex(indices);
-  geo.computeVertexNormals(); // flatShading 前提で面ごとに陰影が付く
-
-  const group = new THREE.Group();
-  group.add(new THREE.Mesh(geo, material));
-
-  // サドルレール（後部からノーズへ収束する2本の細いチューブ）
-  [-1, 1].forEach((side) => {
-    const rear = new THREE.Vector3(-96, -30, side * 30);
-    const mid = new THREE.Vector3(-8, -34, side * 24);
-    const front = new THREE.Vector3(96, -24, side * 9);
-    group.add(createTube(rear, mid, 3.2, railMaterial));
-    group.add(createTube(mid, front, 3.2, railMaterial));
-  });
-
-  // 前後の中央で座面の上縁を測る。中央のくぼみは測定に含めない。
-  const centerX = (sections[0][0] + sections[sections.length - 1][0]) / 2;
-  const i = sections.findIndex(([x]) => x >= centerX);
-  const [x0, , y0] = sections[i - 1];
-  const [x1, , y1] = sections[i];
-  const topY = THREE.MathUtils.lerp(y0, y1, (centerX - x0) / (x1 - x0));
-  const modelLength = sections[sections.length - 1][0] - sections[0][0];
-  group.scale.x = length / modelLength;
-  group.position.set(-centerX * group.scale.x, -topY, 0);
-  return group;
-}
-
-
 
 /** 向かい合う2点を結ぶ、八角断面の部品 */
 function createBeam(p1, p2, sizes, material) {
@@ -1019,26 +907,6 @@ function updateHud(bike, fit, kneeOffset) {
   dock?.refresh();
 }
 
-/** BBから +X へ伸びる、先細りのクランクアーム */
-function crankArmGeometry(len, z) {
-  const shape = new THREE.Shape(
-    [[-24, -12], [-12, -24], [12, -24], [len, -16], [len + 14, -8],
-    [len + 14, 8], [len, 16], [12, 24], [-12, 24], [-24, 12]]
-      .map(([x, y]) => new THREE.Vector2(x, y))
-  );
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: 18, bevelEnabled: false });
-  return geo.translate(0, 0, z - 9);
-}
-
-/** チェーンリングを支える4本の太い腕の1本。中心側が太く、外へ少し絞る */
-function spiderArmGeometry(angle, z) {
-  const shape = new THREE.Shape(
-    [[0, -27], [30, -25], [86, -17], [86, 17], [30, 25], [0, 27]].map(([x, y]) => new THREE.Vector2(x, y))
-  );
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: 7, bevelEnabled: false });
-  return geo.translate(0, 0, z - 3.5).rotateZ(angle);
-}
-
 /** 寸法が変わったときだけ、クランクと脚のメッシュを作り直す */
 function buildCrankAndLegs(landmarks, fit, s, r) {
   disposeGroup(crankLegGroup);
@@ -1396,146 +1264,7 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
   });
 });
 
-// ==========================================
-// 3Dギズモ (Unity/Blender風・右上)
-// カメラの向きに連動してXYZ軸が回転する。
-// 軸の丸をクリックでその方向からの視点にスナップ、
-// ドラッグでカメラをオービット回転できる。
-// 軸の対応: X=赤(前方) / Y=緑(上) / Z=青(横) ※Three.js座標系
-// ==========================================
-const gizmoCanvas = document.getElementById('gizmo-canvas');
-const gizmoCtx = gizmoCanvas.getContext('2d');
-const GIZMO_SIZE = 112;
-const gizmoDpr = Math.min(window.devicePixelRatio || 1, 2);
-gizmoCanvas.width = GIZMO_SIZE * gizmoDpr;
-gizmoCanvas.height = GIZMO_SIZE * gizmoDpr;
-
-// 表示はBlender式 Z-up: X=横(赤) / Y=前方(緑) / Z=上(青)
-// 内部座標はThree.js標準のY-upのまま、ラベルだけ対応付けている
-const GIZMO_AXES = [
-  { label: 'X', dir: new THREE.Vector3(0, 0, 1), color: '#f87171' }, // 横
-  { label: 'Y', dir: new THREE.Vector3(1, 0, 0), color: '#4ade80' }, // 前方
-  { label: 'Z', dir: new THREE.Vector3(0, 1, 0), color: '#60a5fa' }, // 上
-];
-let gizmoBalls = []; // {x, y, r, dir, label} クリック判定用
-let gizmoHover = null;
-
-function updateGizmo() {
-  const ctx = gizmoCtx;
-  ctx.setTransform(gizmoDpr, 0, 0, gizmoDpr, 0, 0);
-  ctx.clearRect(0, 0, GIZMO_SIZE, GIZMO_SIZE);
-
-  const cx = GIZMO_SIZE / 2;
-  const cy = GIZMO_SIZE / 2;
-  const R = 36;
-
-  // 背景の円
-  ctx.beginPath();
-  ctx.arc(cx, cy, 52, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(24, 27, 36, 0.8)';
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
-  ctx.lineWidth = 1;
-  ctx.stroke();
-
-  // ワールド軸をカメラ座標系へ変換して2D投影
-  const invQuat = camera.quaternion.clone().invert();
-  const items = [];
-  GIZMO_AXES.forEach((axis) => {
-    [1].forEach((sign) => {
-      const v = axis.dir.clone().multiplyScalar(sign).applyQuaternion(invQuat);
-      items.push({
-        label: axis.label,
-        color: axis.color,
-        sign,
-        dir: axis.dir.clone().multiplyScalar(sign),
-        x: cx + v.x * R,
-        y: cy - v.y * R,
-        depth: v.z, // + が手前
-      });
-    });
-  });
-  items.sort((a, b) => a.depth - b.depth); // 奥から描く
-
-  gizmoBalls = [];
-  items.forEach((it) => {
-    const alpha = 0.35 + 0.65 * ((it.depth + 1) / 2); // 奥は薄く
-    ctx.globalAlpha = alpha;
-
-    // 軸の線（正方向のみ）
-    if (it.sign > 0) {
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(it.x, it.y);
-      ctx.strokeStyle = it.color;
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-    }
-
-    const isHover = gizmoHover?.label === it.label;
-    const r = it.sign > 0 ? (isHover ? 12 : 10.5) : (isHover ? 8 : 6.5);
-    ctx.beginPath();
-    ctx.arc(it.x, it.y, r, 0, Math.PI * 2);
-    if (it.sign > 0) {
-      ctx.fillStyle = it.color;
-      ctx.fill();
-      ctx.fillStyle = '#0f1117';
-      ctx.font = 'bold 11px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(it.label, it.x, it.y + 0.5);
-    } else {
-      ctx.fillStyle = 'rgba(24, 27, 36, 0.9)';
-      ctx.fill();
-      ctx.strokeStyle = it.color;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-    gizmoBalls.push({ x: it.x, y: it.y, r: Math.max(r, 11), dir: it.dir, item: it });
-  });
-
-  // 中心点
-  ctx.beginPath();
-  ctx.arc(cx, cy, 3, 0, Math.PI * 2);
-  ctx.fillStyle = '#e2e8f0';
-  ctx.fill();
-}
-
-// 軸クリックでその方向からの視点へスナップ（距離と注視点は維持）
-function snapCameraToAxis(dir) {
-  const offset = camera.position.clone().sub(controls.target);
-  const dist = offset.length();
-  const d = dir.clone();
-  if (Math.abs(d.y) > 0.99) d.z += 0.02; // 真上/真下のジンバル回避
-  d.normalize();
-  camera.position.copy(controls.target).addScaledVector(d, dist);
-  controls.update();
-}
-
-function gizmoHitTest(e) {
-  const rect = gizmoCanvas.getBoundingClientRect();
-  const mx = e.clientX - rect.left;
-  const my = e.clientY - rect.top;
-  // 手前の丸を優先（後から描いたものが手前）
-  for (let i = gizmoBalls.length - 1; i >= 0; i--) {
-    const b = gizmoBalls[i];
-    if ((mx - b.x) ** 2 + (my - b.y) ** 2 <= b.r ** 2) return b;
-  }
-  return null;
-}
-
-gizmoCanvas.addEventListener('pointermove', (e) => {
-  const hit = gizmoHitTest(e);
-  gizmoHover = hit ? hit.item : null;
-  invalidate();
-  gizmoCanvas.style.cursor = hit ? 'pointer' : 'default';
-});
-gizmoCanvas.addEventListener('click', (e) => {
-  const hit = gizmoHitTest(e);
-  if (hit) snapCameraToAxis(hit.dir);
-});
-gizmoCanvas.addEventListener('pointerleave', () => { gizmoHover = null; invalidate(); });
+const viewGizmo = createViewGizmo({ canvas: document.getElementById('gizmo-canvas'), camera, controls, invalidate });
 
 // スライダーバインドヘルパー
 function bindSlider(id, obj, key, unit, onChange) {
@@ -2014,78 +1743,10 @@ let lastTime = performance.now();
 let speedMmPerSec = 0;
 
 // 愛車とすれ違うのは、道を走っている間だけ
-// サイクルコンピューターのパワーと心拍数。見せるだけで、体力には影響しない
-const powerValueEl = document.getElementById('road-power-value');
-const POWER_REFRESH_S = 0.5; // 数字が読めるよう、間を置いて書き換える
-const distanceValueEl = document.getElementById('road-distance-value');
-let rideKm = 0; // 開いてから道を走った距離。ガレージのローラーの分は数えない
-let watts = 0;
-let rideSeconds = 0;
-let powerShownAt = -Infinity;
-const heartIconEl = document.getElementById('road-heart-icon');
-const crankIconEl = document.getElementById('road-crank-icon');
-const heartValueEl = document.getElementById('road-heart-value');
-let bpm = RESTING_BPM;
-let heartBeat = 0;
-function updateHeadUnit(dt, me) {
-  const { duel } = rivals;
-  const effort = { ...me, isSheltered: duel?.place === 'behind' && duel.x >= CLOSE_GAP, drag: dragOf(me) };
-  bpm = stepBpm(bpm, dt, effort);
-  watts = stepPower(watts, dt, effort);
-  rideSeconds += dt;
-  if (!isRidingView()) return;
-  rideKm += (speedMmPerSec * dt) / 1e6;
-  const distance = formatDistance(rideKm);
-  if (distanceValueEl.textContent !== distance) distanceValueEl.textContent = distance;
-  if (rideSeconds - powerShownAt >= POWER_REFRESH_S) {
-    powerShownAt = rideSeconds;
-    powerValueEl.textContent = shownPower(watts, rideSeconds);
-  }
-  crankIconEl.style.transform = `rotate(${Math.round(state.rider.crankAngle)}deg)`; // 実際の足に合わせて回る
-  heartBeat += (bpm / 60) * dt;
-  const shown = String(Math.round(bpm));
-  if (heartValueEl.textContent !== shown) heartValueEl.textContent = shown;
-  if (!reducedMotion.matches) heartIconEl.style.transform = `scale(${pulseScale(heartBeat).toFixed(3)})`;
-}
-
 const isRidingView = () => focus === 'road' && !document.hidden;
 let lastRival = null;
-const WINS_STORAGE_KEY = 'bikeFitWins_v1';
-let wins = 0; // ちぎった台数。この端末での通算
-try { wins = parseWins(localStorage.getItem(WINS_STORAGE_KEY)); } catch { }
-const crownEl = document.getElementById('crown');
 const stanceButton = document.querySelector('.action-pad [data-act="stance"]');
-function showWins() {
-  crownEl.hidden = wins === 0;
-  crownEl.querySelector('b').textContent = wins;
-}
-showWins();
-
-// 実物のように、サイクルコンピューターを長押しすると、距離と勝ち数を0に戻す
-const HOLD_MS = 700;
-const HOLD_SLIP_PX = 10; // 指がこれより動いたら、長押しとみなさない
-const headUnitEl = document.querySelector('.head-unit');
-let holdTimer = 0;
-let holdFrom = null;
-const cancelHold = () => clearTimeout(holdTimer);
-function resetHeadUnit() {
-  if (!window.confirm(getDockText().resetConfirm)) return;
-  rideKm = 0;
-  wins = 0;
-  try { localStorage.removeItem(WINS_STORAGE_KEY); } catch { }
-  showWins();
-}
-headUnitEl.addEventListener('pointerdown', (event) => {
-  cancelHold();
-  if (!event.isPrimary || event.button !== 0) return;
-  holdFrom = event;
-  holdTimer = setTimeout(resetHeadUnit, HOLD_MS);
-});
-headUnitEl.addEventListener('pointermove', ({ clientX, clientY }) => {
-  if (holdFrom && Math.hypot(clientX - holdFrom.clientX, clientY - holdFrom.clientY) > HOLD_SLIP_PX) cancelHold();
-});
-for (const type of ['pointerup', 'pointercancel', 'pointerleave']) headUnitEl.addEventListener(type, cancelHold);
-headUnitEl.addEventListener('contextmenu', (event) => event.preventDefault()); // Android の長押しメニューを出さない
+const bikeComputer = createBikeComputer(document.querySelector('.head-unit'), { reducedMotion, askReset: () => window.confirm(getDockText().resetConfirm) });
 
 const confetti = createConfetti();
 scene.add(confetti.mesh);
@@ -2097,15 +1758,10 @@ const isRiding = (slot) => slot === openedSlot
 const ridingName = () => (openedSlot && isRiding(openedSlot) ? savedName(memorySlots[openedSlot]) : savedModelName(takeSnapshot()));
 
 const rivals = createRivals({
-  skill: () => rivalSkill(wins),
+  skill: () => rivalSkill(bikeComputer.wins),
   onWin({ frameColor }) {
-    wins++;
-    try { localStorage.setItem(WINS_STORAGE_KEY, String(wins)); } catch { }
-    showWins();
-    crownEl.classList.remove('won');
-    void crownEl.offsetWidth; // 続けて勝っても、毎回動かし直す
-    crownEl.classList.add('won');
-    confetti.burst({ color: frameColor ?? DEFAULT_COLORS.frameColor, isMilestone: isMilestone(wins), isReduced: reducedMotion.matches });
+    bikeComputer.addWin();
+    confetti.burst({ color: frameColor ?? DEFAULT_COLORS.frameColor, isMilestone: isMilestone(bikeComputer.wins), isReduced: reducedMotion.matches });
     cheerLeft = cheerStyle().holdS;
   },
   pick(count) {
@@ -2126,54 +1782,14 @@ scene.add(rivals.group);
 const laneViewHalf = (z) =>
   (camera.position.distanceTo(controls.target) - z) * Math.tan(deg2rad(camera.fov / 2)) * camera.aspect + Math.abs(controls.target.x);
 
-const rivalNameEls = [...document.querySelectorAll('.rival-name')];
-const NAME_GAP_PX = 4;
-/** 表示の下端を point に合わせる。行数が増えてもヘルメットに被らない */
-function placeAboveHead(el, point) {
-  placeAt(el, point, true);
-  el.style.transform += ' translateY(-50%)';
-}
-
-function placeRivalNames() {
-  const labels = rivals.labels();
-  rivalNameEls.forEach((el, i) => {
-    const label = labels[i];
-    el.hidden = !label || label.opacity <= 0;
-    if (el.hidden) return;
-    el.firstElementChild.textContent = label.name;
-    setStamina(el, label.stamina);
-    el.classList.toggle('attacking', label.isAttacking);
-    el.style.opacity = label.opacity;
-    placeAboveHead(el, label.point);
-  });
-}
-
-/** 重なる表示を上へよける。よけた先で重ならないよう、下のものから順に決める */
-function separateHeadLabels() {
-  const shown = [meStaminaEl, ...rivalNameEls].filter((el) => !el.hidden);
-  shown.forEach((el, i) => shown.slice(0, i).forEach((lower) => liftAbove(el, lower)));
-}
-
-/** 2人が重なる間は、el の表示を other の上へよける */
-function liftAbove(el, other) {
-  const [a, b] = [other, el].map((each) => each.getBoundingClientRect());
-  const gap = Math.max(a.left - b.right, b.left - a.right);
-  const lift = Math.max(0, b.bottom - a.top + NAME_GAP_PX) * (1 - THREE.MathUtils.smoothstep(gap, 0, 40));
-  el.style.transform += ` translateY(${-lift}px)`;
-}
-
-const meStaminaEl = document.getElementById('my-stamina');
+const headLabels = createHeadLabels({ meEl: document.getElementById('my-stamina'), rivalEls: [...document.querySelectorAll('.rival-name')], placeAt });
 const HEAD_LABEL_GAP = 190;
-/** 自分の頭の上の体力。勝負の間だけ出す */
-function placeMyStamina() {
+/** 2人の頭の上の名前と体力。自分の分は、勝負の間だけ出す */
+function placeHeadLabels() {
   const { duel } = rivals;
-  if (duel && meStaminaEl.hidden) meStaminaEl.firstElementChild.textContent = ridingName(); // 勝負の間は変わらない
-  meStaminaEl.hidden = !duel;
-  if (!duel || !riderHead) return;
-  setStamina(meStaminaEl, duel.stamina.me, isCoasting());
-  const point = riderHead.getWorldPosition(new THREE.Vector3());
-  point.y += HEAD_LABEL_GAP;
-  placeAboveHead(meStaminaEl, point);
+  const point = duel && riderHead?.getWorldPosition(new THREE.Vector3());
+  if (point) point.y += HEAD_LABEL_GAP;
+  headLabels.update(rivals.labels(), point && { point, getName: ridingName, stamina: duel.stamina.me, isSpent: isCoasting() });
 }
 
 /** 勝負で体力が尽きたら、しばらく足を止めて惰性で走る。その後は、座って休める回転数から漕ぎ直す */
@@ -2194,15 +1810,6 @@ function updateCoasting(dt) {
   }
   if (isCoasting() !== wasCoasting) dock.refresh();
   pedalShare += ((isCoasting() ? 0 : 1) - pedalShare) * Math.min(1, dt * 5);
-}
-
-function setStamina(el, value, isSpent = false) {
-  const bar = el.querySelector('.stamina');
-  bar.hidden = value === null;
-  if (value === null) return;
-  bar.firstElementChild.style.width = `${value * 100}%`;
-  bar.dataset.level = isSpent || value < 0.2 ? 'low' : value < 0.5 ? 'mid' : 'high';
-  bar.classList.toggle('spent', isSpent);
 }
 
 /** 勝負の間はカメラを引き、2台の真ん中をゆっくり追う。自分で向きを変えた後は動かさない */
@@ -2289,9 +1896,11 @@ function animate(now = performance.now()) {
   const needsDraw = rivals.update(dt, { isOn: isRidingView(), me: pace, groundY: groundGroup.position.y, viewHalfAt: laneViewHalf });
   if (needsDraw) invalidate();
   // まだ1台もちぎっていなければ、仕掛けどきにアタックのボタンを光らせる。言葉では教えない
-  stanceButton.classList.toggle('is-calling', wins === 0 && isRidingView() && rivals.isCatchable);
+  stanceButton.classList.toggle('is-calling', bikeComputer.wins === 0 && isRidingView() && rivals.isCatchable);
   if (confetti.update(dt, { isOn: isRidingView(), speed: speedMmPerSec, groundY: groundGroup.position.y })) invalidate();
-  updateHeadUnit(dt, me);
+  const { duel } = rivals;
+  const isSheltered = duel?.place === 'behind' && duel.x >= CLOSE_GAP;
+  bikeComputer.update(dt, { effort: { ...me, isSheltered, drag: dragOf(me) }, speed: me.speed, crankAngle: state.rider.crankAngle, isShown: isRidingView() });
   updateCoasting(dt);
   updateDuelView(dt);
 
@@ -2299,12 +1908,10 @@ function animate(now = performance.now()) {
   if (!needsRender) return;
   needsRender = false;
   updateScenery();
-  updateGizmo();
+  viewGizmo.update();
   renderer.render(scene, camera);
   placeJointLabel();
-  placeRivalNames();
-  placeMyStamina();
-  separateHeadLabels();
+  placeHeadLabels();
 }
 
 // 起動時に state から全スライダーUIを同期
