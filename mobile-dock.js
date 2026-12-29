@@ -12,7 +12,7 @@ import { nextSwatch } from './palettes.js';
 import { KNEE_MAX_LIMITS, elbowLimits } from './kinematics.js';
 
 // 1つの対象に部品がいくつかあるときの内訳。3D表示の下端で切り替える
-const PARTS = { bike: ['model', 'size', 'wheel', 'stay'], saddle: ['saddleHeight', 'setback'], bar: ['stemLength', 'spacerHeight', 'handleWidth', 'aero'] };
+const PARTS = { rider: ['height', 'lean'], bike: ['model', 'size', 'wheel', 'stay'], saddle: ['saddleHeight', 'setback'], bar: ['stemLength', 'spacerHeight', 'handleWidth', 'aero'] };
 const BAR_HINTS = { stemLength: ['closer', 'farther'], spacerHeight: ['lower', 'higher'], handleWidth: ['narrower', 'wider'] };
 const REPEAT_DELAY_MS = 380;
 const REPEAT_INTERVAL_MS = 130;
@@ -72,6 +72,16 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
     if (activeStep() === 'height') {
       const feet = getHeightInFeet(height);
       return { value: `${height / 10} cm${feet ? ` (${feet})` : ''}`, atStart: height <= heightRange.min, atEnd: height >= heightRange.max };
+    }
+    if (activeStep() === 'lean') {
+      const { lean, leanRange } = view;
+      return {
+        value: `${Math.round(lean.angle)}°`,
+        note: lean.isAuto ? text.leanAuto : `${text.leanAuto} ${Math.round(lean.autoAngle)}°`,
+        hints: [text.leanDown, text.leanUp],
+        atStart: lean.angle <= leanRange.min,
+        atEnd: lean.angle >= leanRange.max,
+      };
     }
     if (activeStep() === 'setback') {
       const { noseSetback, setbackRange, kneeOffset, kneeOffsetChange } = view;
@@ -293,7 +303,7 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
     }
 
     // 名前は体型だけを指すよう、性別の言葉を使わない
-    byId('dock-bodies').hidden = target !== 'rider';
+    byId('dock-bodies').hidden = activeStep() !== 'height';
     bodyBtns.forEach((btn, i) => {
       btn.textContent = `${text.model} ${'AB'[i]}`;
       btn.setAttribute('aria-pressed', String(view.body === i));

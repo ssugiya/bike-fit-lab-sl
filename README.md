@@ -16,7 +16,7 @@ BikeRideLab is a browser app with a real-scale (1 unit = 1 mm) 3D bike and a rid
 - **Adjust while pedaling** — saddle height and setback, stem length, spacers, handlebar width, crank length, wheel depth (or a rear disc) and clip-on aero bars.
 - **See what changed** — a blue silhouette shows the previous position, and the drop and torso angle show the difference.
 - **Joint angles on the body** — a fan over the knee or back shows where you are in the range.
-- **Your body** — set your height and one of two body types. Limb lengths, torso and shoulder width can be set in the detailed settings (⋯).
+- **Your body** — set your height, one of two body types and how far you lean. Limb lengths, torso and shoulder width can be set in the detailed settings (⋯).
 - **Colors** — 21 color sets, a random generator, and a color for each part.
 - **My bikes** — save up to 30 bikes, name them, reorder them and switch between them. They are stored only in your browser.
 - **Share** — send the current bike as a URL. Whoever opens it can save it to their own garage. Bike names are not included.
@@ -131,7 +131,7 @@ npm test
 - **漕ぎながら調整:** サドルの高さと前後、ステム長、スペーサー、ハンドル幅、クランク長、ホイールの深さ(後輪ディスクも可)、TTバー。
 - **変化が見える:** 直前の姿が青い影で残り、落差と前傾角には差が出ます。
 - **関節の角度:** 膝や背中に扇を重ね、今の角度が範囲のどこかを示します。
-- **体型:** 身長と、2種類の体型を選べます。手足や胴の長さ、肩幅は詳細設定(⋯)で変えられます。
+- **ライダー:** 身長と2種類の体型、上体の前傾を選べます。手足や胴の長さ、肩幅は詳細設定(⋯)で変えられます。
 - **色:** 21種類の配色セットと「おまかせ」に加え、部品ごとにも選べます。
 - **愛車:** 30台まで保存でき、名前を付けたり並べ替えたりできます。保存先はお使いのブラウザの中だけです。
 - **共有:** 表示中の1台をURLで送れます。受け取った人は「保存」で自分の愛車に加えられます。付けた名前は送られません。

@@ -507,8 +507,9 @@ body {
   height: calc(100% - var(--road-band));
 }
 
+/* 乗り方の診断はガレージで読むもの。走っている間は景色をふさぐので出さない */
 .on-road .hud-warning {
-  bottom: calc(var(--road-band) + 16px);
+  display: none;
 }
 
 .stage-place {
@@ -1725,9 +1726,7 @@ body:not(.on-road) .head-unit {
     left: 96px;
   }
 
-  /* 道での bottom も打ち消す。top と両方効くと、縦いっぱいに伸びる */
-  .hud-warning,
-  .on-road .hud-warning {
+  .hud-warning {
     top: 66px;
     bottom: auto;
   }
@@ -2090,17 +2089,5 @@ body:not(.on-road) .head-unit {
     flex-direction: column;
     gap: 1px;
     margin-bottom: 5px;
-  }
-}
-
-/* 狭い画面では、左上の液晶と右上の言語ボタンをよけて警告を出す */
-@media (max-width: 700px) {
-  body.on-road:not(.details-open) .hud-warning {
-    top: calc(114px + env(safe-area-inset-top));
-    left: 92px;
-    right: 10px;
-    width: auto;
-    max-width: none;
-    transform: none;
   }
 }

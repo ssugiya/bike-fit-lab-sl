@@ -2606,9 +2606,16 @@ const stepBarPart = (key) => (direction) => {
   if (next !== state.setup[key]) setBarPart(key, next);
 };
 const nextOf = (list, current) => list[(list.indexOf(current) + 1) % list.length];
+/** 前傾の範囲。道では警告を出さないので、手がハンドルから離れる手前までしか起こせない */
+function leanRangeOf({ angle, autoAngle }) {
+  if (focus !== 'road') return leanRange;
+  const { frame, setup, rider } = state;
+  const reach = Math.floor(heldTorsoAngle(computeBikeGeometry(frame, setup), setup, rider, leanRange.max));
+  return { ...leanRange, max: Math.min(leanRange.max, Math.max(reach, autoAngle, angle)) };
+}
 function leanBy(direction) {
   const lean = describeLean();
-  const next = stepLean(lean, direction, leanRange);
+  const next = stepLean(lean, direction, leanRangeOf(lean));
   if (next.angle !== lean.angle) setLean(next);
 }
 function cadenceBy(direction) {
@@ -2618,6 +2625,7 @@ function cadenceBy(direction) {
 dock = createMobileDock({
   getView() {
     const model = currentModel();
+    const lean = describeLean();
     return {
       ...summary,
       previous: previousValues,
@@ -2650,8 +2658,8 @@ dock = createMobileDock({
       barRanges,
       shoulderWidth: state.rider.shoulderWidth,
       torso: { angle: state.rider.torsoAngle, change: torsoChange, onFan: !fanEnds[0].hidden },
-      lean: describeLean(),
-      leanRange,
+      lean,
+      leanRange: leanRangeOf(lean),
       grip: gripOfState,
       elbowFlex: Math.round(fitOfState.elbowFlexDeg),
       elbowStatus: fitOfState.items.find((i) => i.key === 'elbow').status,
@@ -2675,6 +2683,7 @@ dock = createMobileDock({
       const slot = nextSlot(memorySlots, findSlot(memorySlots, takeSnapshot()), direction);
       if (slot) openMemorySlot(slot);
     },
+    lean: leanBy,
     height(direction) {
       const next = stepValue(state.rider.height, direction, heightRange);
       if (next !== state.rider.height) setHeight(next);
