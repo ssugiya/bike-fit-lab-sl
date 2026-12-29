@@ -696,6 +696,11 @@ body:not(.view-moved) #stage-reset {
   font-variant-numeric: tabular-nums;
 }
 
+/* 実物と同じく、速さをいちばん大きく */
+.head-unit .speed b {
+  font-size: 22px;
+}
+
 .head-unit svg {
   flex: none;
   width: 14px;

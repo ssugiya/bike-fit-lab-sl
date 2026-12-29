@@ -47,7 +47,7 @@ Press **Go ride** and your saved bikes come past, each with its own fit and colo
 - **Keep pedaling** — below 80 rpm you slip back, and below 40 rpm the rival rides away. Press **PEDAL** to stop pedaling and coast: you roll on, slowing down little by little, and fall back as your speed drops. At the front, the rival comes past right away.
 - **Lower is faster** — a low torso saves energy at the front but recovers more slowly.
 
-A small bike computer shows power (bolt, W), heart rate (heart, bpm), cadence (crank, rpm), total distance (road, km) and your total wins (crown) while you ride. Power and heart rate are calculated from how you pedal: power jumps right away and heart rate follows later. They are for show only and do not affect stamina.
+A small bike computer shows speed (gauge, km/h), power (bolt, W), heart rate (heart, bpm), cadence (crank, rpm), total distance (road, km) and your total wins (crown) while you ride. Speed, power and heart rate are calculated from how you pedal: power jumps right away, speed builds a moment later and heart rate follows last. A low torso makes you a little faster, and behind a rival you keep your speed with less power. They are for show only and do not affect stamina.
 
 Each rival has a personality, picked at random when a duel starts: an all-rounder, a follower who sits on your wheel, an escaper who keeps trying to get away, a diesel with a big tank who recovers slowly, or a sprinter with a small tank and sharp attacks. Easing off at the front does not always bring them past you. Rivals also talk during a duel, in your language, and what they say hints at when they are tired or about to attack. The lines are in `docs/rival-lines.*.md`.
 
@@ -167,7 +167,7 @@ The code is in `src/`, and the tests are in `test/`.
 - **足を止めない:** 80rpmを下回ると少しずつ離され、40rpmを下回ると一気に逃げられます。「PEDAL」を押すと、足を止めて惰性で進みます。だんだん遅くなり、速さが落ちた分だけ離されます。前にいるときは、相手がすぐに抜きにきます。
 - **低い姿勢:** 前を走るときの消耗は減りますが、休んだときの回復は遅くなります。
 
-走っている間は、サイクルコンピューター風の液晶に、パワー(稲妻、W)・心拍数(ハート、bpm)・ケイデンス(クランク、rpm)・通算の距離(道、km)・通算の勝ち数(王冠)が出ます。パワーと心拍数は漕ぎ方から計算した演出用の数字です。パワーはすぐに、心拍数は遅れて変わります。体力には影響しません。
+走っている間は、サイクルコンピューター風の液晶に、速さ(メーター、km/h)・パワー(稲妻、W)・心拍数(ハート、bpm)・ケイデンス(クランク、rpm)・通算の距離(道、km)・通算の勝ち数(王冠)が出ます。速さ・パワー・心拍数は漕ぎ方から計算した演出用の数字です。パワーはすぐに、速さは少し遅れて、心拍数はもっと遅れて変わります。低く伏せると少し速くなり、相手の後ろではパワーが下がっても速さは落ちません。体力には影響しません。
 
 相手には性格があり、勝負が始まるたびに変わります。万能型、ずっと後ろに付いてくる型、何度も逃げようとする型、体力は多いが戻りの遅い型、体力は少ないが鋭く仕掛ける型の5つです。前で緩めても、相手が前へ出てくれるとは限りません。相手は勝負の間、選んでいる言語でひとこと話します。疲れたときや仕掛けるときの合図にもなります。セリフは `docs/rival-lines.md` にあり、1行ずつ書き換えられます。
 

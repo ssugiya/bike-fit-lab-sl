@@ -16,6 +16,7 @@ const HOLD_SLIP_PX = 10; // 指がこれより動いたら、長押しとみな�
 /** askReset(): 長押しされたとき、0に戻してよいかを確かめる */
 export function createBikeComputer(root, { reducedMotion, askReset }) {
   const byId = (id) => root.querySelector(`#${id}`);
+  const speedEl = byId('road-speed-value');
   const powerEl = byId('road-power-value');
   const distanceEl = byId('road-distance-value');
   const heartEl = byId('road-heart-value');
@@ -102,6 +103,7 @@ export function createBikeComputer(root, { reducedMotion, askReset }) {
       unsavedKm += km;
       if (seconds - savedAt >= DISTANCE_SAVE_S) saveDistance();
       show(distanceEl, formatDistance(totalKm));
+      show(speedEl, String(Math.round(speed * 3.6)));
       if (seconds - powerShownAt >= POWER_REFRESH_S) {
         powerShownAt = seconds;
         powerEl.textContent = shownPower(watts, seconds);

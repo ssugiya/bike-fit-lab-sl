@@ -54,6 +54,7 @@ import { createMobileDock, formatSigned } from './mobile-dock.js';
 import { createJointFan, KNEE_MAX_FAN, KNEE_MIN_FAN, ELBOW_FAN, TORSO_FAN } from './joint-fan.js';
 import { createPlumbLine } from './plumb-line.js';
 import { coastCadence, coastSpeed, pickRivals, roadSpeed } from './pace.js';
+import { stepSpeed } from './head-unit.js';
 import { createRivals } from './rivals.js';
 import { createBikeComputer } from './bike-computer.js';
 import { createHeadLabels } from './head-labels.js';
@@ -1742,6 +1743,7 @@ mobileQuery.addEventListener('change', () => {
 // ==========================================
 let lastTime = performance.now();
 let speedMmPerSec = 0;
+let duelSpeed = 0; // 足を止めたとき、勝負でどれだけ離されるかを決める速さ (m/s)。見せる速さを変えても、勝負の強さが変わらないように分ける
 
 // 愛車とすれ違うのは、道を走っている間だけ
 const isRidingView = () => focus === 'road' && !document.hidden;
@@ -1893,12 +1895,20 @@ function animate(now = performance.now()) {
     isMoved = false;
   }
 
-  // ケイデンスに見合う速さで走る。道で足を止めたら、惰性で進みながらだんだん遅くなる
+  // 道では漕ぐ力に見合う速さで走る。足を止めたら、惰性で進みながらだんだん遅くなる
   const isRolling = focus === 'road' && (isCoasting() || !isPedaling());
-  const speedGoal = isPedaling() ? roadSpeed(cadence) * 1000 : 0;
-  if (isRolling) speedMmPerSec = coastSpeed(speedMmPerSec / 1000, dt, dragOf({ stance: 'seated', torsoAngle: state.rider.torsoAngle })) * 1000;
-  else speedMmPerSec += (speedGoal - speedMmPerSec) * Math.min(1, dt * 3);
-  if (speedMmPerSec < 20 && speedGoal === 0) speedMmPerSec = 0;
+  const paceGoal = isPedaling() ? roadSpeed(cadence) : 0;
+  const effort = { stance: gripOfState === 'aero' ? 'seated' : stance, cadence, torsoAngle: state.rider.torsoAngle };
+  if (isRolling) {
+    const drag = dragOf({ ...effort, stance: 'seated' });
+    speedMmPerSec = coastSpeed(speedMmPerSec / 1000, dt, drag) * 1000;
+    duelSpeed = coastSpeed(duelSpeed, dt, drag);
+  } else {
+    if (focus === 'road') speedMmPerSec = stepSpeed(speedMmPerSec / 1000, dt, { ...effort, drag: dragOf(effort) }) * 1000;
+    else speedMmPerSec += (paceGoal * 1000 - speedMmPerSec) * Math.min(1, dt * 3);
+    duelSpeed += (paceGoal - duelSpeed) * Math.min(1, dt * 3);
+  }
+  if (speedMmPerSec < 20 && paceGoal === 0) speedMmPerSec = 0;
   if (speedMmPerSec > 0) {
     invalidate();
     // 進行方向+Xのためrotation.zはマイナス
@@ -1917,9 +1927,9 @@ function animate(now = performance.now()) {
 
   if (isMoved) updatePedaling();
 
-  const me = { stance: gripOfState === 'aero' ? 'seated' : stance, cadence: isPedaling() && !isCoasting() ? cadence : 0, speed: speedMmPerSec / 1000, torsoAngle: state.rider.torsoAngle };
+  const me = { ...effort, cadence: isPedaling() && !isCoasting() ? cadence : 0, speed: speedMmPerSec / 1000 };
   // 足を止めても、すぐには置いていかれない。落ちた速さの分だけ離される
-  const pace = isRolling && !isCoasting() ? { ...me, stance: 'seated', cadence: coastCadence(me.speed), isCoasting: true } : me;
+  const pace = isRolling && !isCoasting() ? { ...me, stance: 'seated', cadence: coastCadence(duelSpeed), isCoasting: true } : me;
   const needsDraw = rivals.update(dt, { isOn: isRidingView(), me: pace, groundY: groundGroup.position.y, viewHalfAt: laneViewHalf });
   if (needsDraw || !rivalLine.hidden) invalidate(); // 相手が消えた後も、ひとことを消すまでは描く
   // まだ1台もちぎっていなければ、仕掛けどきにアタックのボタンを光らせる。言葉では教えない

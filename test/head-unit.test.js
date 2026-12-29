@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RESTING_BPM, formatDistance, parseDistance, pulseScale, shownPower, steadyBpm, steadyPower, stepBpm, stepPower } from '../src/head-unit.js';
+import { RESTING_BPM, formatDistance, parseDistance, pulseScale, shownPower, steadyBpm, steadyPower, steadySpeed, stepBpm, stepPower, stepSpeed } from '../src/head-unit.js';
 
 const at = (cadence, stance = 'seated') => ({ stance, cadence });
 const after = (bpm, seconds, me) => {
@@ -63,10 +63,38 @@ test('表示するパワーの揺れは、4%までに収まる', () => {
 });
 
 test('距離は、増えるほど小数を減らして4文字までに収める', () => {
-  assert.deepEqual([0, 1.234, 12.34, 345.67, 1234.56].map(formatDistance), ['0.00', '1.23', '12.3', '345.7', '1235']);
+  assert.deepEqual([0, 1.234, 12.34, 345.67, 999.94, 999.96, 1234.56].map(formatDistance), ['0.00', '1.23', '12.3', '345.7', '999.9', '1000', '1235']);
 });
 
 test('端末に残した距離を読む。壊れた値は 0 とみなす', () => {
   assert.equal(parseDistance('12.345'), 12.345);
   for (const stored of [null, '', 'abc', '-2', 'NaN', 'Infinity']) assert.equal(parseDistance(stored), 0, `${stored}`);
+});
+
+const kmh = (me) => steadySpeed(me) * 3.6;
+
+test('速さは80rpmで時速33km。踏むほど伸びるが、全開でも65kmは超えない', () => {
+  assert.ok(Math.abs(kmh(at(80)) - 33) < 1e-9);
+  assert.equal(kmh(at(0)), 0);
+  for (let cadence = 10; cadence <= 220; cadence += 10) assert.ok(kmh(at(cadence)) > kmh(at(cadence - 10)), `${cadence}`);
+  assert.ok(kmh(at(120, 'attack')) > kmh(at(120, 'standing')) && kmh(at(120, 'standing')) > kmh(at(120)));
+  assert.equal(Math.round(kmh(at(80, 'attack'))), 45);
+  for (let cadence = 10; cadence <= 220; cadence += 10) assert.ok(kmh(at(cadence, 'attack')) > kmh(at(cadence - 10, 'attack')), `${cadence}`);
+  assert.ok(kmh(at(220, 'attack')) < 65);
+});
+
+test('低く伏せると速くなり、相手の後ろではパワーが下がっても速さは落ちない', () => {
+  assert.ok(kmh({ ...at(80), drag: 0.9 }) > 33.5);
+  const sheltered = { ...at(80), isSheltered: true };
+  assert.ok(steadyPower(sheltered) < steadyPower(at(80)));
+  assert.equal(kmh(sheltered), kmh(at(80)));
+});
+
+test('速さは少し遅れて伸び、緩めるともっとゆっくり落ちる', () => {
+  const [easy, hard] = [at(80), at(140, 'attack')];
+  const [low, high] = [easy, hard].map(steadySpeed);
+  const share = (speed) => (speed - low) / (high - low);
+  assert.ok(share(stepSpeed(low, 0.3, hard)) < 0.3);
+  assert.ok(share(stepSpeed(low, 3, hard)) > 0.8);
+  assert.ok(share(stepSpeed(high, 1.5, easy)) > 0.5);
 });
