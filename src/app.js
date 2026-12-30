@@ -1262,9 +1262,26 @@ function turnToRest() {
   return (crankAngle - state.rider.crankAngle + 360) % 360;
 }
 
+// 道で操作盤から変えた前傾と手の位置は、立ち漕ぎと同じ走り方で、自転車の設定ではない。
+// 走り出す前の姿勢を覚えておき、ガレージに戻ったら元に戻す
+let parkedPosture = null;
+function keepPosture() {
+  if (focus !== 'road') return;
+  const { torsoMode, torsoAngle } = state.rider;
+  parkedPosture ??= { rider: { torsoMode, torsoAngle }, setup: { gripMode: state.setup.gripMode } };
+}
+function restorePosture() {
+  if (!parkedPosture) return;
+  Object.assign(state.rider, parkedPosture.rider);
+  Object.assign(state.setup, parkedPosture.setup);
+  syncSliderUI('torsoAngle', state.rider.torsoAngle, '°');
+  parkedPosture = null;
+}
+
 /** 注目する調整を切り替える。null なら全身に戻る */
 function setFocus(next) {
   if (next === focus) return;
+  if (next !== 'road' && next !== null) restorePosture();
   // サドルの高さと前後は同じ扇を使うので、切り替えても印を残す
   if (KNEE_TARGETS[next]?.fan !== KNEE_TARGETS[focus]?.fan || !KNEE_TARGETS[next]) previousValues = null;
   focus = next;
@@ -2200,6 +2217,7 @@ function takeThumbnail() {
 function loadMemorySlot(slot) {
   const saved = memorySlots[slot];
   if (!saved) return;
+  parkedPosture = null;
   applySnapshot(saved);
   openedSlot = slot;
 }
@@ -2237,8 +2255,10 @@ function applySnapshot(saved) {
 {
   const panel = document.getElementById('control-panel');
   const notSettings = ['inp-lang', 'inp-autoRotate', 'inp-crankAngle'];
+  const postures = ['inp-torsoAngle', 'inp-torsoAuto', 'inp-gripMode', 'inp-barType', 'inp-aeroBar'];
   panel.addEventListener('input', (e) => {
     if (notSettings.includes(e.target.id)) return;
+    if (postures.includes(e.target.id)) parkedPosture = null; // ここで選んだ姿勢は、走りながらでも設定として残す
     recordHistory();
     mergeChanges = true;
   }, true);
@@ -2484,15 +2504,17 @@ dock = createMobileDock({
   },
   flashPart(key) { flash = { key, startedAt: performance.now() }; },
   actions: {
-    leanUp: () => leanBy(1),
-    leanDown: () => leanBy(-1),
-    leanAuto: () => setLean({ angle: describeLean().autoAngle, isAuto: true }),
+    leanUp() { keepPosture(); leanBy(1); },
+    leanDown() { keepPosture(); leanBy(-1); },
+    leanAuto() { keepPosture(); setLean({ angle: describeLean().autoAngle, isAuto: true }); },
     hands() {
+      keepPosture();
       const next = nextOf(gripsOf(state.setup), gripOfState);
       if (next === 'aero') stance = 'seated'; // 肘を乗せたままでは立てない
       setGripMode(next);
     },
     stance() {
+      keepPosture();
       if (gripOfState === 'aero') setGripMode(homeGrip());
       stance = nextOf(STANCES, stance);
       if (stance !== 'seated' && !isPedaling()) setPlaying(true);

@@ -442,7 +442,7 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
       return;
     }
     const isFull = usedSlots(slots).length === SLOT_KEYS.length;
-    if (!isFull && (!opened || target === 'garage')) {
+    if (!isFull && !opened) {
       if (!garage.save()) return;
       showToast(text.savedToGarage);
       garageCount.classList.remove('bump');
