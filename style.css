@@ -316,14 +316,14 @@ body {
 }
 
 /* カラータブ: 名前と色見本を1行に並べる */
-.color-heading {
+.section-heading {
   margin: 20px 0 10px;
   font-size: 12px;
   font-weight: 700;
   color: var(--text-muted);
 }
 
-.color-heading:first-child {
+.section-heading:first-child {
   margin-top: 0;
 }
 
@@ -360,52 +360,6 @@ body {
 }
 
 /* 比較メモリーバー */
-/* 詳細設定アコーディオン */
-.advanced-settings {
-  margin-top: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
-  background: rgba(15, 23, 42, 0.35);
-  overflow: hidden;
-}
-
-.advanced-settings summary {
-  padding: 10px 12px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #cbd5e1;
-  cursor: pointer;
-  list-style: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  user-select: none;
-}
-
-.advanced-settings summary::-webkit-details-marker {
-  display: none;
-}
-
-.advanced-settings summary::after {
-  content: '▸';
-  font-size: 11px;
-  color: #94a3b8;
-  transition: transform 0.15s ease;
-}
-
-.advanced-settings[open] summary::after {
-  transform: rotate(90deg);
-}
-
-.advanced-settings summary:hover {
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.advanced-body {
-  padding: 8px 12px 4px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
 /* ヘッダー共有ボタン */
 .panel-header-top {
   display: flex;
@@ -656,11 +610,12 @@ body:not(.view-moved) #stage-reset {
 /* サイクルコンピューター風の液晶 */
 .head-unit {
   position: absolute;
-  top: calc(62px + env(safe-area-inset-top));
-  left: 10px;
-  width: 74px;
-  box-sizing: border-box;
-  padding: 1px 6px;
+  right: calc(10px + env(safe-area-inset-right));
+  bottom: calc(var(--road-band) + 12px);
+  display: grid;
+  grid-template-columns: 56px 50px; /* 距離は5文字、パワーは4文字まで */
+  column-gap: 11px;
+  padding: 1px 5px;
   border: 4px solid #1c1d20;
   border-radius: 10px;
   background: linear-gradient(#cdd5c4, #bcc6b2);
@@ -686,19 +641,31 @@ body:not(.view-moved) #stage-reset {
   padding: 3px 0;
 }
 
-.head-unit > div + div {
+.head-unit > div:nth-child(n + 3) {
   border-top: 1px solid rgba(27, 32, 25, 0.3);
 }
 
 .head-unit b {
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .head-unit svg {
-  width: 14px;
-  height: 14px;
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+
+/* 左右の列の境目 */
+.head-unit::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 66px;
+  width: 1px;
+  background: rgba(27, 32, 25, 0.3);
 }
 
 .head-unit .crown[hidden] {
@@ -1560,6 +1527,22 @@ body:not(.on-road) .head-unit {
   text-overflow: ellipsis;
 }
 
+/* 相手のひとこと。相手のハンドルの上、顔の下に出す */
+.rival-line:not([hidden]) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: rgba(24, 27, 36, 0.82);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .joint-label:not([hidden]) {
   position: absolute;
   top: 0;
@@ -1818,10 +1801,7 @@ body:not(.on-road) .head-unit {
 
   /* 視点の操作の左隣 */
   .head-unit {
-    top: auto;
     right: 140px;
-    bottom: calc(var(--road-band) + 12px);
-    left: auto;
   }
 
   .on-road .camera-gizmo {

@@ -85,10 +85,23 @@ const HEAD_BOTTOM = { depth: 58, width: 52 };
 const HUB_HALF_WIDTH = 65;
 const BB_HALF_WIDTH = 36;
 
+const ROAD_WHEEL = { wheelOuterRadius: 339, rimOuterRadius: 311 };
+const tireHalfWidth = ({ wheelOuterRadius, rimOuterRadius }) => (wheelOuterRadius - rimOuterRadius) / 2;
+
+/**
+ * 後輪を左右から挟むステーの、前端の左右位置。太いタイヤでは、タイヤの外周の位置で触れないところまで広げる
+ * max: 前端がフレームから離れてしまわない限度
+ */
+function stayStartZ(length, endZ, tubeWidth, { min, max }, wheel) {
+  const t = Math.max(0, Math.min(0.9, (length - wheel.wheelOuterRadius) / length));
+  const needed = tireHalfWidth(wheel) + 1 + tubeWidth / 2;
+  return Math.max(min, Math.min(max, (needed - endZ * t) / (1 - t)));
+}
+
 /**
  * 一般的なカーボンロードを想定したフレームのチューブ。太さは試作値で、特定の車種の実寸ではない
  */
-export function frameTubes(bike, { headTubeLength, seatTubeLength, seatstayJoinPct = 85 }) {
+export function frameTubes(bike, { headTubeLength, seatTubeLength, seatstayJoinPct = 85, topTubeFrontDrop = 0, topTubeRearDrop = 0 }, wheel = ROAD_WHEEL) {
   const { BB, HT_top, HT_bottom, dirHT, ST_top, dirST, RearHub } = bike;
 
   // 実車と同じく、ダウンチューブはヘッド下端より上につなぐ。下端に合わせると前輪に重なる
@@ -100,6 +113,15 @@ export function frameTubes(bike, { headTubeLength, seatTubeLength, seatstayJoinP
   const stayJoin = add(BB, dirST, seatTubeLength * (seatstayJoinPct / 100));
   const both = (make) => [1, -1].map((s) => make(s));
   const atZ = (p, z) => ({ ...p, z });
+  const lengthTo = (p) => Math.hypot(p.x - RearHub.x, p.y - RearHub.y);
+  const chainstayZ = stayStartZ(lengthTo(BB), HUB_HALF_WIDTH, 20, { min: 26, max: 38 }, wheel);
+  const seatstayZ = stayStartZ(lengthTo(stayJoin), HUB_HALF_WIDTH - 2, 12, { min: 18, max: 40 }, wheel);
+  // 太いタイヤのために上端を広げると、シートチューブから離れる。その間を左右の短い部材でつなぐ
+  const yokeEnd = lerpPoint(atZ(stayJoin, seatstayZ), atZ(RearHub, HUB_HALF_WIDTH - 2), 0.08);
+  const yokes = seatstayZ <= 23 ? [] : both((s) => tube('yoke', atZ(stayJoin, 0), atZ(yokeEnd, s * yokeEnd.z), [[0, 17, 14], [1, 15, 12]]));
+  // 下げすぎても、つなぎ目がチューブの外へ出ないようにする
+  const topFront = Math.min(20 + topTubeFrontDrop, headTubeLength - 20);
+  const topRear = Math.min(13 + topTubeRearDrop, seatTubeLength - 60);
 
   return [
     tube('head', HT_bottom, HT_top, [[0, HEAD_BOTTOM.depth, HEAD_BOTTOM.width], [1, 48, 44]]),
@@ -109,19 +131,20 @@ export function frameTubes(bike, { headTubeLength, seatTubeLength, seatstayJoinP
       [0.84, 53, 40],
       [1, 55 + gusset, 43, -gusset / 2],
     ]),
-    tube('top', add(HT_top, dirHT, 20), add(ST_top, dirST, -13), [
+    tube('top', add(HT_top, dirHT, topFront), add(ST_top, dirST, -topRear), [
       [0, 36 + gusset / 2, 38, -gusset / 4],
       [0.16, 33, 36],
       [1, 23, 29],
     ]),
     // 後輪との隙間を取るため、断面を少し前へ寄せる
     tube('seat', BB, ST_top, [[0, 48, 40, 5], [0.45, 38, 34, 4], [1, 35, 32, 0]]),
-    ...both((s) => tube('chainstay', atZ(BB, s * 26), atZ(RearHub, s * HUB_HALF_WIDTH), [
+    ...both((s) => tube('chainstay', atZ(BB, s * chainstayZ), atZ(RearHub, s * HUB_HALF_WIDTH), [
       [0, 32, 20], [0.4, 26, 16], [1, 18, 13],
     ])),
-    ...both((s) => tube('seatstay', atZ(stayJoin, s * 18), atZ(RearHub, s * (HUB_HALF_WIDTH - 2)), [
+    ...both((s) => tube('seatstay', atZ(stayJoin, s * seatstayZ), atZ(RearHub, s * (HUB_HALF_WIDTH - 2)), [
       [0, 17, 12], [1, 13, 10],
     ])),
+    ...yokes,
   ];
 }
 
@@ -143,9 +166,9 @@ export function frameDrums(bike) {
 }
 
 /** フォーク。クラウンからブレードまで、肩が張り出さない幅でつなぐ */
-export function forkSolids({ HT_bottom, dirHT, FrontHub }) {
+export function forkSolids({ HT_bottom, dirHT, FrontHub }, wheel = ROAD_WHEEL) {
   const crownHeight = 22;
-  const bladeZ = 28; // ブレード上端の中心。幅28mmのタイヤとの隙間を残す
+  const bladeZ = Math.max(28, tireHalfWidth(wheel) + 14); // ブレード上端の中心。タイヤとの隙間を残す
   const { fore, side } = sectionAxes({ x: -dirHT.x, y: -dirHT.y, z: 0 }); // dirHT は下向き。ヘッドチューブの断面と向きを揃える
   const crownEnd = add(HT_bottom, dirHT, crownHeight);
   const crown = [

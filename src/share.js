@@ -20,6 +20,11 @@ const URL_SETUP_KEYS = {
   rd: 'rearDisc',
   ab: 'aeroBar',
   ss: 'seatstayJoinPct',
+  bt: 'barType',
+  br: 'barRise',
+  bw: 'barSweep',
+  wo: 'wheelOuterRadius',
+  wr: 'rimOuterRadius',
 };
 const URL_RIDER_KEYS = {
   bm: 'body',
@@ -42,6 +47,9 @@ const URL_FRAME_KEYS = {
   hta: 'headTubeAngle',
   htl: 'headTubeLength',
   sta: 'seatTubeAngle',
+  stl: 'seatTubeLength',
+  tf: 'topTubeFrontDrop',
+  tr: 'topTubeRearDrop',
   bbd: 'bbDrop',
   cs: 'chainstayLength',
   fo: 'forkOffset',
@@ -103,6 +111,7 @@ export function applyShareParams(params, state) {
   if (['hoods', 'flat', 'drops', 'auto', 'aero'].includes(params.get('gm'))) state.setup.gripMode = params.get('gm');
   if (params.get('sz') === 'custom') readNumbers(params, URL_FRAME_KEYS, state.frame);
   readNumbers(params, URL_SETUP_KEYS, state.setup);
+  state.setup.barType = state.setup.barType === 1 ? 1 : 0;
   // 股関節の位置がない以前の共有URLは、当時の固定値で開く
   if (params.has('sb') && !params.has('hb')) {
     state.rider.hipHeight = LEGACY_RIDER.hipHeight;

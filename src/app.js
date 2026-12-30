@@ -16,6 +16,7 @@ import {
   computeAeroBar,
   headPose,
   gripWeights,
+  isFlatBar,
   solve2LinkIK3D,
 } from './kinematics.js';
 import { createCockpit, tapeMat } from './cockpit.js';
@@ -35,6 +36,10 @@ import { frameTubes, frameDrums, logoQuads, stemRings, octagonRing, sectionAxes 
 import { loftGeometry, mergeParts, limbGeometry, placeLimb, annulusGeometry } from './meshes.js';
 import {
   DEFAULT_FRAME,
+  STANDARD_TOP_TUBE,
+  roadParts,
+  barSetup,
+  DROP_BAR_MAX,
   DEFAULT_SETUP,
   DEFAULT_RIDER,
   DEFAULT_COLORS,
@@ -44,7 +49,7 @@ import {
   deriveFromHeight,
 } from './defaults.js';
 import { encodeShareParams, applyShareParams, LEGACY_RIDER } from './share.js';
-import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepLean, stepValue, shiftValue, lerpPose, WHEELS, nextWheel, wheelIndex } from './selection.js';
+import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepLean, stepValue, shiftValue, lerpPose, PHONE_RANGES, WHEELS, nextWheel, wheelIndex } from './selection.js';
 import { PALETTES, describePalette, luminance, randomColors } from './palettes.js';
 import { cleanName, findSlot, freeSlot, moveSlot, nextSlot, usedSlots } from './garage.js';
 import { BRIEF_GHOST, createGhost } from './ghost.js';
@@ -54,9 +59,11 @@ import { createMobileDock, formatSigned } from './mobile-dock.js';
 import { createJointFan, KNEE_MAX_FAN, KNEE_MIN_FAN, ELBOW_FAN, TORSO_FAN } from './joint-fan.js';
 import { createPlumbLine } from './plumb-line.js';
 import { coastCadence, coastSpeed, pickRivals, roadSpeed } from './pace.js';
+import { stepSpeed } from './head-unit.js';
 import { createRivals } from './rivals.js';
 import { createBikeComputer } from './bike-computer.js';
 import { createHeadLabels } from './head-labels.js';
+import { createLinePicker, parseLines } from './rival-talk.js';
 import { createViewGizmo } from './view-gizmo.js';
 import { CLOSE_GAP, dragOf, COAST_S, isMilestone, rivalSkill } from './duel.js';
 import { createConfetti } from './confetti.js';
@@ -75,7 +82,7 @@ let frameModels = [];
 const state = {
   ...DEFAULT_COLORS,
   frameColorMode: 'solid',
-  frame: { ...DEFAULT_FRAME },
+  frame: { ...DEFAULT_FRAME, ...STANDARD_TOP_TUBE },
   setup: { ...DEFAULT_SETUP },
   rider: { ...DEFAULT_RIDER },
 };
@@ -112,6 +119,8 @@ controls.update();
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const mobileQuery = window.matchMedia('(max-width: 700px)');
 const FULL_VIEW = { x: 90, y: 590, halfWidth: 880, halfHeight: 900, depth: 250 };
+const VIEW_ENDS = [-771, 970]; // FULL_VIEW で、余白を残して映る後ろと前の端
+let bikeExcess = { half: 0, shift: 0 }; // 車輪がその外に出る長い自転車のとき、カメラを引く分と、前後へずらす分 (mm)
 const GROUND_Y = -270; // 地面のおおよその高さ
 const HEAD_TOP_Y = 1480; // 大柄な人の頭のおおよその高さ
 const LEG_VIEW = { x: 0, y: 370, halfWidth: 450, halfHeight: 620, depth: 150 }; // 腰からペダルまで
@@ -157,7 +166,9 @@ function idealView() {
   // 広い画面は全身のままでも見やすいので、寄せ方を控えめにする
   const closeness = mobileQuery.matches ? 1 : WIDE_CLOSENESS;
   const close = FOCUS_VIEWS[activeFocus()] ?? FULL_VIEW;
-  const mix = (key) => THREE.MathUtils.lerp(FULL_VIEW[key], close[key], closeness);
+  const full = { ...FULL_VIEW, x: FULL_VIEW.x + bikeExcess.shift, halfWidth: FULL_VIEW.halfWidth + bikeExcess.half };
+  const near = close === FULL_VIEW ? full : focus === 'handleWidth' ? { ...close, halfWidth: Math.max(close.halfWidth, state.setup.handleWidth / 2 + 90) } : close;
+  const mix = (key) => THREE.MathUtils.lerp(full[key], near[key], closeness);
   const tan = Math.tan(deg2rad(camera.fov / 2));
   const inDuel = focus === 'road' && roadView === 'duel';
   const isCheering = focus === 'road' && roadView === 'cheer';
@@ -683,11 +694,22 @@ function updateFlash(now) {
  * pose の姿を描く。省略すると state を描き、判定と画面の数値も更新する。
  * 変形の途中では、判定と数値は行き先のものを保つ。
  */
+/** 長い自転車でも、車輪が画面の端で切れないようにする */
+function fitBikeLength({ RearHub, FrontHub }, radius) {
+  const rear = Math.max(0, VIEW_ENDS[0] - (RearHub.x - radius));
+  const front = Math.max(0, FrontHub.x + radius - VIEW_ENDS[1]);
+  const next = { half: (rear + front) / 2, shift: (front - rear) / 2 };
+  if (next.half === bikeExcess.half && next.shift === bikeExcess.shift) return;
+  bikeExcess = next;
+  glideView();
+}
+
 function rebuildScene(pose = state) {
   const isFinal = pose === state;
   if (isFinal) {
     morph = null;
     updateCrankNote();
+    syncChoices();
   }
   disposeGroup(bikeGroup);
   disposeGroup(riderGroup);
@@ -698,7 +720,10 @@ function rebuildScene(pose = state) {
 
   // --- 座標計算 (BB = 0, 0, 0) ---
   const bike = computeBikeGeometry(f, s);
-  if (isFinal) syncSliderUI('noseSetback', Math.round(bike.metrics.noseSetback), ' mm');
+  if (isFinal) {
+    syncSliderUI('noseSetback', Math.round(bike.metrics.noseSetback), ' mm');
+    fitBikeLength(bike, s.wheelOuterRadius);
+  }
   const BB = toVec3(bike.BB);
   const ST_top = toVec3(bike.ST_top);
   const dirST = ST_top.clone().sub(BB).normalize();
@@ -720,12 +745,12 @@ function rebuildScene(pose = state) {
   twoTone.uSplit.value = !isTwoTone ? SOLID_COLOR_SPLIT : isVertical ? f.stack * 0.52 : f.reach * 0.35;
 
   // --- フレーム描画（全チューブを1つのメッシュにまとめる） ---
-  const tubes = frameTubes(bike, { ...f, seatstayJoinPct: s.seatstayJoinPct ?? 85 });
+  const tubes = frameTubes(bike, { ...f, seatstayJoinPct: s.seatstayJoinPct ?? 85 }, s);
   bikeGroup.add(new THREE.Mesh(
     loftGeometry([...tubes.map((tube) => tube.sections.map(octagonRing)), ...frameDrums(bike)]),
     frameMat
   ));
-  bikeGroup.add(createFork(bike, forkMat));
+  bikeGroup.add(createFork(bike, forkMat, s));
 
   // ダウンチューブのロゴ（側面に沿う四角を左右6個ずつ）
   const logoGeo = new THREE.BufferGeometry();
@@ -832,7 +857,7 @@ function rebuildScene(pose = state) {
     const forearm = createLimb(LIMBS.forearm, elbow, wrist, armMat, armGirth);
     riderGroup.add(
       sleeve, upperArm, elbowJoint, forearm,
-      createHand(toVec3(grip), side, MATS.skin, landmarks.gripWeights, deg2rad((s.handleAngle || 0) + 6))
+      createHand(toVec3(grip), side, MATS.skin, landmarks.gripWeights, deg2rad((s.handleAngle || 0) + 6), landmarks.handYaw)
     );
     return { sleeve, upperArm, elbowJoint, forearm, shoulder, wrist, grip, bend };
   });
@@ -1280,7 +1305,7 @@ function bindSlider(id, obj, key, unit, onChange) {
   });
 }
 
-const unitOf = (key) => (key.includes('Angle') ? '°' : key.endsWith('Pct') ? '%' : ' mm');
+const unitOf = (key) => (key.includes('Angle') || key === 'barSweep' ? '°' : key.endsWith('Pct') ? '%' : ' mm');
 
 function syncSliderUI(id, value, unit) {
   const inp = document.getElementById(`inp-${id}`);
@@ -1417,12 +1442,13 @@ function applyFrameGeometry(model, sizeKey) {
   if (!geom) return;
   sizeAnchor = null;
   const { crankLength, ...frame } = geom;
-  Object.assign(state.frame, frame, { name: `${model.brand} ${model.name} (${sizeKey})` });
+  Object.assign(state.frame, STANDARD_TOP_TUBE, frame, { name: `${model.brand} ${model.name} (${sizeKey})` });
+  Object.assign(state.setup, roadParts(state.setup));
   // 完成車の公表値があるサイズだけ反映。未掲載なら現在の設定を維持する。
   if (Number.isFinite(crankLength)) {
     setCrankLength(crankLength);
   }
-  ['stack', 'reach', 'headTubeAngle', 'headTubeLength', 'seatTubeAngle', 'bbDrop', 'chainstayLength', 'forkOffset'].forEach((k) => {
+  ['stack', 'reach', 'headTubeAngle', 'headTubeLength', 'seatTubeAngle', 'seatTubeLength', 'bbDrop', 'chainstayLength', 'forkOffset', ...Object.keys(STANDARD_TOP_TUBE)].forEach((k) => {
     const inp = document.getElementById(`inp-${k}`);
     const val = document.getElementById(`val-${k}`);
     const unit = k.includes('Angle') ? '°' : ' mm';
@@ -1590,17 +1616,58 @@ function setGripMode(gripMode) {
   dock.refresh();
 }
 
+/** その形のハンドルで、ふだん握る位置 */
+const homeGrip = () => (isFlatBar(state.setup) ? 'flat' : 'hoods');
+
+/** ハンドルの形を替える。握る位置が変わるので、上体も合わせ直す */
+function setBarType(barType) {
+  const before = state.rider.torsoAngle;
+  morphTo(() => {
+    Object.assign(state.setup, barSetup(barType, state.setup));
+    state.rider.torsoMode = 'auto';
+  }, { handsFirst: true, handMs: GRIP_MS, always: true });
+  torsoChange = state.rider.torsoAngle - before;
+  dock.refresh();
+}
+
 /** TTバーの付け外し。付けたら伏せて見せ、外したらブラケットへ戻す */
 function setAeroBar(aeroBar) {
   const before = state.rider.torsoAngle;
   morphTo(() => {
     state.setup.aeroBar = aeroBar;
-    state.setup.gripMode = aeroBar ? 'aero' : 'hoods';
+    state.setup.gripMode = aeroBar ? 'aero' : homeGrip();
     gripModeSel.value = state.setup.gripMode;
     state.rider.torsoMode = 'auto';
   }, { handsFirst: true, handMs: GRIP_MS, always: true });
   torsoChange = state.rider.torsoAngle - before;
   dock.refresh();
+}
+
+/** スマホの操作部と同じ関数で変える、詳細設定の選択肢 */
+const bodySelect = document.getElementById('inp-body');
+const aeroCheck = document.getElementById('inp-aeroBar');
+const discCheck = document.getElementById('inp-rearDisc');
+const barTypeSelect = document.getElementById('inp-barType');
+barTypeSelect.addEventListener('change', () => setBarType(Number(barTypeSelect.value)));
+bodySelect.addEventListener('change', () => setBody(Number(bodySelect.value)));
+aeroCheck.addEventListener('change', () => setAeroBar(aeroCheck.checked ? 1 : 0));
+discCheck.addEventListener('change', () => setLook({ rearDisc: discCheck.checked ? 1 : 0 }));
+function syncChoices() {
+  bodySelect.value = String(state.rider.body);
+  aeroCheck.checked = state.setup.aeroBar === 1;
+  discCheck.checked = state.setup.rearDisc === 1;
+  // その形のハンドルに関わる項目だけを見せる
+  const isFlat = isFlatBar(state.setup);
+  barTypeSelect.value = isFlat ? '1' : '0';
+  Object.entries({ barRise: isFlat, barSweep: isFlat, handleReach: !isFlat, handleDrop: !isFlat }).forEach(([id, shows]) => {
+    document.getElementById(`inp-${id}`).closest('.control-group').hidden = !shows;
+  });
+  document.getElementById('inp-handleWidth').max = isFlat ? 800 : DROP_BAR_MAX;
+  syncSliderUI('handleWidth', state.setup.handleWidth, ' mm');
+  [...gripModeSel.options].forEach((option) => { option.disabled = isFlat && !['flat', 'aero'].includes(option.value); });
+  gripModeSel.value = state.setup.gripMode;
+  syncSliderUI('rimDiameter', state.setup.rimOuterRadius * 2, ' mm');
+  syncSliderUI('tireWidth', state.setup.wheelOuterRadius - state.setup.rimOuterRadius, ' mm');
 }
 
 /** 前傾角と、ハンドルに合わせた（肘に余裕の残る）角度 */
@@ -1673,10 +1740,20 @@ bindSlider('reach', state.frame, 'reach', ' mm', markCustom);
 bindSlider('headTubeAngle', state.frame, 'headTubeAngle', '°', markCustom);
 bindSlider('headTubeLength', state.frame, 'headTubeLength', ' mm', markCustom);
 bindSlider('seatTubeAngle', state.frame, 'seatTubeAngle', '°', markCustom);
+bindSlider('seatTubeLength', state.frame, 'seatTubeLength', ' mm', markCustom);
 bindSlider('bbDrop', state.frame, 'bbDrop', ' mm', markCustom);
 bindSlider('chainstayLength', state.frame, 'chainstayLength', ' mm', markCustom);
 bindSlider('forkOffset', state.frame, 'forkOffset', ' mm', markCustom);
 bindSlider('seatstayJoinPct', state.setup, 'seatstayJoinPct', '%');
+bindSlider('topTubeFrontDrop', state.frame, 'topTubeFrontDrop', ' mm', markCustom);
+bindSlider('topTubeRearDrop', state.frame, 'topTubeRearDrop', ' mm', markCustom);
+// 車輪は、タイヤに書かれている2つの数字（28-622 など）で入力し、リムと外周の半径に換算して持つ
+const tireWidthOf = ({ wheelOuterRadius, rimOuterRadius }) => wheelOuterRadius - rimOuterRadius;
+function setWheelSize(rimDiameter, tireWidth) {
+  Object.assign(state.setup, { rimOuterRadius: rimDiameter / 2, wheelOuterRadius: rimDiameter / 2 + tireWidth });
+}
+bindSlider('rimDiameter', {}, 'value', ' mm', (v) => setWheelSize(v, tireWidthOf(state.setup)));
+bindSlider('tireWidth', {}, 'value', ' mm', (v) => setWheelSize(state.setup.rimOuterRadius * 2, v));
 
 // ポジション・パーツ
 bindSlider('saddleHeight', state.setup, 'saddleHeight', ' mm');
@@ -1702,6 +1779,8 @@ bindSlider('spacerHeight', state.setup, 'spacerHeight', ' mm');
 bindSlider('stemLength', state.setup, 'stemLength', ' mm');
 bindSlider('stemAngle', state.setup, 'stemAngle', '°');
 bindSlider('handleWidth', state.setup, 'handleWidth', ' mm');
+bindSlider('barRise', state.setup, 'barRise', ' mm');
+bindSlider('barSweep', state.setup, 'barSweep', '°');
 bindSlider('handleReach', state.setup, 'handleReach', ' mm');
 bindSlider('handleDrop', state.setup, 'handleDrop', ' mm');
 bindSlider('handleAngle', state.setup, 'handleAngle', '°');
@@ -1741,6 +1820,7 @@ mobileQuery.addEventListener('change', () => {
 // ==========================================
 let lastTime = performance.now();
 let speedMmPerSec = 0;
+let duelSpeed = 0; // 足を止めたとき、勝負でどれだけ離されるかを決める速さ (m/s)。見せる速さを変えても、勝負の強さが変わらないように分ける
 
 // 愛車とすれ違うのは、道を走っている間だけ
 const isRidingView = () => focus === 'road' && !document.hidden;
@@ -1757,7 +1837,22 @@ const isRiding = (slot) => slot === openedSlot
 /** いま乗っている1台の名前。愛車でなければモデル名 */
 const ridingName = () => (openedSlot && isRiding(openedSlot) ? savedName(memorySlots[openedSlot]) : savedModelName(takeSnapshot()));
 
+/** 相手のセリフ。いまの言語の分だけを読み込む。まだ読めていなければ、黙って走る */
+const rivalLines = {};
+const pickLine = createLinePicker();
+const currentLang = () => document.documentElement.lang || 'en';
+function loadRivalLines() {
+  const lang = currentLang();
+  if (rivalLines[lang]) return;
+  rivalLines[lang] = {};
+  fetch(`docs/rival-lines${lang === 'ja' ? '' : `.${lang}`}.md`)
+    .then((res) => (res.ok ? res.text() : Promise.reject(res.status)))
+    .then((text) => { rivalLines[lang] = parseLines(text); })
+    .catch(() => { delete rivalLines[lang]; }); // 次の相手が来たときに、もう一度試す
+}
+
 const rivals = createRivals({
+  say: (trigger, kind) => pickLine(rivalLines[currentLang()] ?? {}, trigger, kind),
   skill: () => rivalSkill(bikeComputer.wins),
   onWin({ frameColor }) {
     bikeComputer.addWin();
@@ -1765,6 +1860,7 @@ const rivals = createRivals({
     cheerLeft = cheerStyle().holdS;
   },
   pick(count) {
+    loadRivalLines(); // 勝負が始まるより数秒早い
     const slots = usedSlots(memorySlots);
     // 開いた1台の姿勢だけを変えて遊んでいる間も、その1台は今の1台とみなす
     const current = findSlot(memorySlots, takeSnapshot()) ?? slots.find(isRiding);
@@ -1790,6 +1886,16 @@ function placeHeadLabels() {
   const point = duel && riderHead?.getWorldPosition(new THREE.Vector3());
   if (point) point.y += HEAD_LABEL_GAP;
   headLabels.update(rivals.labels(), point && { point, getName: ridingName, stamina: duel.stamina.me, isSpent: isCoasting() });
+}
+
+/** 相手のひとこと。相手のハンドルの上に出す */
+const rivalLine = document.getElementById('rival-line');
+function placeRivalLine() {
+  const line = isRidingView() ? rivals.line : null;
+  rivalLine.hidden = !line;
+  if (!line) return;
+  if (rivalLine.textContent !== line.text) rivalLine.textContent = line.text;
+  placeAt(rivalLine, line.point, true);
 }
 
 /** 勝負で体力が尽きたら、しばらく足を止めて惰性で走る。その後は、座って休める回転数から漕ぎ直す */
@@ -1866,12 +1972,20 @@ function animate(now = performance.now()) {
     isMoved = false;
   }
 
-  // ケイデンスに見合う速さで走る。道で足を止めたら、惰性で進みながらだんだん遅くなる
+  // 道では漕ぐ力に見合う速さで走る。足を止めたら、惰性で進みながらだんだん遅くなる
   const isRolling = focus === 'road' && (isCoasting() || !isPedaling());
-  const speedGoal = isPedaling() ? roadSpeed(cadence) * 1000 : 0;
-  if (isRolling) speedMmPerSec = coastSpeed(speedMmPerSec / 1000, dt, dragOf({ stance: 'seated', torsoAngle: state.rider.torsoAngle })) * 1000;
-  else speedMmPerSec += (speedGoal - speedMmPerSec) * Math.min(1, dt * 3);
-  if (speedMmPerSec < 20 && speedGoal === 0) speedMmPerSec = 0;
+  const paceGoal = isPedaling() ? roadSpeed(cadence) : 0;
+  const effort = { stance: gripOfState === 'aero' ? 'seated' : stance, cadence, torsoAngle: state.rider.torsoAngle };
+  if (isRolling) {
+    const drag = dragOf({ ...effort, stance: 'seated' });
+    speedMmPerSec = coastSpeed(speedMmPerSec / 1000, dt, drag) * 1000;
+    duelSpeed = coastSpeed(duelSpeed, dt, drag);
+  } else {
+    if (focus === 'road') speedMmPerSec = stepSpeed(speedMmPerSec / 1000, dt, { ...effort, drag: dragOf(effort) }) * 1000;
+    else speedMmPerSec += (paceGoal * 1000 - speedMmPerSec) * Math.min(1, dt * 3);
+    duelSpeed += (paceGoal - duelSpeed) * Math.min(1, dt * 3);
+  }
+  if (speedMmPerSec < 20 && paceGoal === 0) speedMmPerSec = 0;
   if (speedMmPerSec > 0) {
     invalidate();
     // 進行方向+Xのためrotation.zはマイナス
@@ -1890,11 +2004,11 @@ function animate(now = performance.now()) {
 
   if (isMoved) updatePedaling();
 
-  const me = { stance: gripOfState === 'aero' ? 'seated' : stance, cadence: isPedaling() && !isCoasting() ? cadence : 0, speed: speedMmPerSec / 1000, torsoAngle: state.rider.torsoAngle };
+  const me = { ...effort, cadence: isPedaling() && !isCoasting() ? cadence : 0, speed: speedMmPerSec / 1000 };
   // 足を止めても、すぐには置いていかれない。落ちた速さの分だけ離される
-  const pace = isRolling && !isCoasting() ? { ...me, stance: 'seated', cadence: coastCadence(me.speed) } : me;
+  const pace = isRolling && !isCoasting() ? { ...me, stance: 'seated', cadence: coastCadence(duelSpeed), isCoasting: true } : me;
   const needsDraw = rivals.update(dt, { isOn: isRidingView(), me: pace, groundY: groundGroup.position.y, viewHalfAt: laneViewHalf });
-  if (needsDraw) invalidate();
+  if (needsDraw || !rivalLine.hidden) invalidate(); // 相手が消えた後も、ひとことを消すまでは描く
   // まだ1台もちぎっていなければ、仕掛けどきにアタックのボタンを光らせる。言葉では教えない
   stanceButton.classList.toggle('is-calling', bikeComputer.wins === 0 && isRidingView() && rivals.isCatchable);
   if (confetti.update(dt, { isOn: isRidingView(), speed: speedMmPerSec, groundY: groundGroup.position.y })) invalidate();
@@ -1912,6 +2026,7 @@ function animate(now = performance.now()) {
   renderer.render(scene, camera);
   placeJointLabel();
   placeHeadLabels();
+  placeRivalLine();
 }
 
 // 起動時に state から全スライダーUIを同期
@@ -1933,6 +2048,8 @@ function syncAllSlidersFromState() {
 
 // 比較メモリー (M1 / M2 / M3) - localStorage に永続化
 const MEMORY_STORAGE_KEY = 'bikeFitMemorySlots_v1';
+// フラットバーを選べなかった頃の保存データに補う値
+const DROP_BAR = { barType: 0, barRise: DEFAULT_SETUP.barRise, barSweep: DEFAULT_SETUP.barSweep };
 let memorySlots = {};
 try {
   memorySlots = JSON.parse(localStorage.getItem(MEMORY_STORAGE_KEY) || '{}') || {};
@@ -1941,7 +2058,9 @@ try {
     saved.tireColor ??= DEFAULT_COLORS.tireColor;
     if (saved.setup) saved.setup.rearDisc ??= 0;
     if (saved.setup) saved.setup.aeroBar ??= 0;
+    if (saved.setup) saved.setup = { ...DROP_BAR, ...saved.setup };
     if (saved.rider) saved.rider.body ??= 0;
+    if (saved.frame) saved.frame = { ...STANDARD_TOP_TUBE, ...saved.frame };
   });
 } catch {
   memorySlots = {};
@@ -2081,7 +2200,7 @@ function applySnapshot(saved) {
   // 色の項目がない以前の保存データは、その項目を初期の色で表示する
   Object.entries(DEFAULT_COLORS).forEach(([key, color]) => { state[key] = saved[key] || color; });
   if (saved.frameColorMode) state.frameColorMode = saved.frameColorMode;
-  Object.assign(state.frame, saved.frame);
+  Object.assign(state.frame, STANDARD_TOP_TUBE, saved.frame);
   // 項目を持たない以前の保存データは、保存時の姿勢を維持する
   // 漕ぐ・止まるは設定ではないので、いまの状態を保つ
   const { autoRotate, crankAngle } = state.rider;
@@ -2101,7 +2220,7 @@ function applySnapshot(saved) {
   }
 
   // 完成車の初期値より保存したクランク長を優先する。
-  Object.assign(state.setup, { saddleLength: DEFAULT_SETUP.saddleLength, rearDisc: 0, aeroBar: 0 }, saved.setup);
+  Object.assign(state.setup, { saddleLength: DEFAULT_SETUP.saddleLength, rearDisc: 0, aeroBar: 0, ...DROP_BAR }, saved.setup);
   syncAllSlidersFromState();
   rebuildScene();
 }
@@ -2201,17 +2320,10 @@ if (shareBtn) {
 }
 
 // 狭い画面用の操作部。値の変更は、スライダーやプルダウンと同じ関数を通す
-const sliderRange = (id, step) => {
-  const { min, max } = document.getElementById(`inp-${id}`);
-  return { step, min: Number(min), max: Number(max) };
-};
-const heightRange = sliderRange('height', 10);
-const saddleRange = sliderRange('saddleHeight', 5);
-const setbackRange = sliderRange('noseSetback', 5);
-const crankRange = sliderRange('crankLength', 2.5);
-const leanRange = sliderRange('torsoAngle', 1);
-const stayRange = sliderRange('seatstayJoinPct', 5);
-const barRanges = { stemLength: sliderRange('stemLength', 10), spacerHeight: sliderRange('spacerHeight', 5), handleWidth: sliderRange('handleWidth', 20) };
+const {
+  height: heightRange, saddleHeight: saddleRange, noseSetback: setbackRange, crankLength: crankRange,
+  torsoAngle: leanRange, seatstayJoinPct: stayRange, ...barRanges
+} = PHONE_RANGES;
 const stepBarPart = (key) => (direction) => {
   const next = stepValue(state.setup[key], direction, barRanges[key]);
   if (next !== state.setup[key]) setBarPart(key, next);
@@ -2272,6 +2384,7 @@ dock = createMobileDock({
       lean,
       leanRange: leanRangeOf(lean),
       grip: gripOfState,
+      canSwitchGrip: gripsOf(state.setup).length > 1,
       elbowFlex: Math.round(fitOfState.elbowFlexDeg),
       elbowStatus: fitOfState.items.find((i) => i.key === 'elbow').status,
       kneeDeg: Math.round(fitOfState.kneeMaxDeg),
@@ -2372,7 +2485,7 @@ dock = createMobileDock({
       setGripMode(next);
     },
     stance() {
-      if (gripOfState === 'aero') setGripMode('hoods');
+      if (gripOfState === 'aero') setGripMode(homeGrip());
       stance = nextOf(STANCES, stance);
       if (stance !== 'seated' && !isPedaling()) setPlaying(true);
       dock.refresh();

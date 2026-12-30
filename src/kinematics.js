@@ -2,6 +2,7 @@
 // 純粋幾何学・人体運動学計算モジュール (単位: mm, deg)
 // ==========================================
 
+import { flatBarShape } from './flat-bar.js';
 export const deg2rad = (deg) => (deg * Math.PI) / 180;
 const rad2deg = (rad) => (rad * 180) / Math.PI;
 
@@ -115,6 +116,7 @@ export function computeBikeGeometry(frame, setup) {
   const barAngleRad = deg2rad((setup.handleAngle || 0) + 6);
   const hx = setup.handleReach;
   const hy = 15;
+  const flatGrip = flatBarShape(setup).grip;
   const Hood = vecAdd(StemTip, {
     x: hx * Math.cos(barAngleRad) - hy * Math.sin(barAngleRad),
     y: hx * Math.sin(barAngleRad) + hy * Math.cos(barAngleRad),
@@ -148,7 +150,7 @@ export function computeBikeGeometry(frame, setup) {
       noseSetback: -Saddle.x - setup.saddleLength / 2,
       seatpostExposure: axisLength - 18 - frame.seatTubeLength, // フレームの上に見えているシートポストの長さ
       saddleDrop: Saddle.y - StemTip.y,
-      noseToHoodX: Hood.x - (Saddle.x + setup.saddleLength / 2), // サドル先端からブラケットの握りまでの水平距離
+      noseToHoodX: (isFlatBar(setup) ? StemTip.x + flatGrip.x : Hood.x) - (Saddle.x + setup.saddleLength / 2), // サドル先端から握り（ブラケットかグリップ）までの水平距離
     },
     warnings,
   };
@@ -244,11 +246,14 @@ export function computeAeroBar(bike, rider) {
   return { elbow, hand: { x: elbow.x + reach * Math.cos(AERO_TILT), y: elbow.y + reach * Math.sin(AERO_TILT), z: AERO_HAND_Z } };
 }
 
+/** フラットバーか。替える途中は、近い方の形で扱う */
+export const isFlatBar = ({ barType = 0 }) => barType >= 0.5;
+
 /** 手の位置。上から順に並べ、切り替えると隣へ動くようにする */
 export const GRIPS = ['flat', 'hoods', 'drops'];
 const ALL_GRIPS = [...GRIPS, 'aero'];
 /** その自転車で握れる位置 */
-export const gripsOf = ({ aeroBar }) => (aeroBar ? ALL_GRIPS : GRIPS);
+export const gripsOf = ({ aeroBar, barType }) => [...(isFlatBar({ barType }) ? ['flat'] : GRIPS), ...(aeroBar ? ['aero'] : [])];
 const GRIP_WRIST_OFFSETS = { hoods: WRIST_OFFSET, flat: FLAT_WRIST_OFFSET, drops: DROPS_WRIST_OFFSET, aero: AERO_WRIST_OFFSET };
 
 /** 握っている割合。1か所を握っていれば、そこだけが 1 */
@@ -313,8 +318,13 @@ export function computeRiderLandmarks(bike, setup, rider, weights = null) {
   // 上ハンドルは手前の横バー中心付近を握る。左右の拳の中心間は250 mm。
   // 幅の狭いハンドルでは、拳が肩の曲がりにかからないよう内側に寄せる
   const flatHalfWidth = Math.min(125, halfW - 70);
-  const flatR = vecAdd(bike.StemTip, { x: -FLAT_BAR_AHEAD, y: 0, z: flatHalfWidth });
-  const flatL = vecAdd(bike.StemTip, { x: -FLAT_BAR_AHEAD, y: 0, z: -flatHalfWidth });
+  // フラットバーでは端のグリップを握る。曲がったグリップに合わせて、手も外へ向ける
+  const barType = setup.barType ?? 0;
+  const { grip: barGrip, handYaw: barYaw } = flatBarShape(setup);
+  const topOffset = { x: -FLAT_BAR_AHEAD, y: 0, z: flatHalfWidth };
+  const endOffset = { x: barGrip.x - FLAT_BAR_AHEAD * Math.cos(barYaw), y: barGrip.y, z: barGrip.z - FLAT_BAR_AHEAD * Math.sin(barYaw) };
+  const flatR = vecAdd(bike.StemTip, vecAdd(vecScale(topOffset, 1 - barType), vecScale(endOffset, barType)));
+  const flatL = { ...flatR, z: -flatR.z };
 
   // 下ハンドル握り位置（クランプ中心から前へ handleReach - 42、下へ handleDrop の点を handleAngle+6 で回転）
   // ドロップはメーカー表記と同じく、クランプ中心から下ハン中心までの垂直距離
@@ -346,12 +356,12 @@ export function computeRiderLandmarks(bike, setup, rider, weights = null) {
     return { ikR, ikL, overreach, flexDeg, warning: overreach || flexDeg < 10 };
   };
 
-  let gripUsed = setup.gripMode === 'flat' ? 'flat' : 'hoods';
+  const gripMode = isFlatBar(setup) && setup.gripMode !== 'aero' ? 'flat' : setup.gripMode || 'hoods';
+  let gripUsed = gripMode === 'flat' || isFlatBar(setup) ? 'flat' : 'hoods';
   let handR = gripUsed === 'flat' ? flatR : hoodR;
   let handL = gripUsed === 'flat' ? flatL : hoodL;
   let armRes = solveFor(handR, handL);
 
-  const gripMode = setup.gripMode || 'hoods';
   const needDrops = armRes.flexDeg > 45;
   if (gripMode === 'drops' || (gripMode === 'auto' && needDrops)) {
     gripUsed = 'drops';
@@ -387,8 +397,10 @@ export function computeRiderLandmarks(bike, setup, rider, weights = null) {
   const gripL = reachableGrip(shoulderL, handL);
   const wristOffset = ALL_GRIPS.reduce((sum, key) =>
     vecAdd(sum, vecScale({ ...GRIP_WRIST_OFFSETS[key], z: 0 }, held[key] ?? 0)), { x: 0, y: 0, z: 0 });
-  const wristR = vecAdd(gripR, wristOffset);
-  const wristL = vecAdd(gripL, wristOffset);
+  const handYaw = barYaw * barType * (held.flat ?? 0);
+  const turned = { x: wristOffset.x * Math.cos(handYaw), y: wristOffset.y, z: wristOffset.x * Math.sin(handYaw) };
+  const wristR = vecAdd(gripR, turned);
+  const wristL = vecAdd(gripL, { ...turned, z: -turned.z });
   const elbowIK_R = armRes.ikR;
   const elbowIK_L = armRes.ikL;
   const armOverreach = armRes.overreach;
@@ -411,6 +423,7 @@ export function computeRiderLandmarks(bike, setup, rider, weights = null) {
     gripL,
     gripUsed,
     gripWeights: held,
+    handYaw,
     wristR,
     wristL,
     elbowBendR,
@@ -431,7 +444,7 @@ export function computeRiderLandmarks(bike, setup, rider, weights = null) {
  * TTバーでは、肘がちょうどパッドに乗る角度を求める。
  */
 export const TARGET_ELBOW_FLEX_DEG = 25; // ASSUMPTION: 肘の緑判定 15〜35° の中央
-export function solveTorsoAngle(bike, setup, rider, minDeg = 20, maxDeg = 65) {
+export function solveTorsoAngle(bike, setup, rider, minDeg = 20, maxDeg = 85) {
   // 肘の角度を固定すると下ハンへの切替条件が成立しないため、グリップ「自動」はブラケット扱い
   const gripSetup = setup.gripMode === 'auto' ? { ...setup, gripMode: 'hoods' } : setup;
   const isAero = setup.gripMode === 'aero' && Boolean(setup.aeroBar);

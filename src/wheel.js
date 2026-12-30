@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { annulusGeometry, mergeParts } from './meshes.js';
 
-const TIRE_HALF_WIDTH = 14; // 28C
 const SPOKES = 16;
 
 const tireMat = new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: 0.95 }); // 路面に触れる黒いゴム
@@ -20,10 +19,10 @@ const RIM_OUTER_WIDTH = 27;
 const DECAL_BARS = 6;
 
 /** タイヤの断面の一部を1周させる。角度は断面の中心から見た向きで、0° が路面側 */
-function tireGeometry(tireCenter, degs) {
+function tireGeometry(tireCenter, half, degs) {
   const outline = degs.map((deg) => {
     const a = (deg / 180) * Math.PI;
-    return new THREE.Vector2(tireCenter + Math.cos(a) * TIRE_HALF_WIDTH, Math.sin(a) * TIRE_HALF_WIDTH);
+    return new THREE.Vector2(tireCenter + Math.cos(a) * half, Math.sin(a) * half);
   });
   return new THREE.LatheGeometry(outline, 48).rotateX(Math.PI / 2);
 }
@@ -57,15 +56,17 @@ function decalGeometry(rimInner, rimOuter, innerWidth) {
 /** 原点がハブ中心のホイール。スポークとスプロケットは1つのメッシュにまとめる */
 export function createWheel({ wheelOuterRadius, rimOuterRadius, rimHeight, rearDisc = 0 }, isRear) {
   const wheel = new THREE.Group();
-  const tireCenter = wheelOuterRadius - TIRE_HALF_WIDTH;
+  const half = (wheelOuterRadius - rimOuterRadius) / 2; // タイヤの太さの半分
+  const tireCenter = wheelOuterRadius - half;
+  const bead = 180 - (Math.asin(Math.min(0.5, 12 / half)) / Math.PI) * 180; // 太いタイヤでも、端をリムの幅の中に収める
   const disc = isRear ? rearDisc : 0;
   const rimInner = THREE.MathUtils.lerp(rimOuterRadius - rimHeight, DISC_INNER_RADIUS, disc);
   const innerWidth = THREE.MathUtils.lerp(RIM_INNER_WIDTH, DISC_INNER_WIDTH, disc);
 
-  const rimOuter = tireCenter - 5; // タイヤの側面の色が見えるよう、リムはその内側で終わらせる
-  wheel.add(new THREE.Mesh(tireGeometry(tireCenter, [-48, -24, 0, 24, 48]), tireMat));
+  const rimOuter = rimOuterRadius + 9; // タイヤの側面の色が見えるよう、リムはその内側で終わらせる
+  wheel.add(new THREE.Mesh(tireGeometry(tireCenter, half, [-48, -24, 0, 24, 48]), tireMat));
   wheel.add(new THREE.Mesh(
-    mergeParts([[-150, -115, -80, -48], [48, 80, 115, 150]].map((degs) => tireGeometry(tireCenter, degs))),
+    mergeParts([[-bead, -115, -80, -48], [48, 80, 115, bead]].map((degs) => tireGeometry(tireCenter, half, degs))),
     sidewallMat));
   wheel.add(new THREE.Mesh(annulusGeometry(rimInner, rimOuter, innerWidth, RIM_OUTER_WIDTH, 48), rimMat));
   wheel.add(new THREE.Mesh(decalGeometry(rimInner, rimOuter, innerWidth), decalMat));

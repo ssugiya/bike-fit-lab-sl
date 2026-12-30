@@ -1,7 +1,7 @@
 // ==========================================
-// サイクルコンピューターに出すパワーと心拍数（DOM・Three.js に依存しない）
+// サイクルコンピューターに出すパワー・心拍数・速さ（DOM・Three.js に依存しない）
 // 漕ぎ方から求めた、見せるためだけの数字。体力には影響しない
-// パワーはすぐに変わり、心拍数は遅れてついてくる
+// パワーはすぐに、速さは少し遅れて、心拍数はもっと遅れて変わる
 // ==========================================
 
 export const RESTING_BPM = 90;  // 自転車にまたがって、足を止めているとき
@@ -22,25 +22,49 @@ function along(curve, x) {
 
 // [ケイデンス, W]。80rpm は時速33kmで走る力の目安。その上は、実際より控えめにする。ASSUMPTION: それらしく見える値
 const POWER_CURVE = [[0, 0], [60, 105], [80, 180], [120, 330], [160, 520], [220, 800]];
-const STANCE_POWER = { seated: 1, standing: 1.1, attack: 1.5 };
+// アタックは重いギアで踏むので、同じ回転数でもずっと強い。80rpm で時速45kmになる力
+const ATTACK_CURVE = [[0, 0], [60, 300], [80, 457], [120, 640], [160, 850], [220, 1200]];
+const STANDING_POWER = 1.1;
 const SHELTER_POWER = 0.7;
 const POWER_S = 0.35;
 const WOBBLE = 0.04;            // 本物のように、一定に漕いでいても数字が少し揺れる
 
 /** drag: 上体の低さで決まる、受ける風の強さ。1 が基準 */
 export const steadyPower = ({ stance, cadence, isSheltered = false, drag = 1 }) =>
-  along(POWER_CURVE, cadence) * STANCE_POWER[stance] * (isSheltered ? SHELTER_POWER : drag);
+  along(stance === 'attack' ? ATTACK_CURVE : POWER_CURVE, cadence) * (stance === 'standing' ? STANDING_POWER : 1) * (isSheltered ? SHELTER_POWER : drag);
 
 export const stepPower = (watts, dt, me) => {
   const goal = steadyPower(me);
   return goal + (watts - goal) * Math.exp(-dt / POWER_S);
 };
 
+const BASE_SPEED = 33 / 3.6;    // 80rpm で座って漕いだときの速さ (m/s)
+const SPEED_UP_S = 1.5;         // 踏んでから伸びるまで。重さがあるので、すぐには変わらない
+const SPEED_DOWN_S = 2.5;
+
+/**
+ * その漕ぎ方を続けたときの速さ (m/s)。空気抵抗に使う力は速さの3乗に比例する
+ * 相手の後ろではパワーが下がるが、受ける風も減るので、速さは変わらない
+ */
+export const steadySpeed = ({ stance, cadence, drag = 1 }) =>
+  BASE_SPEED * Math.cbrt(steadyPower({ stance, cadence }) / (steadyPower({ stance: 'seated', cadence: 80 }) * drag));
+
+export const stepSpeed = (speed, dt, me) => {
+  const goal = steadySpeed(me);
+  return goal + (speed - goal) * Math.exp(-dt / (goal > speed ? SPEED_UP_S : SPEED_DOWN_S));
+};
+
 /** 表示するパワー。seconds は走り始めてからの秒数 */
 export const shownPower = (watts, seconds) => (watts < 8 ? 0 : Math.round(watts * (1 + WOBBLE * (Math.sin(seconds * 2.1) + Math.sin(seconds * 5.3)) / 2)));
 
-/** 走った距離 (km)。桁が増えても幅が変わらないよう、小数を減らす */
-export const formatDistance = (km) => km.toFixed(km < 10 ? 2 : km < 100 ? 1 : 0);
+/** 走った距離 (km)。1km に2分近くかかるので、桁が増えても、進んでいると分かるよう小数を1桁残す。1000km からは画面に収まらないので整数 */
+export const formatDistance = (km) => km.toFixed(km < 10 ? 2 : km < 999.95 ? 1 : 0);
+
+/** 端末に残した距離 (km) を読む。壊れた値は 0 とみなす */
+export function parseDistance(stored) {
+  const km = Number(stored);
+  return Number.isFinite(km) && km > 0 ? km : 0;
+}
 
 /** その漕ぎ方を続けたときに落ち着く心拍数 */
 export function steadyBpm({ stance, cadence, isSheltered = false }) {

@@ -16,9 +16,12 @@ export const DEFAULT_FRAME = {
   forkOffset: 44,
 };
 
+/** トップチューブの前後のつなぎ目を、いつもの位置から下げる量。完成車のデータにはなく、詳細設定だけで変える */
+export const STANDARD_TOP_TUBE = { topTubeFrontDrop: 0, topTubeRearDrop: 0 };
+
 export const DEFAULT_SETUP = {
   wheelOuterRadius: 339, // 700x28C (タイヤ幅28mm)
-  rimOuterRadius: 311,   // 700C標準
+  rimOuterRadius: 311,   // 700C標準。外周との差がタイヤの太さになる
   rimHeight: 50,
   rearDisc: 0, // 1 なら後輪だけディスク。変形の途中は 0〜1 の間になる
   crankLength: 172.5, // DEFAULT_FRAME (サイズ54) の完成車の標準値
@@ -35,8 +38,36 @@ export const DEFAULT_SETUP = {
   seatstayJoinPct: 85,
   handleDrop: 125,
   handleWidth: 400,
+  barType: 0, // 1 ならフラットバー。替える途中は 0〜1 の間になる
+  barRise: 20, // フラットバーの握る部分の、クランプからの高さ
+  barSweep: 8, // フラットバーの握る部分の、手前への曲がり (deg)
   qFactor: 150,
 };
+
+export const DROP_BAR_MAX = 520; // ドロップハンドルとして選べる幅の上限
+const FLAT_BAR_WIDTH = 600;
+
+/** ハンドルの形を替えたときの設定。幅は、その形らしくない値のときだけ直す */
+export function barSetup(barType, { handleWidth, gripMode, aeroBar }) {
+  const isAero = gripMode === 'aero' && aeroBar === 1;
+  return {
+    barType,
+    gripMode: isAero ? 'aero' : barType ? 'flat' : 'hoods',
+    handleWidth: barType ? Math.max(handleWidth, FLAT_BAR_WIDTH) : handleWidth > DROP_BAR_MAX ? DEFAULT_SETUP.handleWidth : handleWidth,
+  };
+}
+
+const ROAD_TIRE_MAX = 32; // これより太いと、ロードのフォークに入らないことが多い
+
+/** 完成車を選んだとき、ロードに付かない部品を標準に戻す。スマホの操作部だけでは戻せないため */
+export const roadParts = (setup) => ({ ...wheelsForRoad(setup), ...(setup.barType ? barSetup(0, setup) : {}) });
+
+/** ロードに入らない車輪だけを標準に戻し、少し太い・細いタイヤは残す */
+export function wheelsForRoad({ wheelOuterRadius, rimOuterRadius }) {
+  const fits = rimOuterRadius === DEFAULT_SETUP.rimOuterRadius && wheelOuterRadius - rimOuterRadius <= ROAD_TIRE_MAX;
+  const { wheelOuterRadius: outer, rimOuterRadius: rim } = DEFAULT_SETUP;
+  return fits ? { wheelOuterRadius, rimOuterRadius } : { wheelOuterRadius: outer, rimOuterRadius: rim };
+}
 
 /** 色の初期値。共有URLとメモリーに含める項目もこの一覧に従う */
 export const DEFAULT_COLORS = {

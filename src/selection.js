@@ -34,17 +34,38 @@ export function stepLean({ angle, isAuto, autoAngle }, direction, range) {
   return reachesAuto ? { angle: autoAngle, isAuto: true } : { angle: next, isAuto: false };
 }
 
+/**
+ * スマホの操作部で動かせる範囲。迷わず選べるよう、よくあるロードバイクの寸法に絞る
+ * 詳細設定ではもっと細かく、広く動かせる（index.html のスライダー）
+ */
+export const PHONE_RANGES = {
+  height: { step: 10, min: 1500, max: 1950 },
+  saddleHeight: { step: 5, min: 560, max: 880 },
+  noseSetback: { step: 5, min: -60, max: 180 },
+  crankLength: { step: 2.5, min: 150, max: 180 },
+  torsoAngle: { step: 1, min: 20, max: 65 },
+  seatstayJoinPct: { step: 5, min: 50, max: 100 },
+  stemLength: { step: 10, min: 60, max: 140 },
+  spacerHeight: { step: 5, min: 0, max: 50 },
+  handleWidth: { step: 20, min: 340, max: 460 },
+};
+
+/** 範囲の中に収める。詳細設定で範囲の外にした値は勝手に戻さず、範囲へ近づく向きにだけ動かす */
+const keepNear = (value, next, { min, max }) =>
+  (next > value ? Math.max(value, Math.min(max, next)) : Math.min(value, Math.max(min, next)));
+
 /** step の倍数にそろえながら1段階進める。1785 から +10 なら 1790 */
-export function stepValue(value, direction, { step, min, max }) {
+export function stepValue(value, direction, range) {
+  const { step } = range;
   const next = direction > 0
     ? (Math.floor(value / step) + 1) * step
     : (Math.ceil(value / step) - 1) * step;
-  return Math.min(max, Math.max(min, next));
+  return keepNear(value, next, range);
 }
 
 /** そろえずに、いつも同じ幅だけ動かす。前後と高さが連動するサドルのように、値が半端になるもの向け */
-export function shiftValue(value, direction, { step, min, max }) {
-  return Math.min(max, Math.max(min, Math.round((value + direction * step) * 10) / 10));
+export function shiftValue(value, direction, range) {
+  return keepNear(value, Math.round((value + direction * range.step) * 10) / 10, range);
 }
 
 /** ホイールの段階。1段ごとに見た目の違いがはっきり分かる間隔にする。最後は後輪だけディスク */

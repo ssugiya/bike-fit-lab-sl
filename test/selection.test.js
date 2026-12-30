@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { models } from './helpers.js';
-import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepLean, stepValue, shiftValue, lerpPose, WHEELS, nextWheel, wheelIndex } from '../src/selection.js';
+import { readFileSync } from 'node:fs';
+import { PHONE_RANGES, orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepLean, stepValue, shiftValue, lerpPose, WHEELS, nextWheel, wheelIndex } from '../src/selection.js';
 
 const tarmac = models.find((m) => m.id === 'tarmac_sl8');
 
@@ -89,4 +90,23 @@ test('前傾角は、ハンドルに合わせた角度に届くと自動に戻�
   assert.deepEqual(stepLean({ angle: 44, isAuto: false, autoAngle: 45 }, 1, range), { angle: 45, isAuto: true });
   assert.deepEqual(stepLean({ angle: 46, isAuto: false, autoAngle: 45.3 }, 1, range), { angle: 47, isAuto: false });
   assert.deepEqual(stepLean({ angle: 20, isAuto: false, autoAngle: 45.3 }, -1, range), { angle: 20, isAuto: false });
+});
+
+test('範囲の外の値は勝手に戻さず、範囲へ近づく向きにだけ動く', () => {
+  const range = { step: 5, min: 0, max: 50 };
+  assert.equal(stepValue(130, 1, range), 130);
+  assert.equal(stepValue(130, -1, range), 125);
+  assert.equal(stepValue(-20, -1, range), -20);
+  assert.equal(stepValue(-20, 1, range), -15);
+  assert.equal(shiftValue(131.5, 1, range), 131.5);
+  assert.equal(shiftValue(131.5, -1, range), 126.5);
+  assert.deepEqual(stepLean({ angle: 78, isAuto: false, autoAngle: 80 }, 1, { step: 1, min: 20, max: 65 }), { angle: 78, isAuto: false });
+});
+
+test('詳細設定は、スマホの操作部より細かく、同じか広い範囲で動かせる', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  for (const [key, range] of Object.entries(PHONE_RANGES)) {
+    const [, min, max, step] = html.match(new RegExp(`id="inp-${key}" min="(.*?)" max="(.*?)" step="(.*?)"`)).map(Number);
+    assert.ok(min <= range.min && max >= range.max && step <= range.step, key);
+  }
 });
