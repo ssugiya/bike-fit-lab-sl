@@ -1,6 +1,7 @@
 // BGM の試作ページ。src/bgm.js を、アプリの外で動かして聞き比べる
 import { SONGS, createBgm } from '../src/bgm.js';
 import { barSeconds } from '../src/bgm-schedule.js';
+import { findTracks } from '../src/bgm-files.js';
 import { TRACKS, synthesize } from './synth.js';
 
 const byId = (id) => document.getElementById(id);
@@ -12,6 +13,7 @@ let context = null;
 let bgm = null;
 let scene = null;
 let own = []; // 選んだファイル { part, name, file }
+let placed = []; // bgm/ に置いてある曲
 
 function setup() {
   context ??= new AudioContext();
@@ -19,13 +21,19 @@ function setup() {
   if (bgm) return;
   const limiter = context.createDynamicsCompressor(); // 層が重なっても音が割れないようにする
   limiter.connect(context.destination);
-  const replaced = new Set(own.map(({ part }) => part));
+  const chosen = new Set(own.map(({ part }) => part));
+  const real = [...own, ...placed.filter(({ part }) => !chosen.has(part))];
+  const replaced = new Set(real.map(({ part }) => part));
   bgm = createBgm({
     context,
     output: limiter,
     volumes,
-    tracks: [...TRACKS.filter(({ part }) => !replaced.has(part)), ...own],
-    load: async (track) => (track.file ? context.decodeAudioData(await track.file.arrayBuffer()) : synthesize(context, track)),
+    tracks: [...TRACKS.filter(({ part }) => !replaced.has(part)), ...real],
+    async load(track) {
+      if (!track.file) return synthesize(context, track);
+      const source = typeof track.file === 'string' ? await fetch(track.file) : track.file;
+      return context.decodeAudioData(await source.arrayBuffer());
+    },
   });
 }
 
@@ -66,6 +74,13 @@ byId('files').addEventListener('change', ({ target }) => {
   byId('picked').textContent = `${own.length}個を使います。${skipped.length ? `層の名前が分からないもの: ${skipped.join('、')}` : ''}`;
   setScene(null);
   bgm = null; // 次に場面を押したとき、新しい素材で作り直す
+});
+
+findTracks({ base: '../' }).then((tracks) => {
+  placed = tracks;
+  if (tracks.length) byId('picked').textContent = `bgm/ に置いてある${tracks.length}個を使います。空の層は仮の素材です。`;
+  setScene(null);
+  bgm = null;
 });
 
 document.addEventListener('visibilitychange', () => {

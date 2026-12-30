@@ -191,6 +191,8 @@ export function createBgm({ context, output = context.destination, tracks, load,
       // 最初は全部の層がそろうのを待つ。遅い層があっても、待ちすぎない
       const song = songOf(scene);
       if (isReady(song) && (isComplete(song) || now - calledAt > FIRST_WAIT_S)) current = startPhrase(song, now + MARGIN_S);
+      // 鳴る割合に外れて全部の層が休みになったら、選び直す
+      else if (!Object.values(plans[song] ?? {}).some(Boolean)) plans[song] = null;
       prepare();
       return;
     }

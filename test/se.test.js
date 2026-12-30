@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chainLevel, makeLoop, roadLevel } from '../src/se-levels.js';
+import { chainLevel, makeLoop, makeTexture, roadLevel } from '../src/se-levels.js';
 import { createSe, SOUNDS } from '../src/se.js';
 
-test('チェーンの音は車輪が回っている間だけ、路面の音は道でだけ鳴り、速いほど大きい', () => {
+test('チェーンの音は止まっていれば鳴らず、路面の音は道でだけ鳴り、速いほど大きい', () => {
   assert.equal(chainLevel(0), 0);
   assert.equal(chainLevel(9), 1);
   assert.equal(roadLevel(0, true), 0);
@@ -26,6 +26,28 @@ test('ループは前後の無音を削り、終わりから頭へ途切れず�
   assert.ok(Math.abs(loop[0] - loop.at(-1)) < biggestStep);
   const silent = [new Float32Array(100)];
   assert.equal(makeLoop(silent, 10), silent);
+});
+
+test('短い「ザー」という音は、短い周期で繰り返さず、音量のそろった長いループになる', () => {
+  let seed = 5;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rate = 8000;
+  const data = new Float32Array(rate * 0.73);
+  for (let i = 400; i < data.length - 300; i++) data[i] = random() - 0.5;
+  const [made] = makeTexture([data], rate, random);
+  assert.ok(made.length >= rate * 6);
+  const rms = (from, count) => Math.sqrt(Array.from({ length: count }, (_, i) => made[(from + i) % made.length] ** 2).reduce((a, b) => a + b) / count);
+  const usual = rms(0, made.length);
+  // つなぎ目（終わりから頭）も含めて、どこも同じくらいの大きさ
+  for (let at = 0; at < made.length; at += 400) assert.ok(Math.abs(rms(at, 400) / usual - 1) < 0.35, `${at}`);
+  for (let lag = rate * 0.4; lag < rate * 1.2; lag += 1) {
+    let same = 0;
+    for (let i = 0; i < made.length; i += 3) same += made[i] * made[(i + lag) % made.length];
+    assert.ok(Math.abs(same / ((made.length / 3) * usual ** 2)) < 0.5, `lag ${lag}`);
+  }
+  const silent = [new Float32Array(100)];
+  assert.equal(makeTexture(silent, rate), silent);
+  for (const length of [1, 5, 40, 1000]) assert.ok(makeTexture([new Float32Array(length).fill(0.1)], rate)[0].every(Number.isFinite));
 });
 
 /** 鳴らした音を記録するだけの AudioContext */
@@ -65,6 +87,19 @@ test('チェーンと路面はループし、ガレージでは路面の音だ�
   assert.equal(chain.volume.value, 0);
 });
 
+test('足を止めるとチェーンの音は消え、路面の音は残る。漕ぎ直すと戻る', async () => {
+  const { se, loops } = setup();
+  await settle();
+  se.update(riding);
+  const [chain, road] = loops();
+  const before = road.volume.value;
+  se.update({ ...riding, isPedaling: false });
+  assert.equal(chain.volume.value, 0);
+  assert.equal(road.volume.value, before);
+  se.update(riding);
+  assert.equal(chain.volume.value, SOUNDS.chain.volume);
+});
+
 test('ラチェットは足を止めるたびに1回だけ鳴り、漕ぎ始めるか止まると消える', async () => {
   const { se, shots } = setup();
   await settle();
@@ -85,12 +120,30 @@ test('ラチェットは足を止めるたびに1回だけ鳴り、漕ぎ始め�
   assert.equal(shots().length, 2);
 });
 
+test('相手が話し始めるたびに1回鳴り、続けて話したら頭から鳴らし直す', async () => {
+  const { se, shots } = setup();
+  await settle();
+  se.update({ ...riding, hasSpoken: true });
+  for (let i = 0; i < 5; i++) se.update(riding);
+  assert.equal(shots().length, 1);
+  assert.equal(shots()[0].buffer.file, SOUNDS.talk.file);
+  assert.ok(!shots()[0].isStopped);
+  // 足を止めても、ラチェットと重なって鳴り続ける
+  se.update({ ...riding, isPedaling: false });
+  assert.equal(shots().length, 2);
+  assert.ok(!shots()[0].isStopped);
+  se.update({ ...riding, isPedaling: false, hasSpoken: true });
+  assert.ok(shots()[0].isStopped);
+  assert.ok(!shots()[1].isStopped);
+  assert.equal(shots().length, 3);
+});
+
 test('読み込めない音があっても、ほかの音は鳴る', async (t) => {
   t.mock.method(console, 'warn', () => { });
-  const { se, loops, shots } = setup({ missing: [SOUNDS.ratchet.file, SOUNDS.road.file] });
+  const { se, loops, shots } = setup({ missing: [SOUNDS.ratchet.file, SOUNDS.road.file, SOUNDS.talk.file] });
   await settle();
   se.update(riding);
-  se.update({ ...riding, isPedaling: false });
+  se.update({ ...riding, isPedaling: false, hasSpoken: true });
   assert.equal(loops().length, 1);
   assert.equal(shots().length, 0);
 });

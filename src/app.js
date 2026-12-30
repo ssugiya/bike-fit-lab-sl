@@ -1869,10 +1869,17 @@ function loadRivalLines() {
     .catch(() => { delete rivalLines[lang]; }); // 次の相手が来たときに、もう一度試す
 }
 
+let hasJustSpoken = false; // このフレームで相手が話し始めたか。効果音を鳴らす合図
+let hasJustWon = false; // このフレームで相手をちぎったか。勝利の曲を鳴らす合図
 const rivals = createRivals({
-  say: (trigger, kind) => pickLine(rivalLines[currentLang()] ?? {}, trigger, kind),
+  say(trigger, kind) {
+    const line = pickLine(rivalLines[currentLang()] ?? {}, trigger, kind);
+    if (line) hasJustSpoken = true;
+    return line;
+  },
   skill: () => rivalSkill(bikeComputer.wins),
   onWin({ frameColor }) {
+    hasJustWon = true;
     bikeComputer.addWin();
     confetti.burst({ color: frameColor ?? DEFAULT_COLORS.frameColor, isMilestone: isMilestone(bikeComputer.wins), isReduced: reducedMotion.matches });
     cheerLeft = cheerStyle().holdS;
@@ -2041,7 +2048,13 @@ function animate(now = performance.now()) {
   bikeComputer.update(dt, { effort: { ...me, isSheltered, drag: dragOf(me) }, speed: me.speed, crankAngle: state.rider.crankAngle, isShown: isRidingView() });
   updateCoasting(dt);
   updateDuelView(dt);
-  sound.update({ speed: speedMmPerSec / 1000, isPedaling: isPedaling() && !isCoasting(), onRoad: focus === 'road' });
+  // 道でも、止まっている間はガレージの静かな編成にする
+  const isRidingOut = indoorGoal === 0 && speedMmPerSec > 0;
+  sound.update(
+    { speed: speedMmPerSec / 1000, isPedaling: isPedaling() && !isCoasting(), onRoad: focus === 'road', hasSpoken: hasJustSpoken },
+    { scene: rivals.duel ? 'battle' : isRidingOut ? 'ride' : 'garage', hasWon: hasJustWon });
+  hasJustWon = false;
+  hasJustSpoken = false;
 
   controls.update();
   if (!needsRender) return;
