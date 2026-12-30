@@ -52,6 +52,8 @@ export const rollAbout = (point, roll, groundY) => {
 /** 2辺と、その間の角度から、向かいの辺の長さ */
 const oppositeSide = (a, b, deg) => Math.sqrt(a * a + b * b - 2 * a * b * Math.cos(deg2rad(deg)));
 
+const MAX_STANDING_TORSO_DEG = 78; // ハンドルが近い自転車でも、上体を後ろへ反らさず、肘を曲げて立つ
+
 /** 立った姿勢の腰の位置と、上体の角度 (度)。体格と自転車が変わったときに1回だけ求める */
 export function standingPose(setup, rider, landmarks, groundY, style) {
   const { hipX, elbowFlexDeg } = style;
@@ -81,5 +83,5 @@ export function standingPose(setup, rider, landmarks, groundY, style) {
   const torso = rider.torsoLength;
   const cos = (torso ** 2 + toGrip ** 2 - arm ** 2) / (2 * torso * toGrip);
   const torsoAngle = Math.atan2(grip.y - hip.y, grip.x - hip.x) + Math.acos(Math.min(1, Math.max(-1, cos)));
-  return { hip, torsoAngle: (torsoAngle * 180) / Math.PI };
+  return { hip, torsoAngle: Math.min(MAX_STANDING_TORSO_DEG, (torsoAngle * 180) / Math.PI) };
 }

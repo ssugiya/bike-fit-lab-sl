@@ -64,6 +64,7 @@ const FLAT_HAND = {
 };
 
 const Z_AXIS = V(0, 0, 1);
+const Y_AXIS = V(0, 1, 0);
 
 /** TTバーの先を、親指を上にして外側から握る手。x = 前腕の向き、原点は棒の中心 */
 const AERO_HAND_ALONG_ARM = {
@@ -134,13 +135,14 @@ function mixSections(sections, weights) {
 /**
  * ハンドルを握る手（ローポリ）
  * grip: 握り位置, side: 右 = 1 / 左 = -1
- * weights: 握り方の割合（kinematics.js の gripWeights）, barAngle: ハンドル全体の傾き (rad)
+ * weights: 握り方の割合（kinematics.js の gripWeights）, barAngle: ハンドル全体の傾き (rad), yaw: 手を外へ向ける角度 (rad)
  */
-export function createHand(grip, side, skinMat, weights = { hoods: 1 }, barAngle = 0) {
+export function createHand(grip, side, skinMat, weights = { hoods: 1 }, barAngle = 0, yaw = 0) {
   const shapes = { hoods: HOODS_HAND, flat: FLAT_HAND, drops: dropsHand(barAngle), aero: AERO_HAND };
   const used = Object.keys(shapes).filter((key) => weights[key] > 0);
   const group = new THREE.Group();
   const chain = createChain(group, skinMat, (p) => {
+    p.applyAxisAngle(Y_AXIS, -yaw);
     p.z *= side;
     return p.add(grip);
   });

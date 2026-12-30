@@ -16,6 +16,7 @@ import {
   computeAeroBar,
   headPose,
   gripWeights,
+  isFlatBar,
   solve2LinkIK3D,
 } from './kinematics.js';
 import { createCockpit, tapeMat } from './cockpit.js';
@@ -36,7 +37,9 @@ import { loftGeometry, mergeParts, limbGeometry, placeLimb, annulusGeometry } fr
 import {
   DEFAULT_FRAME,
   STANDARD_TOP_TUBE,
-  wheelsForRoad,
+  roadParts,
+  barSetup,
+  DROP_BAR_MAX,
   DEFAULT_SETUP,
   DEFAULT_RIDER,
   DEFAULT_COLORS,
@@ -164,7 +167,8 @@ function idealView() {
   const closeness = mobileQuery.matches ? 1 : WIDE_CLOSENESS;
   const close = FOCUS_VIEWS[activeFocus()] ?? FULL_VIEW;
   const full = { ...FULL_VIEW, x: FULL_VIEW.x + bikeExcess.shift, halfWidth: FULL_VIEW.halfWidth + bikeExcess.half };
-  const mix = (key) => THREE.MathUtils.lerp(full[key], close === FULL_VIEW ? full[key] : close[key], closeness);
+  const near = close === FULL_VIEW ? full : focus === 'handleWidth' ? { ...close, halfWidth: Math.max(close.halfWidth, state.setup.handleWidth / 2 + 90) } : close;
+  const mix = (key) => THREE.MathUtils.lerp(full[key], near[key], closeness);
   const tan = Math.tan(deg2rad(camera.fov / 2));
   const inDuel = focus === 'road' && roadView === 'duel';
   const isCheering = focus === 'road' && roadView === 'cheer';
@@ -853,7 +857,7 @@ function rebuildScene(pose = state) {
     const forearm = createLimb(LIMBS.forearm, elbow, wrist, armMat, armGirth);
     riderGroup.add(
       sleeve, upperArm, elbowJoint, forearm,
-      createHand(toVec3(grip), side, MATS.skin, landmarks.gripWeights, deg2rad((s.handleAngle || 0) + 6))
+      createHand(toVec3(grip), side, MATS.skin, landmarks.gripWeights, deg2rad((s.handleAngle || 0) + 6), landmarks.handYaw)
     );
     return { sleeve, upperArm, elbowJoint, forearm, shoulder, wrist, grip, bend };
   });
@@ -1301,7 +1305,7 @@ function bindSlider(id, obj, key, unit, onChange) {
   });
 }
 
-const unitOf = (key) => (key.includes('Angle') ? '°' : key.endsWith('Pct') ? '%' : ' mm');
+const unitOf = (key) => (key.includes('Angle') || key === 'barSweep' ? '°' : key.endsWith('Pct') ? '%' : ' mm');
 
 function syncSliderUI(id, value, unit) {
   const inp = document.getElementById(`inp-${id}`);
@@ -1439,7 +1443,7 @@ function applyFrameGeometry(model, sizeKey) {
   sizeAnchor = null;
   const { crankLength, ...frame } = geom;
   Object.assign(state.frame, STANDARD_TOP_TUBE, frame, { name: `${model.brand} ${model.name} (${sizeKey})` });
-  Object.assign(state.setup, wheelsForRoad(state.setup));
+  Object.assign(state.setup, roadParts(state.setup));
   // 完成車の公表値があるサイズだけ反映。未掲載なら現在の設定を維持する。
   if (Number.isFinite(crankLength)) {
     setCrankLength(crankLength);
@@ -1612,12 +1616,26 @@ function setGripMode(gripMode) {
   dock.refresh();
 }
 
+/** その形のハンドルで、ふだん握る位置 */
+const homeGrip = () => (isFlatBar(state.setup) ? 'flat' : 'hoods');
+
+/** ハンドルの形を替える。握る位置が変わるので、上体も合わせ直す */
+function setBarType(barType) {
+  const before = state.rider.torsoAngle;
+  morphTo(() => {
+    Object.assign(state.setup, barSetup(barType, state.setup));
+    state.rider.torsoMode = 'auto';
+  }, { handsFirst: true, handMs: GRIP_MS, always: true });
+  torsoChange = state.rider.torsoAngle - before;
+  dock.refresh();
+}
+
 /** TTバーの付け外し。付けたら伏せて見せ、外したらブラケットへ戻す */
 function setAeroBar(aeroBar) {
   const before = state.rider.torsoAngle;
   morphTo(() => {
     state.setup.aeroBar = aeroBar;
-    state.setup.gripMode = aeroBar ? 'aero' : 'hoods';
+    state.setup.gripMode = aeroBar ? 'aero' : homeGrip();
     gripModeSel.value = state.setup.gripMode;
     state.rider.torsoMode = 'auto';
   }, { handsFirst: true, handMs: GRIP_MS, always: true });
@@ -1629,6 +1647,8 @@ function setAeroBar(aeroBar) {
 const bodySelect = document.getElementById('inp-body');
 const aeroCheck = document.getElementById('inp-aeroBar');
 const discCheck = document.getElementById('inp-rearDisc');
+const barTypeSelect = document.getElementById('inp-barType');
+barTypeSelect.addEventListener('change', () => setBarType(Number(barTypeSelect.value)));
 bodySelect.addEventListener('change', () => setBody(Number(bodySelect.value)));
 aeroCheck.addEventListener('change', () => setAeroBar(aeroCheck.checked ? 1 : 0));
 discCheck.addEventListener('change', () => setLook({ rearDisc: discCheck.checked ? 1 : 0 }));
@@ -1636,6 +1656,16 @@ function syncChoices() {
   bodySelect.value = String(state.rider.body);
   aeroCheck.checked = state.setup.aeroBar === 1;
   discCheck.checked = state.setup.rearDisc === 1;
+  // その形のハンドルに関わる項目だけを見せる
+  const isFlat = isFlatBar(state.setup);
+  barTypeSelect.value = isFlat ? '1' : '0';
+  Object.entries({ barRise: isFlat, barSweep: isFlat, handleReach: !isFlat, handleDrop: !isFlat }).forEach(([id, shows]) => {
+    document.getElementById(`inp-${id}`).closest('.control-group').hidden = !shows;
+  });
+  document.getElementById('inp-handleWidth').max = isFlat ? 800 : DROP_BAR_MAX;
+  syncSliderUI('handleWidth', state.setup.handleWidth, ' mm');
+  [...gripModeSel.options].forEach((option) => { option.disabled = isFlat && !['flat', 'aero'].includes(option.value); });
+  gripModeSel.value = state.setup.gripMode;
   syncSliderUI('rimDiameter', state.setup.rimOuterRadius * 2, ' mm');
   syncSliderUI('tireWidth', state.setup.wheelOuterRadius - state.setup.rimOuterRadius, ' mm');
 }
@@ -1749,6 +1779,8 @@ bindSlider('spacerHeight', state.setup, 'spacerHeight', ' mm');
 bindSlider('stemLength', state.setup, 'stemLength', ' mm');
 bindSlider('stemAngle', state.setup, 'stemAngle', '°');
 bindSlider('handleWidth', state.setup, 'handleWidth', ' mm');
+bindSlider('barRise', state.setup, 'barRise', ' mm');
+bindSlider('barSweep', state.setup, 'barSweep', '°');
 bindSlider('handleReach', state.setup, 'handleReach', ' mm');
 bindSlider('handleDrop', state.setup, 'handleDrop', ' mm');
 bindSlider('handleAngle', state.setup, 'handleAngle', '°');
@@ -2016,6 +2048,8 @@ function syncAllSlidersFromState() {
 
 // 比較メモリー (M1 / M2 / M3) - localStorage に永続化
 const MEMORY_STORAGE_KEY = 'bikeFitMemorySlots_v1';
+// フラットバーを選べなかった頃の保存データに補う値
+const DROP_BAR = { barType: 0, barRise: DEFAULT_SETUP.barRise, barSweep: DEFAULT_SETUP.barSweep };
 let memorySlots = {};
 try {
   memorySlots = JSON.parse(localStorage.getItem(MEMORY_STORAGE_KEY) || '{}') || {};
@@ -2024,6 +2058,7 @@ try {
     saved.tireColor ??= DEFAULT_COLORS.tireColor;
     if (saved.setup) saved.setup.rearDisc ??= 0;
     if (saved.setup) saved.setup.aeroBar ??= 0;
+    if (saved.setup) saved.setup = { ...DROP_BAR, ...saved.setup };
     if (saved.rider) saved.rider.body ??= 0;
     if (saved.frame) saved.frame = { ...STANDARD_TOP_TUBE, ...saved.frame };
   });
@@ -2185,7 +2220,7 @@ function applySnapshot(saved) {
   }
 
   // 完成車の初期値より保存したクランク長を優先する。
-  Object.assign(state.setup, { saddleLength: DEFAULT_SETUP.saddleLength, rearDisc: 0, aeroBar: 0 }, saved.setup);
+  Object.assign(state.setup, { saddleLength: DEFAULT_SETUP.saddleLength, rearDisc: 0, aeroBar: 0, ...DROP_BAR }, saved.setup);
   syncAllSlidersFromState();
   rebuildScene();
 }
@@ -2349,6 +2384,7 @@ dock = createMobileDock({
       lean,
       leanRange: leanRangeOf(lean),
       grip: gripOfState,
+      canSwitchGrip: gripsOf(state.setup).length > 1,
       elbowFlex: Math.round(fitOfState.elbowFlexDeg),
       elbowStatus: fitOfState.items.find((i) => i.key === 'elbow').status,
       kneeDeg: Math.round(fitOfState.kneeMaxDeg),
@@ -2449,7 +2485,7 @@ dock = createMobileDock({
       setGripMode(next);
     },
     stance() {
-      if (gripOfState === 'aero') setGripMode('hoods');
+      if (gripOfState === 'aero') setGripMode(homeGrip());
       stance = nextOf(STANCES, stance);
       if (stance !== 'seated' && !isPedaling()) setPlaying(true);
       dock.refresh();

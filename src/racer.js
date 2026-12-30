@@ -12,7 +12,7 @@ import { createShoe } from './shoe.js';
 import { createHelmet, shellMat } from './helmet.js';
 import { HAIR_COLOR, createHairGeometry, girthOf, torsoProfile } from './body.js';
 import { DEFAULT_FRAME, DEFAULT_SETUP, DEFAULT_RIDER, deriveFromHeight } from './defaults.js';
-import { computeBikeGeometry, computeRiderLandmarks, solveTorsoAngle, computePedalingFrame, solve2LinkIK3D, computeAeroBar, headPose } from './kinematics.js';
+import { isFlatBar, computeBikeGeometry, computeRiderLandmarks, solveTorsoAngle, computePedalingFrame, solve2LinkIK3D, computeAeroBar, headPose } from './kinematics.js';
 import { DANCE_STYLES, danceMotion, mixPoses, mixStyles, rollAbout, standingPose } from './dance.js';
 
 const vec = (p) => new THREE.Vector3(p.x, p.y, p.z);
@@ -121,7 +121,7 @@ export function createRacer({ frame: savedFrame, setup: savedSetup, rider: saved
   const groundY = bike.RearHub.y - setup.wheelOuterRadius;
   // 下ハンドルを握ったときの手の位置。ふだんの上体では届かないことがあるので、下ハンドルに合う角度で求める
   let dropMarks = null;
-  if (attacksInDrops && !isAero && marks.gripUsed !== 'drops') {
+  if (attacksInDrops && !isAero && !isFlatBar(setup) && marks.gripUsed !== 'drops') {
     const inDrops = { ...setup, gripMode: 'drops' };
     dropMarks = computeRiderLandmarks(bike, inDrops, { ...rider, torsoAngle: solveTorsoAngle(bike, inDrops, rider) });
   }
@@ -141,9 +141,9 @@ export function createRacer({ frame: savedFrame, setup: savedSetup, rider: saved
   const tubes = frameTubes(bike, { ...frame, seatstayJoinPct: setup.seatstayJoinPct ?? 85 }, setup);
   const handMat = new THREE.MeshStandardMaterial({ color: SKIN });
   const barAngle = THREE.MathUtils.degToRad((setup.handleAngle || 0) + 6);
-  const handsAt = ({ gripR, gripL, gripWeights }) => {
+  const handsAt = ({ gripR, gripL, gripWeights, handYaw }) => {
     const hands = new THREE.Group();
-    hands.add(...[[gripR, 1], [gripL, -1]].map(([grip, side]) => createHand(vec(grip), side, handMat, gripWeights, barAngle)));
+    hands.add(...[[gripR, 1], [gripL, -1]].map(([grip, side]) => createHand(vec(grip), side, handMat, gripWeights, barAngle, handYaw)));
     return flatten(hands);
   };
   body.add(merged([

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { flatBarShape } from './flat-bar.js';
+import { isFlatBar } from './kinematics.js';
 
 const mat = (color, roughness, metalness) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness, flatShading: true });
@@ -7,12 +9,49 @@ export const tapeMat = mat(0x222630, 0.85, 0.04);
 const bodyMat = mat(0x1f2022, 0.9, 0.02); // ゴムのブラケット
 const leverMat = mat(0x44474c, 0.4, 0.2);
 
+/** フラットバー + グリップとブレーキレバー（ローポリ）。原点はクランプの中心 */
+function createFlatBar(setup, barTapeColor) {
+  const group = new THREE.Group();
+  tapeMat.color.set(barTapeColor);
+  const { points, gripStart, gripEnd } = flatBarShape(setup);
+  const at = ({ x, y, z }, side) => new THREE.Vector3(x, y, z * side);
+  const curve = new THREE.CatmullRomCurve3([...points.slice(1).reverse().map((p) => at(p, -1)), ...points.map((p) => at(p, 1))], false, 'centripetal');
+  group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 11, 7, false), barMat));
+
+  const up = new THREE.Vector3(0, 1, 0);
+  const rod = (from, to, radius, material) => {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, from.distanceTo(to), 8), material);
+    mesh.position.copy(from).lerp(to, 0.5);
+    mesh.quaternion.setFromUnitVectors(up, to.clone().sub(from).normalize());
+    return mesh;
+  };
+  [1, -1].forEach((side) => {
+    const [start, end] = [at(gripStart, side), at(gripEnd, side)];
+    const out = end.clone().sub(start).normalize();
+    // グリップの前は、棒に直角で水平な向き
+    const ahead = new THREE.Vector3(out.z * side, 0, -out.x * side).normalize();
+    group.add(rod(start, end.clone().addScaledVector(out, 4), 16, tapeMat));
+    const mount = start.clone().addScaledVector(out, -14);
+    const pivot = mount.clone().addScaledVector(ahead, 34).addScaledVector(up, -12);
+    group.add(rod(mount.clone().addScaledVector(out, -9), mount.clone().addScaledVector(out, 9), 16, bodyMat));
+    group.add(rod(mount, pivot, 7, bodyMat));
+    group.add(rod(pivot, start.clone().addScaledVector(out, 88).addScaledVector(ahead, 50).addScaledVector(up, -18), 5, leverMat));
+  });
+  return group;
+}
+
 /**
  * ドロップハンドル + STIレバー（ローポリ）
  * stemTip: クランプ中心 / hood: ブラケット上の手を置く点 (z=0)
  * 座標は X+ 前方, Y+ 上, 単位 mm
  */
-export function createCockpit(stemTip, hood, { handleWidth, handleDrop, handleReach = 80, handleAngle = 0 }, barTapeColor = '#222630') {
+export function createCockpit(stemTip, hood, setup, barTapeColor = '#222630') {
+  if (isFlatBar(setup)) {
+    const bar = createFlatBar(setup, barTapeColor);
+    bar.position.copy(stemTip);
+    return bar;
+  }
+  const { handleWidth, handleDrop, handleReach = 80, handleAngle = 0 } = setup;
   const group = new THREE.Group();
   const halfW = handleWidth / 2;
   const baseHood = { x: stemTip.x + handleReach, y: stemTip.y + 15, z: 0 };

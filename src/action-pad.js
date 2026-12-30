@@ -92,7 +92,7 @@ export function createActionPad(root, { actions, onRepeat }) {
 
   return {
     /** mode: 'full' = すべて, 'pedal' = 漕ぐ・止めるだけ, 'none' = 出さない */
-    refresh({ lean, leanRange, stance, grip, cadence, cadenceRange, isPedaling }, text, mode) {
+    refresh({ lean, leanRange, stance, grip, canSwitchGrip, cadence, cadenceRange, isPedaling }, text, mode) {
       root.dataset.mode = mode;
       names = { stance: text[stance], hands: text[grip] };
       buttons.stance.innerHTML = ICONS[stance];
@@ -109,6 +109,7 @@ export function createActionPad(root, { actions, onRepeat }) {
         leanUp: isStanding || lean.angle >= leanRange.max,
         leanDown: isStanding || lean.angle <= leanRange.min,
         leanAuto: isStanding || lean.isAuto,
+        hands: !canSwitchGrip,
         faster: cadence >= cadenceRange.max,
         slower: cadence <= cadenceRange.min,
       };

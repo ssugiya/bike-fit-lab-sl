@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { encodeShareParams, applyShareParams, LEGACY_RIDER } from '../src/share.js';
-import { DEFAULT_FRAME, DEFAULT_SETUP, DEFAULT_RIDER, DEFAULT_COLORS } from '../src/defaults.js';
+import { STANDARD_TOP_TUBE, DEFAULT_FRAME, DEFAULT_SETUP, DEFAULT_RIDER, DEFAULT_COLORS } from '../src/defaults.js';
 
 const newState = () => ({
   ...DEFAULT_COLORS,
@@ -19,7 +19,7 @@ const editedState = () => {
   Object.assign(s.setup, {
     saddleHeight: 701, saddleSetback: -5, saddleLength: 245, spacerHeight: 0, stemLength: 120, stemAngle: -17, handleWidth: 380,
     handleReach: 72, handleDrop: 118, handleAngle: 3, crankLength: 167.5, rimHeight: 35, rearDisc: 1, aeroBar: 1, seatstayJoinPct: 70, gripMode: 'drops',
-    wheelOuterRadius: 335, rimOuterRadius: 292,
+    wheelOuterRadius: 335, rimOuterRadius: 292, barType: 1, barRise: 45, barSweep: 30,
   });
   Object.assign(s.rider, {
     body: 1, height: 1700, inseam: 780, thighLength: 420, shinLength: 415, armLength: 610, upperArmLength: 315,
@@ -100,4 +100,20 @@ test('体型がない以前のURLと、不正な値は、モデルAで開く', (
     applyShareParams(new URLSearchParams(query), state);
     assert.equal(state.rider.body, 0, query);
   }
+});
+
+test('設定の項目は、1つ残らず共有URLに入る', () => {
+  // 漕ぐ動きは設定ではない。qFactor は画面から変えられない
+  const notShared = ['qFactor', 'crankAngle', 'autoRotate', 'name'];
+  const source = newState();
+  Object.assign(source.frame, STANDARD_TOP_TUBE);
+  const groups = ['frame', 'setup', 'rider'];
+  groups.forEach((group) => Object.entries(source[group]).forEach(([key, value]) => {
+    if (typeof value !== 'number' || notShared.includes(key)) return;
+    source[group][key] = ['body', 'rearDisc', 'aeroBar', 'barType'].includes(key) ? 1 : value + 1;
+  }));
+  Object.assign(source.setup, { gripMode: 'aero' });
+  Object.assign(source.rider, { torsoMode: 'manual' });
+  const restored = roundTrip(source, { sizeKey: 'custom' });
+  groups.forEach((group) => assert.deepEqual(restored[group], source[group], group));
 });

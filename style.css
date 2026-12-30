@@ -316,14 +316,14 @@ body {
 }
 
 /* カラータブ: 名前と色見本を1行に並べる */
-.color-heading {
+.section-heading {
   margin: 20px 0 10px;
   font-size: 12px;
   font-weight: 700;
   color: var(--text-muted);
 }
 
-.color-heading:first-child {
+.section-heading:first-child {
   margin-top: 0;
 }
 
@@ -360,52 +360,6 @@ body {
 }
 
 /* 比較メモリーバー */
-/* 詳細設定アコーディオン */
-.advanced-settings {
-  margin-top: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
-  background: rgba(15, 23, 42, 0.35);
-  overflow: hidden;
-}
-
-.advanced-settings summary {
-  padding: 10px 12px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #cbd5e1;
-  cursor: pointer;
-  list-style: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  user-select: none;
-}
-
-.advanced-settings summary::-webkit-details-marker {
-  display: none;
-}
-
-.advanced-settings summary::after {
-  content: '▸';
-  font-size: 11px;
-  color: #94a3b8;
-  transition: transform 0.15s ease;
-}
-
-.advanced-settings[open] summary::after {
-  transform: rotate(90deg);
-}
-
-.advanced-settings summary:hover {
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.advanced-body {
-  padding: 8px 12px 4px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
 /* ヘッダー共有ボタン */
 .panel-header-top {
   display: flex;
