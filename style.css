@@ -2097,7 +2097,10 @@ body.awaiting-height #stage-details,
 body.awaiting-height #stage-share,
 body.awaiting-height #stage-parts,
 body.awaiting-height .dock-targets,
-body.no-saved-bike #stage-place {
+body.no-saved-bike #stage-place,
+body.no-saved-bike #stage-garage,
+body.no-saved-bike #stage-share,
+body.no-saved-bike #stage-details {
   visibility: hidden;
   pointer-events: none;
 }
