@@ -2120,6 +2120,136 @@
       }
     },
     {
+      "id": "pinarello_prince_disk_2020",
+      "brand": "Pinarello",
+      "name": "Prince Disk (2020)",
+      "year": 2020,
+      "source": "https://www.riogrande.co.jp/pinarello_opera/pinarello2020/prince_disk_geo.php",
+      "sizes": {
+        "430": {
+          "stack": 506,
+          "reach": 354,
+          "headTubeAngle": 70.0,
+          "headTubeLength": 115,
+          "seatTubeAngle": 74.4,
+          "seatTubeLength": 430,
+          "bbDrop": 67,
+          "chainstayLength": 408,
+          "forkOffset": 43
+        },
+        "460": {
+          "stack": 513,
+          "reach": 367,
+          "headTubeAngle": 70.5,
+          "headTubeLength": 120,
+          "seatTubeAngle": 74.4,
+          "seatTubeLength": 460,
+          "bbDrop": 67,
+          "chainstayLength": 408,
+          "forkOffset": 43
+        },
+        "500": {
+          "stack": 525,
+          "reach": 372,
+          "headTubeAngle": 71.4,
+          "headTubeLength": 126,
+          "seatTubeAngle": 74.0,
+          "seatTubeLength": 500,
+          "bbDrop": 72,
+          "chainstayLength": 408,
+          "forkOffset": 43
+        },
+        "515": {
+          "stack": 532,
+          "reach": 378,
+          "headTubeAngle": 72.0,
+          "headTubeLength": 131,
+          "seatTubeAngle": 73.7,
+          "seatTubeLength": 515,
+          "bbDrop": 72,
+          "chainstayLength": 408,
+          "forkOffset": 43
+        },
+        "530": {
+          "stack": 543,
+          "reach": 386,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 140,
+          "seatTubeAngle": 73.7,
+          "seatTubeLength": 530,
+          "bbDrop": 72,
+          "chainstayLength": 408,
+          "forkOffset": 43
+        },
+        "540": {
+          "stack": 556,
+          "reach": 384,
+          "headTubeAngle": 72.8,
+          "headTubeLength": 152,
+          "seatTubeAngle": 73.4,
+          "seatTubeLength": 540,
+          "bbDrop": 72,
+          "chainstayLength": 408,
+          "forkOffset": 43
+        },
+        "550": {
+          "stack": 567,
+          "reach": 387,
+          "headTubeAngle": 72.8,
+          "headTubeLength": 163,
+          "seatTubeAngle": 73.4,
+          "seatTubeLength": 550,
+          "bbDrop": 72,
+          "chainstayLength": 408,
+          "forkOffset": 43
+        },
+        "560": {
+          "stack": 575,
+          "reach": 390,
+          "headTubeAngle": 73.2,
+          "headTubeLength": 170,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 560,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 43
+        },
+        "575": {
+          "stack": 590,
+          "reach": 395,
+          "headTubeAngle": 73.7,
+          "headTubeLength": 183,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 575,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 43
+        },
+        "595": {
+          "stack": 609,
+          "reach": 395,
+          "headTubeAngle": 73.4,
+          "headTubeLength": 208,
+          "seatTubeAngle": 72.4,
+          "seatTubeLength": 595,
+          "bbDrop": 67,
+          "chainstayLength": 410,
+          "forkOffset": 43
+        },
+        "620": {
+          "stack": 651,
+          "reach": 410,
+          "headTubeAngle": 73.4,
+          "headTubeLength": 250,
+          "seatTubeAngle": 72.0,
+          "seatTubeLength": 620,
+          "bbDrop": 67,
+          "chainstayLength": 411,
+          "forkOffset": 43
+        }
+      }
+    },
+    {
       "id": "pinarello_dogma_f",
       "brand": "Pinarello",
       "name": "Dogma F",
@@ -2907,6 +3037,99 @@
           "bbDrop": 78,
           "chainstayLength": 423,
           "forkOffset": 47,
+          "crankLength": 175
+        }
+      }
+    },
+    {
+      "id": "tarmac_sl9",
+      "brand": "Specialized",
+      "name": "Tarmac SL9",
+      "year": 2027,
+      "source": "https://www.specialized-onlinestore.jp/shop/g/g74927-1454/",
+      "sizes": {
+        "44": {
+          "stack": 501,
+          "reach": 366,
+          "headTubeAngle": 70.5,
+          "headTubeLength": 99,
+          "seatTubeAngle": 75.5,
+          "seatTubeLength": 433,
+          "bbDrop": 74,
+          "chainstayLength": 410,
+          "forkOffset": 47,
+          "crankLength": 165
+        },
+        "49": {
+          "stack": 514,
+          "reach": 375,
+          "headTubeAngle": 71.75,
+          "headTubeLength": 109,
+          "seatTubeAngle": 75.5,
+          "seatTubeLength": 445,
+          "bbDrop": 74,
+          "chainstayLength": 410,
+          "forkOffset": 47,
+          "crankLength": 165
+        },
+        "52": {
+          "stack": 527,
+          "reach": 380,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 120,
+          "seatTubeAngle": 74.0,
+          "seatTubeLength": 456,
+          "bbDrop": 74,
+          "chainstayLength": 410,
+          "forkOffset": 47,
+          "crankLength": 170
+        },
+        "54": {
+          "stack": 544,
+          "reach": 384,
+          "headTubeAngle": 72.5,
+          "headTubeLength": 140,
+          "seatTubeAngle": 74.0,
+          "seatTubeLength": 473,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 47,
+          "crankLength": 172.5
+        },
+        "56": {
+          "stack": 565,
+          "reach": 395,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 157,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 494,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 44,
+          "crankLength": 172.5
+        },
+        "58": {
+          "stack": 591,
+          "reach": 402,
+          "headTubeAngle": 73.5,
+          "headTubeLength": 184,
+          "seatTubeAngle": 73.5,
+          "seatTubeLength": 515,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 44,
+          "crankLength": 175
+        },
+        "61": {
+          "stack": 612,
+          "reach": 408,
+          "headTubeAngle": 74.0,
+          "headTubeLength": 204,
+          "seatTubeAngle": 73.0,
+          "seatTubeLength": 545,
+          "bbDrop": 72,
+          "chainstayLength": 410,
+          "forkOffset": 44,
           "crankLength": 175
         }
       }
