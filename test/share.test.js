@@ -19,6 +19,7 @@ const editedState = () => {
   Object.assign(s.setup, {
     saddleHeight: 701, saddleSetback: -5, saddleLength: 245, spacerHeight: 0, stemLength: 120, stemAngle: -17, handleWidth: 380,
     handleReach: 72, handleDrop: 118, handleAngle: 3, crankLength: 167.5, rimHeight: 35, rearDisc: 1, aeroBar: 1, seatstayJoinPct: 70, gripMode: 'drops',
+    wheelOuterRadius: 335, rimOuterRadius: 292,
   });
   Object.assign(s.rider, {
     body: 1, height: 1700, inseam: 780, thighLength: 420, shinLength: 415, armLength: 610, upperArmLength: 315,
@@ -48,7 +49,7 @@ test('カスタム寸法のときだけフレームの値をURLに含める', ()
   const source = editedState();
   Object.assign(source.frame, {
     stack: 560.5, reach: 390, headTubeAngle: 72.25, headTubeLength: 150,
-    seatTubeAngle: 73.5, bbDrop: 70, chainstayLength: 415, forkOffset: 47,
+    seatTubeAngle: 73.5, seatTubeLength: 430, topTubeFrontDrop: 60, topTubeRearDrop: 210, bbDrop: 70, chainstayLength: 415, forkOffset: 47,
   });
   assert.deepEqual(roundTrip(source, { sizeKey: 'custom' }).frame, source.frame);
   assert.deepEqual(roundTrip(source, { modelId: 'tarmac_sl8', sizeKey: '54' }).frame, DEFAULT_FRAME);

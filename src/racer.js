@@ -138,7 +138,7 @@ export function createRacer({ frame: savedFrame, setup: savedSetup, rider: saved
   const saddle = vec(bike.Saddle);
   const post = new THREE.Mesh(limbGeometry([[0, 15, 13], [1, 15, 13]]));
   placeLimb(post, vec(bike.ST_top), vec(bike.seatpostTop));
-  const tubes = frameTubes(bike, { ...frame, seatstayJoinPct: setup.seatstayJoinPct ?? 85 });
+  const tubes = frameTubes(bike, { ...frame, seatstayJoinPct: setup.seatstayJoinPct ?? 85 }, setup);
   const handMat = new THREE.MeshStandardMaterial({ color: SKIN });
   const barAngle = THREE.MathUtils.degToRad((setup.handleAngle || 0) + 6);
   const handsAt = ({ gripR, gripL, gripWeights }) => {
@@ -148,7 +148,7 @@ export function createRacer({ frame: savedFrame, setup: savedSetup, rider: saved
   };
   body.add(merged([
     tint(loftGeometry([...tubes.map((t) => t.sections.map(octagonRing)), ...frameDrums(bike)]), paint),
-    ...flatten(createFork(bike, handMat), paint),
+    ...flatten(createFork(bike, handMat, setup), paint),
     ...flatten(post, CARBON),
     tint(block(150, 14, 120, saddle.x - 60, saddle.y - 10), '#232426'),
     tint(block(140, 14, 44, saddle.x + 70, saddle.y - 10), '#232426'),

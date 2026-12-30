@@ -35,6 +35,8 @@ import { frameTubes, frameDrums, logoQuads, stemRings, octagonRing, sectionAxes 
 import { loftGeometry, mergeParts, limbGeometry, placeLimb, annulusGeometry } from './meshes.js';
 import {
   DEFAULT_FRAME,
+  STANDARD_TOP_TUBE,
+  wheelsForRoad,
   DEFAULT_SETUP,
   DEFAULT_RIDER,
   DEFAULT_COLORS,
@@ -77,7 +79,7 @@ let frameModels = [];
 const state = {
   ...DEFAULT_COLORS,
   frameColorMode: 'solid',
-  frame: { ...DEFAULT_FRAME },
+  frame: { ...DEFAULT_FRAME, ...STANDARD_TOP_TUBE },
   setup: { ...DEFAULT_SETUP },
   rider: { ...DEFAULT_RIDER },
 };
@@ -739,12 +741,12 @@ function rebuildScene(pose = state) {
   twoTone.uSplit.value = !isTwoTone ? SOLID_COLOR_SPLIT : isVertical ? f.stack * 0.52 : f.reach * 0.35;
 
   // --- フレーム描画（全チューブを1つのメッシュにまとめる） ---
-  const tubes = frameTubes(bike, { ...f, seatstayJoinPct: s.seatstayJoinPct ?? 85 });
+  const tubes = frameTubes(bike, { ...f, seatstayJoinPct: s.seatstayJoinPct ?? 85 }, s);
   bikeGroup.add(new THREE.Mesh(
     loftGeometry([...tubes.map((tube) => tube.sections.map(octagonRing)), ...frameDrums(bike)]),
     frameMat
   ));
-  bikeGroup.add(createFork(bike, forkMat));
+  bikeGroup.add(createFork(bike, forkMat, s));
 
   // ダウンチューブのロゴ（側面に沿う四角を左右6個ずつ）
   const logoGeo = new THREE.BufferGeometry();
@@ -1436,12 +1438,13 @@ function applyFrameGeometry(model, sizeKey) {
   if (!geom) return;
   sizeAnchor = null;
   const { crankLength, ...frame } = geom;
-  Object.assign(state.frame, frame, { name: `${model.brand} ${model.name} (${sizeKey})` });
+  Object.assign(state.frame, STANDARD_TOP_TUBE, frame, { name: `${model.brand} ${model.name} (${sizeKey})` });
+  Object.assign(state.setup, wheelsForRoad(state.setup));
   // 完成車の公表値があるサイズだけ反映。未掲載なら現在の設定を維持する。
   if (Number.isFinite(crankLength)) {
     setCrankLength(crankLength);
   }
-  ['stack', 'reach', 'headTubeAngle', 'headTubeLength', 'seatTubeAngle', 'bbDrop', 'chainstayLength', 'forkOffset'].forEach((k) => {
+  ['stack', 'reach', 'headTubeAngle', 'headTubeLength', 'seatTubeAngle', 'seatTubeLength', 'bbDrop', 'chainstayLength', 'forkOffset', ...Object.keys(STANDARD_TOP_TUBE)].forEach((k) => {
     const inp = document.getElementById(`inp-${k}`);
     const val = document.getElementById(`val-${k}`);
     const unit = k.includes('Angle') ? '°' : ' mm';
@@ -1633,6 +1636,8 @@ function syncChoices() {
   bodySelect.value = String(state.rider.body);
   aeroCheck.checked = state.setup.aeroBar === 1;
   discCheck.checked = state.setup.rearDisc === 1;
+  syncSliderUI('rimDiameter', state.setup.rimOuterRadius * 2, ' mm');
+  syncSliderUI('tireWidth', state.setup.wheelOuterRadius - state.setup.rimOuterRadius, ' mm');
 }
 
 /** 前傾角と、ハンドルに合わせた（肘に余裕の残る）角度 */
@@ -1705,10 +1710,20 @@ bindSlider('reach', state.frame, 'reach', ' mm', markCustom);
 bindSlider('headTubeAngle', state.frame, 'headTubeAngle', '°', markCustom);
 bindSlider('headTubeLength', state.frame, 'headTubeLength', ' mm', markCustom);
 bindSlider('seatTubeAngle', state.frame, 'seatTubeAngle', '°', markCustom);
+bindSlider('seatTubeLength', state.frame, 'seatTubeLength', ' mm', markCustom);
 bindSlider('bbDrop', state.frame, 'bbDrop', ' mm', markCustom);
 bindSlider('chainstayLength', state.frame, 'chainstayLength', ' mm', markCustom);
 bindSlider('forkOffset', state.frame, 'forkOffset', ' mm', markCustom);
 bindSlider('seatstayJoinPct', state.setup, 'seatstayJoinPct', '%');
+bindSlider('topTubeFrontDrop', state.frame, 'topTubeFrontDrop', ' mm', markCustom);
+bindSlider('topTubeRearDrop', state.frame, 'topTubeRearDrop', ' mm', markCustom);
+// 車輪は、タイヤに書かれている2つの数字（28-622 など）で入力し、リムと外周の半径に換算して持つ
+const tireWidthOf = ({ wheelOuterRadius, rimOuterRadius }) => wheelOuterRadius - rimOuterRadius;
+function setWheelSize(rimDiameter, tireWidth) {
+  Object.assign(state.setup, { rimOuterRadius: rimDiameter / 2, wheelOuterRadius: rimDiameter / 2 + tireWidth });
+}
+bindSlider('rimDiameter', {}, 'value', ' mm', (v) => setWheelSize(v, tireWidthOf(state.setup)));
+bindSlider('tireWidth', {}, 'value', ' mm', (v) => setWheelSize(state.setup.rimOuterRadius * 2, v));
 
 // ポジション・パーツ
 bindSlider('saddleHeight', state.setup, 'saddleHeight', ' mm');
@@ -2010,6 +2025,7 @@ try {
     if (saved.setup) saved.setup.rearDisc ??= 0;
     if (saved.setup) saved.setup.aeroBar ??= 0;
     if (saved.rider) saved.rider.body ??= 0;
+    if (saved.frame) saved.frame = { ...STANDARD_TOP_TUBE, ...saved.frame };
   });
 } catch {
   memorySlots = {};
@@ -2149,7 +2165,7 @@ function applySnapshot(saved) {
   // 色の項目がない以前の保存データは、その項目を初期の色で表示する
   Object.entries(DEFAULT_COLORS).forEach(([key, color]) => { state[key] = saved[key] || color; });
   if (saved.frameColorMode) state.frameColorMode = saved.frameColorMode;
-  Object.assign(state.frame, saved.frame);
+  Object.assign(state.frame, STANDARD_TOP_TUBE, saved.frame);
   // 項目を持たない以前の保存データは、保存時の姿勢を維持する
   // 漕ぐ・止まるは設定ではないので、いまの状態を保つ
   const { autoRotate, crankAngle } = state.rider;

@@ -20,6 +20,8 @@ const URL_SETUP_KEYS = {
   rd: 'rearDisc',
   ab: 'aeroBar',
   ss: 'seatstayJoinPct',
+  wo: 'wheelOuterRadius',
+  wr: 'rimOuterRadius',
 };
 const URL_RIDER_KEYS = {
   bm: 'body',
@@ -42,6 +44,9 @@ const URL_FRAME_KEYS = {
   hta: 'headTubeAngle',
   htl: 'headTubeLength',
   sta: 'seatTubeAngle',
+  stl: 'seatTubeLength',
+  tf: 'topTubeFrontDrop',
+  tr: 'topTubeRearDrop',
   bbd: 'bbDrop',
   cs: 'chainstayLength',
   fo: 'forkOffset',
