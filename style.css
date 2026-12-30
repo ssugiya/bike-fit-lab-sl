@@ -569,6 +569,20 @@ body {
   display: none;
 }
 
+/* 言語の真下。道でもガレージでも、1回で消せる */
+.stage-sound {
+  position: absolute;
+  top: calc(114px + env(safe-area-inset-top));
+  right: 10px;
+  z-index: 11;
+  padding: 0;
+}
+
+.stage-sound[aria-pressed="true"] .sound-off,
+.stage-sound[aria-pressed="false"] .sound-on {
+  display: none;
+}
+
 /* 見た目は地球儀のまま、タップすると端末の選択画面を開く */
 .stage-lang select {
   position: absolute;
@@ -1952,6 +1966,7 @@ body:not(.on-road) .head-unit {
   .details-open .head-unit,
   .details-open .stage-place,
   .details-open .stage-lang,
+  .details-open .stage-sound,
   .details-open .stage-garage,
   .details-open .stage-parts,
   .details-open .action-pad,
@@ -2019,6 +2034,10 @@ body:not(.on-road) .head-unit {
   .stage-lang,
   #stage-reset {
     top: calc(56px + env(safe-area-inset-top));
+  }
+
+  .stage-sound {
+    top: calc(102px + env(safe-area-inset-top));
   }
 
   #stage-reset {

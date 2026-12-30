@@ -61,6 +61,7 @@ import { createPlumbLine } from './plumb-line.js';
 import { coastCadence, coastSpeed, pickRivals, roadSpeed } from './pace.js';
 import { stepSpeed } from './head-unit.js';
 import { createRivals } from './rivals.js';
+import { createSound } from './sound.js';
 import { createBikeComputer } from './bike-computer.js';
 import { createHeadLabels } from './head-labels.js';
 import { createLinePicker, parseLines } from './rival-talk.js';
@@ -1948,6 +1949,12 @@ function updateDuelView(dt) {
   if (viewMove) [viewMove.from, viewMove.to].forEach(({ target, position }) => { target.x += delta; position.x += delta; });
 }
 
+const soundButton = document.getElementById('stage-sound');
+const showSound = () => soundButton.setAttribute('aria-pressed', String(sound.isOn));
+const sound = createSound({ onChange: showSound });
+soundButton.addEventListener('click', () => sound.toggle());
+showSound();
+
 function animate(now = performance.now()) {
   requestAnimationFrame(animate);
   const dt = Math.min(0.1, (now - lastTime) / 1000);
@@ -2017,6 +2024,7 @@ function animate(now = performance.now()) {
   bikeComputer.update(dt, { effort: { ...me, isSheltered, drag: dragOf(me) }, speed: me.speed, crankAngle: state.rider.crankAngle, isShown: isRidingView() });
   updateCoasting(dt);
   updateDuelView(dt);
+  sound.update({ speed: speedMmPerSec / 1000, isPedaling: isPedaling() && !isCoasting(), onRoad: focus === 'road' });
 
   controls.update();
   if (!needsRender) return;
