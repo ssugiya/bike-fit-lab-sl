@@ -38,6 +38,7 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
   const detailsBtn = byId('stage-details');
   const partsEl = byId('stage-parts');
   let isOnRoad = false;
+  let heightTouched = ['m', 'sz', 'c', 'sh'].some((key) => new URLSearchParams(window.location.search).has(key));
   let target = 'rider'; // ガレージで選んでいる対象。道に出ている間も覚えておく
   const chosenPart = { rider: 'height', bike: 'model', saddle: 'saddleHeight', bar: 'stemLength' };
   const activeStep = () => chosenPart[target] ?? target;
@@ -248,6 +249,9 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
     renameBtn.hidden = target !== 'garage' || !view.garage.current;
     renameBtn.setAttribute('aria-label', text.rename);
     const count = usedSlots(view.garage.slots).length;
+    if (!heightTouched && count > 0) heightTouched = true;
+    document.body.classList.toggle('awaiting-height', !isOnRoad && !heightTouched);
+    document.body.classList.toggle('no-saved-bike', !isOnRoad && count === 0);
     byId('stage-garage-label').textContent = text.garage;
     garageCount.textContent = count;
     garageCount.hidden = count === 0;
@@ -344,7 +348,10 @@ export function createMobileDock({ getView, step, selectModel, setBody, onFocus,
       garageStrip.cancelPicking();
       const key = target === 'color' ? colorEditor.chosen : null;
       if (key) setColor(key, nextSwatch(getView().colors[key], direction));
-      else step[activeStep()](direction);
+      else {
+        if (!heightTouched && activeStep() === 'height') heightTouched = true;
+        step[activeStep()](direction);
+      }
     };
     const repeat = () => {
       onRepeat(true);

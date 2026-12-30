@@ -2088,3 +2088,16 @@ body:not(.on-road) .head-unit {
     margin-bottom: 5px;
   }
 }
+
+/* 初回起動時（共有URLなし・ガレージ空）は、身長を変えるまで他のボタンを隠す */
+body.awaiting-height #stage-place,
+body.awaiting-height #stage-garage,
+body.awaiting-height #stage-save,
+body.awaiting-height #stage-details,
+body.awaiting-height #stage-share,
+body.awaiting-height #stage-parts,
+body.awaiting-height .dock-targets,
+body.no-saved-bike #stage-place {
+  visibility: hidden;
+  pointer-events: none;
+}
