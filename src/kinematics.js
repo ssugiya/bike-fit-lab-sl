@@ -431,7 +431,7 @@ export function computeRiderLandmarks(bike, setup, rider, weights = null) {
  * TTバーでは、肘がちょうどパッドに乗る角度を求める。
  */
 export const TARGET_ELBOW_FLEX_DEG = 25; // ASSUMPTION: 肘の緑判定 15〜35° の中央
-export function solveTorsoAngle(bike, setup, rider, minDeg = 20, maxDeg = 65) {
+export function solveTorsoAngle(bike, setup, rider, minDeg = 20, maxDeg = 85) {
   // 肘の角度を固定すると下ハンへの切替条件が成立しないため、グリップ「自動」はブラケット扱い
   const gripSetup = setup.gripMode === 'auto' ? { ...setup, gripMode: 'hoods' } : setup;
   const isAero = setup.gripMode === 'aero' && Boolean(setup.aeroBar);

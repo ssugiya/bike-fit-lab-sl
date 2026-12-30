@@ -860,6 +860,9 @@ function applyLanguage(lang) {
   if (advSummaries[1]) advSummaries[1].textContent = t.advFrame;
 
   Object.entries(t.labels).forEach(([id, text]) => setControlLabel(id, text));
+  // スマホの操作部と同じ項目は、同じ言葉を使う
+  Object.entries({ body: t.tabRider, aeroBar: dockText.aero, rearDisc: dockText.disc }).forEach(([id, text]) => setControlLabel(id, text));
+  [...document.getElementById('inp-body').options].forEach((option, i) => { option.textContent = `${dockText.model} ${'AB'[i]}`; });
 
   const modeOpts = {
     ja: ['単色', '上下ツートン', '前後ツートン'],

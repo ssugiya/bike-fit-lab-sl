@@ -44,7 +44,7 @@ import {
   deriveFromHeight,
 } from './defaults.js';
 import { encodeShareParams, applyShareParams, LEGACY_RIDER } from './share.js';
-import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepLean, stepValue, shiftValue, lerpPose, WHEELS, nextWheel, wheelIndex } from './selection.js';
+import { orderedSizeKeys, nearestSizeKey, neighborSizeKey, stepLean, stepValue, shiftValue, lerpPose, PHONE_RANGES, WHEELS, nextWheel, wheelIndex } from './selection.js';
 import { PALETTES, describePalette, luminance, randomColors } from './palettes.js';
 import { cleanName, findSlot, freeSlot, moveSlot, nextSlot, usedSlots } from './garage.js';
 import { BRIEF_GHOST, createGhost } from './ghost.js';
@@ -114,6 +114,8 @@ controls.update();
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const mobileQuery = window.matchMedia('(max-width: 700px)');
 const FULL_VIEW = { x: 90, y: 590, halfWidth: 880, halfHeight: 900, depth: 250 };
+const VIEW_ENDS = [-771, 970]; // FULL_VIEW で、余白を残して映る後ろと前の端
+let bikeExcess = { half: 0, shift: 0 }; // 車輪がその外に出る長い自転車のとき、カメラを引く分と、前後へずらす分 (mm)
 const GROUND_Y = -270; // 地面のおおよその高さ
 const HEAD_TOP_Y = 1480; // 大柄な人の頭のおおよその高さ
 const LEG_VIEW = { x: 0, y: 370, halfWidth: 450, halfHeight: 620, depth: 150 }; // 腰からペダルまで
@@ -159,7 +161,8 @@ function idealView() {
   // 広い画面は全身のままでも見やすいので、寄せ方を控えめにする
   const closeness = mobileQuery.matches ? 1 : WIDE_CLOSENESS;
   const close = FOCUS_VIEWS[activeFocus()] ?? FULL_VIEW;
-  const mix = (key) => THREE.MathUtils.lerp(FULL_VIEW[key], close[key], closeness);
+  const full = { ...FULL_VIEW, x: FULL_VIEW.x + bikeExcess.shift, halfWidth: FULL_VIEW.halfWidth + bikeExcess.half };
+  const mix = (key) => THREE.MathUtils.lerp(full[key], close === FULL_VIEW ? full[key] : close[key], closeness);
   const tan = Math.tan(deg2rad(camera.fov / 2));
   const inDuel = focus === 'road' && roadView === 'duel';
   const isCheering = focus === 'road' && roadView === 'cheer';
@@ -685,11 +688,22 @@ function updateFlash(now) {
  * pose の姿を描く。省略すると state を描き、判定と画面の数値も更新する。
  * 変形の途中では、判定と数値は行き先のものを保つ。
  */
+/** 長い自転車でも、車輪が画面の端で切れないようにする */
+function fitBikeLength({ RearHub, FrontHub }, radius) {
+  const rear = Math.max(0, VIEW_ENDS[0] - (RearHub.x - radius));
+  const front = Math.max(0, FrontHub.x + radius - VIEW_ENDS[1]);
+  const next = { half: (rear + front) / 2, shift: (front - rear) / 2 };
+  if (next.half === bikeExcess.half && next.shift === bikeExcess.shift) return;
+  bikeExcess = next;
+  glideView();
+}
+
 function rebuildScene(pose = state) {
   const isFinal = pose === state;
   if (isFinal) {
     morph = null;
     updateCrankNote();
+    syncChoices();
   }
   disposeGroup(bikeGroup);
   disposeGroup(riderGroup);
@@ -700,7 +714,10 @@ function rebuildScene(pose = state) {
 
   // --- 座標計算 (BB = 0, 0, 0) ---
   const bike = computeBikeGeometry(f, s);
-  if (isFinal) syncSliderUI('noseSetback', Math.round(bike.metrics.noseSetback), ' mm');
+  if (isFinal) {
+    syncSliderUI('noseSetback', Math.round(bike.metrics.noseSetback), ' mm');
+    fitBikeLength(bike, s.wheelOuterRadius);
+  }
   const BB = toVec3(bike.BB);
   const ST_top = toVec3(bike.ST_top);
   const dirST = ST_top.clone().sub(BB).normalize();
@@ -1605,6 +1622,19 @@ function setAeroBar(aeroBar) {
   dock.refresh();
 }
 
+/** スマホの操作部と同じ関数で変える、詳細設定の選択肢 */
+const bodySelect = document.getElementById('inp-body');
+const aeroCheck = document.getElementById('inp-aeroBar');
+const discCheck = document.getElementById('inp-rearDisc');
+bodySelect.addEventListener('change', () => setBody(Number(bodySelect.value)));
+aeroCheck.addEventListener('change', () => setAeroBar(aeroCheck.checked ? 1 : 0));
+discCheck.addEventListener('change', () => setLook({ rearDisc: discCheck.checked ? 1 : 0 }));
+function syncChoices() {
+  bodySelect.value = String(state.rider.body);
+  aeroCheck.checked = state.setup.aeroBar === 1;
+  discCheck.checked = state.setup.rearDisc === 1;
+}
+
 /** 前傾角と、ハンドルに合わせた（肘に余裕の残る）角度 */
 function describeLean() {
   const { frame, setup, rider } = state;
@@ -2239,17 +2269,10 @@ if (shareBtn) {
 }
 
 // 狭い画面用の操作部。値の変更は、スライダーやプルダウンと同じ関数を通す
-const sliderRange = (id, step) => {
-  const { min, max } = document.getElementById(`inp-${id}`);
-  return { step, min: Number(min), max: Number(max) };
-};
-const heightRange = sliderRange('height', 10);
-const saddleRange = sliderRange('saddleHeight', 5);
-const setbackRange = sliderRange('noseSetback', 5);
-const crankRange = sliderRange('crankLength', 2.5);
-const leanRange = sliderRange('torsoAngle', 1);
-const stayRange = sliderRange('seatstayJoinPct', 5);
-const barRanges = { stemLength: sliderRange('stemLength', 10), spacerHeight: sliderRange('spacerHeight', 5), handleWidth: sliderRange('handleWidth', 20) };
+const {
+  height: heightRange, saddleHeight: saddleRange, noseSetback: setbackRange, crankLength: crankRange,
+  torsoAngle: leanRange, seatstayJoinPct: stayRange, ...barRanges
+} = PHONE_RANGES;
 const stepBarPart = (key) => (direction) => {
   const next = stepValue(state.setup[key], direction, barRanges[key]);
   if (next !== state.setup[key]) setBarPart(key, next);

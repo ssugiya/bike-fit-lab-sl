@@ -206,14 +206,21 @@
 
           <div class="control-group">
             <label>身長 <span class="val" id="val-height">1780 mm</span></label>
-            <input type="range" id="inp-height" min="1500" max="1950" step="5" value="1780" />
+            <input type="range" id="inp-height" min="1400" max="2100" step="1" value="1780" />
+          </div>
+          <div class="control-group">
+            <label>体型</label>
+            <select id="inp-body">
+              <option value="0">A</option>
+              <option value="1">B</option>
+            </select>
           </div>
           <details class="advanced-settings">
             <summary>詳細設定（手足・胴の長さ）</summary>
             <div class="advanced-body">
               <div class="control-group">
                 <label>股下 (Inseam) <span class="val" id="val-inseam">830 mm</span></label>
-                <input type="range" id="inp-inseam" min="650" max="950" step="1" value="830" />
+                <input type="range" id="inp-inseam" min="600" max="1000" step="1" value="830" />
               </div>
               <div class="control-group">
                 <label>大腿長 (股関節〜膝) <span class="val" id="val-thighLength">420 mm</span></label>
@@ -237,11 +244,11 @@
               </div>
               <div class="control-group">
                 <label>胴長 (股関節〜肩) <span class="val" id="val-torsoLength">530 mm</span></label>
-                <input type="range" id="inp-torsoLength" min="420" max="650" step="1" value="530" />
+                <input type="range" id="inp-torsoLength" min="380" max="680" step="1" value="530" />
               </div>
               <div class="control-group">
                 <label>肩幅 <span class="val" id="val-shoulderWidth">400 mm</span></label>
-                <input type="range" id="inp-shoulderWidth" min="300" max="500" step="1" value="400" />
+                <input type="range" id="inp-shoulderWidth" min="280" max="500" step="1" value="400" />
               </div>
               <div class="control-group">
                 <label>股関節の高さ (座面から) <span class="val" id="val-hipHeight">60 mm</span></label>
@@ -270,39 +277,39 @@
             <div class="advanced-body">
               <div class="control-group">
                 <label>スタック (Stack) <span class="val" id="val-stack">544 mm</span></label>
-                <input type="range" id="inp-stack" min="460" max="700" step="0.01" value="544" />
+                <input type="range" id="inp-stack" min="400" max="750" step="0.01" value="544" />
               </div>
               <div class="control-group">
                 <label>リーチ (Reach) <span class="val" id="val-reach">387 mm</span></label>
-                <input type="range" id="inp-reach" min="330" max="450" step="0.1" value="384" />
+                <input type="range" id="inp-reach" min="280" max="520" step="0.1" value="384" />
               </div>
               <div class="control-group">
                 <label>ヘッド角 <span class="val" id="val-headTubeAngle">73.0°</span></label>
-                <input type="range" id="inp-headTubeAngle" min="68.5" max="75.0" step="0.05" value="73.0" />
+                <input type="range" id="inp-headTubeAngle" min="62" max="75" step="0.05" value="73.0" />
               </div>
               <div class="control-group">
                 <label>ヘッドチューブ長 <span class="val" id="val-headTubeLength">143 mm</span></label>
-                <input type="range" id="inp-headTubeLength" min="55" max="260" step="0.1" value="137" />
+                <input type="range" id="inp-headTubeLength" min="55" max="300" step="0.1" value="137" />
               </div>
               <div class="control-group">
                 <label>シート角 <span class="val" id="val-seatTubeAngle">73.5°</span></label>
-                <input type="range" id="inp-seatTubeAngle" min="71.0" max="76.0" step="0.05" value="73.5" />
+                <input type="range" id="inp-seatTubeAngle" min="66" max="78" step="0.05" value="73.5" />
               </div>
               <div class="control-group">
                 <label>BBドロップ <span class="val" id="val-bbDrop">72 mm</span></label>
-                <input type="range" id="inp-bbDrop" min="47.5" max="85" step="0.5" value="72" />
+                <input type="range" id="inp-bbDrop" min="-20" max="85" step="0.5" value="72" />
               </div>
               <div class="control-group">
                 <label>チェーンステー長 <span class="val" id="val-chainstayLength">410 mm</span></label>
-                <input type="range" id="inp-chainstayLength" min="390" max="445" step="0.5" value="410" />
+                <input type="range" id="inp-chainstayLength" min="380" max="500" step="0.5" value="410" />
               </div>
               <div class="control-group">
                 <label>フォークオフセット <span class="val" id="val-forkOffset">44 mm</span></label>
-                <input type="range" id="inp-forkOffset" min="35" max="65" step="0.1" value="44" />
+                <input type="range" id="inp-forkOffset" min="20" max="90" step="0.1" value="44" />
               </div>
               <div class="control-group">
                 <label>シートステイ接合位置 <span class="val" id="val-seatstayJoinPct">85%</span></label>
-                <input type="range" id="inp-seatstayJoinPct" min="50" max="100" step="1" value="85" />
+                <input type="range" id="inp-seatstayJoinPct" min="30" max="100" step="1" value="85" />
               </div>
             </div>
           </details>
@@ -318,7 +325,7 @@
           </div>
           <div class="control-group">
             <label>上半身の前傾角 <span class="val" id="val-torsoAngle">45°</span></label>
-            <input type="range" id="inp-torsoAngle" min="20" max="65" step="1" value="45" />
+            <input type="range" id="inp-torsoAngle" min="20" max="85" step="1" value="45" />
           </div>
           <div class="control-group checkbox-group">
             <label>
@@ -342,11 +349,11 @@
           </div>
           <div class="control-group">
             <label>サドル高 (BB〜座面) <span class="val" id="val-saddleHeight">710 mm</span></label>
-            <input type="range" id="inp-saddleHeight" min="560" max="880" step="0.5" value="710" />
+            <input type="range" id="inp-saddleHeight" min="480" max="900" step="0.5" value="710" />
           </div>
           <div class="control-group">
             <label>サドル先端の後退量 (BBから) <span class="val" id="val-noseSetback">79 mm</span></label>
-            <input type="range" id="inp-noseSetback" min="-60" max="180" step="1" value="79" />
+            <input type="range" id="inp-noseSetback" min="-100" max="220" step="1" value="79" />
           </div>
           <div class="control-group">
             <label>サドル長 <span class="val" id="val-saddleLength">270 mm</span></label>
@@ -354,19 +361,19 @@
           </div>
           <div class="control-group">
             <label>コラムスペーサー厚 <span class="val" id="val-spacerHeight">20 mm</span></label>
-            <input type="range" id="inp-spacerHeight" min="0" max="50" step="1" value="20" />
+            <input type="range" id="inp-spacerHeight" min="0" max="150" step="1" value="20" />
           </div>
           <div class="control-group">
             <label>ステム長 <span class="val" id="val-stemLength">100 mm</span></label>
-            <input type="range" id="inp-stemLength" min="60" max="140" step="5" value="100" />
+            <input type="range" id="inp-stemLength" min="30" max="140" step="1" value="100" />
           </div>
           <div class="control-group">
             <label>ステム角 <span class="val" id="val-stemAngle">-6°</span></label>
-            <input type="range" id="inp-stemAngle" min="-17" max="6" step="1" value="-6" />
+            <input type="range" id="inp-stemAngle" min="-17" max="40" step="1" value="-6" />
           </div>
           <div class="control-group">
             <label>ハンドル幅 <span class="val" id="val-handleWidth">400 mm</span></label>
-            <input type="range" id="inp-handleWidth" min="340" max="460" step="10" value="400" />
+            <input type="range" id="inp-handleWidth" min="340" max="520" step="2" value="400" />
           </div>
           <div class="control-group">
             <label>ハンドルのリーチ <span class="val" id="val-handleReach">80 mm</span></label>
@@ -380,14 +387,26 @@
             <label>ハンドル角（送り/しゃくり） <span class="val" id="val-handleAngle">0°</span></label>
             <input type="range" id="inp-handleAngle" min="-15" max="15" step="1" value="0" />
           </div>
+          <div class="control-group checkbox-group">
+            <label>
+              <input type="checkbox" id="inp-aeroBar" />
+              TTバー
+            </label>
+          </div>
           <div class="control-group">
             <label>クランク長 <span class="val" id="val-crankLength">172.5 mm</span></label>
-            <input type="range" id="inp-crankLength" min="150" max="180" step="2.5" value="172.5" />
+            <input type="range" id="inp-crankLength" min="140" max="185" step="0.5" value="172.5" />
             <div id="crank-note" class="control-note" hidden>このサイズの標準クランク長は情報なし</div>
           </div>
           <div class="control-group">
             <label>リムハイト <span class="val" id="val-rimHeight">50 mm</span></label>
-            <input type="range" id="inp-rimHeight" min="15" max="80" step="1" value="50" />
+            <input type="range" id="inp-rimHeight" min="10" max="80" step="1" value="50" />
+          </div>
+          <div class="control-group checkbox-group">
+            <label>
+              <input type="checkbox" id="inp-rearDisc" />
+              後輪ディスク
+            </label>
           </div>
         </section>
 
