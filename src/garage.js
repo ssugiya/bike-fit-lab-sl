@@ -8,7 +8,7 @@ const MAX_BIKES = 30;
 export const SLOT_KEYS = Array.from({ length: MAX_BIKES }, (_, i) => String(i + 1));
 
 // 設定ではないもの。同じ設定かどうかを比べるときに無視する
-const IGNORED = new Set(['name', 'label', 'thumb', 'sizeAnchor', 'crankAngle', 'autoRotate']);
+const IGNORED = new Set(['name', 'label', 'thumb', 'sizeAnchor', 'crankAngle', 'autoRotate', 'frameModel', 'frameSize', 'torsoAngle']);
 
 /** 同じ設定か。片方にしかない項目（以前の保存データにない項目など）は比べない */
 export function isSameSetup(a, b) {
