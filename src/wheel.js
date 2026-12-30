@@ -5,7 +5,7 @@ const SPOKES = 16;
 
 const tireMat = new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: 0.95 }); // 路面に触れる黒いゴム
 export const sidewallMat = new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: 0.95 });
-const rimMat = new THREE.MeshStandardMaterial({ color: 0x565b63, roughness: 0.5, metalness: 0.15, flatShading: true }); // タイヤと見分けがつく明るさのカーボン
+const rimMat = new THREE.MeshStandardMaterial({ color: 0x3e4248, roughness: 0.5, metalness: 0.15, flatShading: true }); // タイヤと見分けがつく明るさのカーボン
 const decalMat = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.6, side: THREE.DoubleSide });
 const hubMat = new THREE.MeshStandardMaterial({ color: 0x2a2c2f, roughness: 0.45, metalness: 0.2 });
 const steelMat = new THREE.MeshStandardMaterial({ color: 0xa9adb3, roughness: 0.4, metalness: 0.3 }); // スポーク、スプロケット

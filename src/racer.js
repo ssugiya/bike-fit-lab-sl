@@ -10,7 +10,7 @@ import { createAeroBar } from './aero-bar.js';
 import { createHand } from './hands.js';
 import { createShoe } from './shoe.js';
 import { createHelmet, shellMat } from './helmet.js';
-import { HAIR_COLOR, createHairGeometry, girthOf, torsoProfile } from './body.js';
+import { HAIR_COLOR, SHORTS_ROWS, SLEEVE_ROWS, createHairGeometry, girthOf, torsoOutline, torsoProfile } from './body.js';
 import { DEFAULT_FRAME, DEFAULT_SETUP, DEFAULT_RIDER, deriveFromHeight } from './defaults.js';
 import { isFlatBar, computeBikeGeometry, computeRiderLandmarks, solveTorsoAngle, computePedalingFrame, solve2LinkIK3D, computeAeroBar, headPose } from './kinematics.js';
 import { DANCE_STYLES, danceMotion, mixPoses, mixStyles, rollAbout, standingPose } from './dance.js';
@@ -50,11 +50,11 @@ function flatten(object, color) {
 const block = (w, h, d, x, y, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 
 const LIMBS = {
-  shorts: limbGeometry([[-0.08, 58, 56], [0.08, 80, 74], [0.36, 76, 70], [0.74, 59, 56]]),
+  shorts: limbGeometry(SHORTS_ROWS),
   lowerThigh: limbGeometry([[0.68, 55, 52], [0.9, 49, 47], [1, 45, 45]]),
   shin: limbGeometry([[-0.08, 30, 30], [0, 46, 45], [0.26, 50, 46, 9], [0.6, 36, 34, 5], [1, 27, 25]]),
   sock: limbGeometry([[0.72, 36, 34, 4], [1.06, 30, 29]]),
-  sleeve: limbGeometry([[-0.14, 24, 22], [0, 46, 42], [0.3, 44, 41], [0.62, 37, 35]]),
+  sleeve: limbGeometry(SLEEVE_ROWS),
   upperArm: limbGeometry([[0.56, 33, 31], [1.04, 28, 27]]),
   forearm: limbGeometry([[-0.06, 20, 20], [0, 29, 28], [0.28, 32, 30], [1, 20, 19]]),
   neck: limbGeometry([[0, 50, 52], [0.5, 44, 44], [1, 42, 42]]),
@@ -65,17 +65,13 @@ const REACH_BACK = 35;      // 持ち替える間、手をハンドルの手前�
 const TUCK_DEG = 17; // 座ったまま上体を下げる角度。見た目で決めた値
 
 function torsoGeometry(hip, shoulder, torsoAngle, half, body, jersey, shorts) {
-  const profile = [[-0.1, 60, 90], ...torsoProfile(half, body)];
+  const profile = torsoProfile(half, body);
   const bulge = THREE.MathUtils.lerp(15, 50, 1 - THREE.MathUtils.smoothstep(torsoAngle, 20, 65));
   const axis = shoulder.clone().sub(hip).normalize();
   const back = new THREE.Vector3(-axis.y, axis.x, 0);
-  const rings = profile.map(([t, rx, rz, front = 0]) => {
+  const rings = profile.map(([t, rx, rz, front, flat]) => {
     const p = hip.clone().lerp(shoulder, t).addScaledVector(back, bulge * Math.sin(Math.PI * Math.max(0, Math.min(1, t)) ** 1.2));
-    return Array.from({ length: 6 }, (_, i) => {
-      const a = (i / 6) * Math.PI * 2;
-      const f = Math.sin(a) * (Math.sin(a) > 0 ? rx + front : rx); // 腹側が正
-      return { x: p.x + axis.y * f, y: p.y - axis.x * f, z: Math.cos(a) * rz };
-    });
+    return torsoOutline(rx, rz, front, flat).map(({ f, z }) => ({ x: p.x + axis.y * f, y: p.y - axis.x * f, z }));
   });
   return [tint(loftGeometry([rings.slice(0, 4)]), shorts), tint(loftGeometry([rings.slice(3)]), jersey)];
 }

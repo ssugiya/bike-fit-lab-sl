@@ -81,7 +81,9 @@ export function tubeSectionAt(tube_, t) {
   };
 }
 
-const HEAD_BOTTOM = { depth: 58, width: 52 };
+// ヘッドの幅は上下で変えず、トップチューブとダウンチューブの前端も同じ幅にする。側面が1つの平面になり、継ぎ目が目立たない
+const HEAD_WIDTH = 46;
+const HEAD_BOTTOM = { depth: 58, width: HEAD_WIDTH };
 const HUB_HALF_WIDTH = 65;
 const BB_HALF_WIDTH = 36;
 
@@ -124,16 +126,16 @@ export function frameTubes(bike, { headTubeLength, seatTubeLength, seatstayJoinP
   const topRear = Math.min(13 + topTubeRearDrop, seatTubeLength - 60);
 
   return [
-    tube('head', HT_bottom, HT_top, [[0, HEAD_BOTTOM.depth, HEAD_BOTTOM.width], [1, 48, 44]]),
+    tube('head', HT_bottom, HT_top, [[0, HEAD_BOTTOM.depth, HEAD_BOTTOM.width], [1, 48, HEAD_WIDTH]]),
     tube('down', BB, downTubeEnd, [
       [0, 64, 54],
       [0.5, 52, 40],
       [0.84, 53, 40],
-      [1, 55 + gusset, 43, -gusset / 2],
+      [1, 55 + gusset, HEAD_WIDTH, -gusset / 2],
     ]),
     tube('top', add(HT_top, dirHT, topFront), add(ST_top, dirST, -topRear), [
-      [0, 36 + gusset / 2, 38, -gusset / 4],
-      [0.16, 33, 36],
+      [0, 36 + gusset / 2, HEAD_WIDTH, -gusset / 4],
+      [0.2, 33, 38],
       [1, 23, 29],
     ]),
     // 後輪との隙間を取るため、断面を少し前へ寄せる

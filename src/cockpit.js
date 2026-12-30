@@ -9,6 +9,16 @@ export const tapeMat = mat(0x222630, 0.85, 0.04);
 const bodyMat = mat(0x1f2022, 0.9, 0.02); // ゴムのブラケット
 const leverMat = mat(0x44474c, 0.4, 0.2);
 
+/** 筒の終わり側の口を、端の頂点を使ってふさぐ */
+function capTubeEnd(geometry) {
+  const { tubularSegments, radialSegments } = geometry.parameters;
+  const base = tubularSegments * (radialSegments + 1);
+  const index = [...geometry.index.array];
+  for (let i = 1; i < radialSegments - 1; i++) index.push(base, base + i + 1, base + i);
+  geometry.setIndex(index);
+  return geometry;
+}
+
 /** フラットバー + グリップとブレーキレバー（ローポリ）。原点はクランプの中心 */
 function createFlatBar(setup, barTapeColor) {
   const group = new THREE.Group();
@@ -95,7 +105,7 @@ export function createCockpit(stemTip, hood, setup, barTapeColor = '#222630') {
   [-1, 1].forEach((side) => {
     const tapePoints = half(side).slice(2);
     const tapeCurve = new THREE.CatmullRomCurve3(tapePoints, false, 'centripetal');
-    group.add(new THREE.Mesh(new THREE.TubeGeometry(tapeCurve, 24, 13.5, 7, false), tapeMat));
+    group.add(new THREE.Mesh(capTubeEnd(new THREE.TubeGeometry(tapeCurve, 24, 13.5, 7, false)), tapeMat));
   });
 
   // 側面の輪郭を押し出して、角を1段だけ面取り
@@ -129,9 +139,9 @@ export function createCockpit(stemTip, hood, setup, barTapeColor = '#222630') {
     sti.add(extrude(bracket, 36, 8, bodyMat));
     sti.add(extrude(blade, 12, 3, leverMat));
 
-    // 変速レバー (ブレーキレバーの後ろの小パドル)
+    // 変速レバー (ブレーキレバーの後ろ、外側の小パドル)
     const paddle = extrude([[44, -34], [54, -36], [54, -78], [44, -82]], 8, 2, barMat);
-    paddle.position.z = -side * 8;
+    paddle.position.z = side * 8;
     sti.add(paddle);
 
     group.add(sti);
