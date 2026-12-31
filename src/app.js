@@ -529,8 +529,8 @@ roadGrid.scale.x = ROAD_BACK / GRID_HALF_SIZE; // 進む向きの線だけなの
 const CROSS_LINES_GONE = 3000; // この速さ (mm/s) で消える
 const buildings = createBuildings();
 const terrain = createTerrain({ fixed: fixedSlope(window.location.search) });
-/** 坂の角度 (ラジアン)。ガレージの床は平ら。景色が傾くので、「視差効果を減らす」では坂にしない */
-const slopeNow = () => (reducedMotion.matches ? 0 : terrain.angle * (1 - indoor));
+/** 坂の角度 (ラジアン)。ガレージの床は平ら。ゆっくり傾くだけで、走りも変わるので、「視差効果を減らす」でも坂にする */
+const slopeNow = () => terrain.angle * (1 - indoor);
 function updateScenery() {
   crossLines.material.opacity = (1 - indoor) * Math.max(0, 1 - speedMmPerSec / CROSS_LINES_GONE);
   // 大きな背景が流れるので、「視差効果を減らす」では出さない
