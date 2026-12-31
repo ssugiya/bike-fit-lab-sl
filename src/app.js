@@ -274,7 +274,8 @@ controls.addEventListener('end', () => {
 });
 
 // ライティング（空と地面の色で、下向きの面も黒くつぶさない）
-scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa3ad, 1.7));
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0x9aa3ad, 1.7);
+scene.add(hemiLight);
 
 const dirLight = new THREE.DirectionalLight(0xffffff, 2.0);
 dirLight.position.set(1000, 2000, 1500);
@@ -283,6 +284,28 @@ scene.add(dirLight);
 const backLight = new THREE.DirectionalLight(0xe6eeff, 0.9);
 backLight.position.set(-1000, 1000, -1500);
 scene.add(backLight);
+
+// 室内（蛍光灯）と屋外（日光）のライティング定義
+const LIGHT_INDOOR = {
+  hemiSky: new THREE.Color(0xe6f0ff),
+  hemiGround: new THREE.Color(0x9aa3ad),
+  hemiIntensity: 1.85,
+  dirColor: new THREE.Color(0xedf4ff),
+  dirIntensity: 1.55,
+  dirPos: new THREE.Vector3(300, 2400, 900),
+  backColor: new THREE.Color(0xdce8ff),
+  backIntensity: 0.85,
+};
+const LIGHT_OUTDOOR = {
+  hemiSky: new THREE.Color(0xdbeeff),
+  hemiGround: new THREE.Color(0x8a8f7a),
+  hemiIntensity: 1.5,
+  dirColor: new THREE.Color(0xfff1d6),
+  dirIntensity: 2.55,
+  dirPos: new THREE.Vector3(1400, 1800, 1600),
+  backColor: new THREE.Color(0xcfe2ff),
+  backIntensity: 0.7,
+};
 
 // 画面に変化があったときだけ描画する
 let needsRender = true;
@@ -525,6 +548,15 @@ function showIndoor(amount) {
   roadShadow.setOpacity(1 - amount);
   dashMat.opacity = 0.85 * (1 - amount);
   document.getElementById('stage-indoor').style.opacity = amount;
+  // 室内（蛍光灯）⇔ 屋外（日光）の光源を滑らかに補間
+  hemiLight.color.copy(LIGHT_OUTDOOR.hemiSky).lerp(LIGHT_INDOOR.hemiSky, amount);
+  hemiLight.groundColor.copy(LIGHT_OUTDOOR.hemiGround).lerp(LIGHT_INDOOR.hemiGround, amount);
+  hemiLight.intensity = THREE.MathUtils.lerp(LIGHT_OUTDOOR.hemiIntensity, LIGHT_INDOOR.hemiIntensity, amount);
+  dirLight.color.copy(LIGHT_OUTDOOR.dirColor).lerp(LIGHT_INDOOR.dirColor, amount);
+  dirLight.intensity = THREE.MathUtils.lerp(LIGHT_OUTDOOR.dirIntensity, LIGHT_INDOOR.dirIntensity, amount);
+  dirLight.position.copy(LIGHT_OUTDOOR.dirPos).lerp(LIGHT_INDOOR.dirPos, amount);
+  backLight.color.copy(LIGHT_OUTDOOR.backColor).lerp(LIGHT_INDOOR.backColor, amount);
+  backLight.intensity = THREE.MathUtils.lerp(LIGHT_OUTDOOR.backIntensity, LIGHT_INDOOR.backIntensity, amount);
   invalidate();
 }
 showIndoor(1);
