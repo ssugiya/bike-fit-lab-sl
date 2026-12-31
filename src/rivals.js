@@ -5,7 +5,7 @@
 // ==========================================
 import * as THREE from 'three';
 import { createRacer } from './racer.js';
-import { createGroundShadow } from './shadow.js';
+import { SUN_SHADOW, createGroundShadow } from './shadow.js';
 import { createWind } from './wind.js';
 import { EDGE, edgeAt, fadeAtEdge, uEdge } from './edge-fade.js';
 import { canCatch, createDuel, dragOf, passingZ } from './duel.js';
@@ -15,7 +15,7 @@ import { RIVAL_CADENCE, isFast, pairChance, pickRivalStance, relativeSpeed } fro
 
 /** 自分の奥側。離すほど小さく映り、画面を横切るのに時間がかかる。2台目はさらに奥を、少し速く走る */
 const LANES = [{ z: -2500, pace: 1 }, { z: -3400, pace: 1.7 }];
-const START_RANGE = [2500, 4200]; // 現れる位置。狭い画面では近くから出し、映らない時間を短くする
+const START_RANGE = [2500, 5200]; // 現れる位置。狭い画面では近くから出し、映らない時間を短くする
 const HALF_LENGTH = 950;    // 自転車の長さの半分
 const CATCH_BEFORE = 600;   // 自分の横に並ぶより手前。狭い画面でも、抜いた後まで映る
 const LABEL_FADE = 400;
@@ -26,7 +26,7 @@ const WAIT_S = [8, 12];
 const REACTION_S = 1;       // 急に速く（遅く）なったら、これ以内に次の1台を出す
 const LEAVE_S = 0.3;
 const DUEL_REACH = 1600;    // 勝負の間はカメラが引くので、その分だけ遠くまで映す (mm)
-const DUEL_LEAVE_X = 4500;  // 勝負が終わった相手が消える位置
+const DUEL_LEAVE_X = 5200;  // 勝負が終わった相手が消える位置
 const FLEE_SPEED = 1;       // これより速く離れていく相手は、逃げている (m/s)
 const FLEE_GAIN = 3;        // 逃げる相手が、1秒ごとに速くなる分 (m/s)
 const JOIN_S = 1.2;         // 奥のレーンから同じ列へ入る時間
@@ -51,7 +51,7 @@ const material = fadeAtEdge(
  */
 export function createRivals({ pick, skill, say, onWin }) {
   const group = new THREE.Group();
-  const shadows = LANES.map(() => createGroundShadow({ edge: EDGE }));
+  const shadows = LANES.map(() => createGroundShadow({ ...SUN_SHADOW, edge: EDGE }));
   const wind = createWind();
   group.add(wind.lines);
   let rivals = [];

@@ -12,15 +12,16 @@ const SIZES = [
   [1400, 5900, 1400, 500], [2900, 3700, 2400, 800], [1800, 2300, 1800, 400], [2200, 4800, 2000, 1000], [3000, 2800, 2200, 600],
 ];
 const HALF = SIZES.reduce((sum, [width, , , gap]) => sum + width + gap, 0) / 2;
-const EDGE = [8500, 12000]; // 奥は広く映るので、地面より遠くまで見せる
-const OPACITY = 0.5;        // 乗り手や名前より目立たない濃さ
+const EDGE = [10500, 13800]; // 奥は広く映るので、地面より遠くまで見せる
+const OPACITY = 0.7;        // 乗り手や名前より目立たない濃さ
 const SIDE = [600, 2200];   // カメラがビルの側へ回り込むと、視界を塞ぐ前に消える
 
 export function createBuildings() {
   const group = new THREE.Group();
   const uFade = { value: 0 };
-  const material = fadeAtEdge(new THREE.MeshLambertMaterial({ color: 0xaab4c0, transparent: true }), {
-    uFade, fadesFoot: true, edge: { value: new THREE.Vector2(...EDGE) },
+  // 実物よりずっと小さいので、薄く霞ませて遠くの街に見せる。色は淡く、日陰の面は空の青で明るくする
+  const material = fadeAtEdge(new THREE.MeshLambertMaterial({ color: 0xc4ccd3, emissive: 0x4a5f75, transparent: true }), {
+    uFade, hazyFoot: true, edge: { value: new THREE.Vector2(...EDGE) },
   });
   const geometry = new THREE.BoxGeometry(1, 1, 1);
   let left = 0;

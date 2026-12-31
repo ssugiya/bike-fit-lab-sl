@@ -32,9 +32,9 @@ const garage = () => {
 // 太陽は平行光源 (app.js) が受け持つ。ここにも置くと、光の点が二重に映る
 // isSharp: 塗装に映す方
 const sky = (isSharp) => [
-  glow(new THREE.SphereGeometry(20, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0x9cc4ee, 1),
-  glow(new THREE.CylinderGeometry(19, 19, 7, 16, 1, true), 0xe6eef5, 1.05, [0, 2, 0]), // 地平線の近くは白っぽい
-  ground(0x8a8c88, 0.55),
+  glow(new THREE.SphereGeometry(20, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0x6fb0f0, 1),
+  glow(new THREE.CylinderGeometry(19, 19, 7, 16, 1, true), 0xeef5fb, 1.1, [0, 2, 0]), // 地平線の近くは白く明るい
+  ground(0xb9bab6, 0.8),
   // 薄い雲の明るい帯。塗装にうっすら白い筋が映る
   ...(isSharp ? [-7, 7].map((z) => glow(new THREE.BoxGeometry(24, 0.1, 1), 0xffffff, 4, [0, 8, z])) : []),
 ];

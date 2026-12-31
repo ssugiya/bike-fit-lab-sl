@@ -38,7 +38,8 @@ body {
   position: relative;
   flex: 1;
   height: 100%;
-  background: linear-gradient(#dde3e9 0%, #c9d1d9 55%, #b3bcc6 100%);
+  /* 真昼の空。地面の奥は、街の空気に溶ける淡い青。下は日に焼けた道の色 */
+  background: linear-gradient(#3d8edb 0%, #7dbaf0 24%, #b4d3ea 42%, #c6d6e1 54%, #c8cfd4 64%, #b9bec2 100%);
   overflow: hidden;
 }
 

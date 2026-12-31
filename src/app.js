@@ -68,12 +68,12 @@ import { createLinePicker, parseLines } from './rival-talk.js';
 import { createViewGizmo } from './view-gizmo.js';
 import { CLOSE_GAP, dragOf, COAST_S, isMilestone, rivalSkill } from './duel.js';
 import { createConfetti } from './confetti.js';
-import { fadeAtEdge, uBehind } from './edge-fade.js';
+import { GROUND_BACK, LINES_BACK, ROAD_EDGE, fadeAtEdge, uBehind } from './edge-fade.js';
 import { createBuildings } from './buildings.js';
 import { createAeroBar } from './aero-bar.js';
 import { createSurroundings } from './surroundings.js';
 import { createWorkshop } from './workshop.js';
-import { createGroundShadow } from './shadow.js';
+import { SUN_SHADOW, createGroundShadow } from './shadow.js';
 
 const toVec3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
@@ -300,15 +300,15 @@ const LIGHT_INDOOR = {
   envIntensity: 0.75,
 };
 const LIGHT_OUTDOOR = {
-  hemiSky: new THREE.Color(0xdbeeff),
-  hemiGround: new THREE.Color(0x8a8f7a),
+  hemiSky: new THREE.Color(0xbfdcff),
+  hemiGround: new THREE.Color(0xc4c4c0), // 明るい路面の照り返し
   hemiIntensity: 0.5,
-  dirColor: new THREE.Color(0xfff1d6),
-  dirIntensity: 2.55,
-  dirPos: new THREE.Vector3(1400, 1800, 1600),
-  backColor: new THREE.Color(0xcfe2ff),
-  backIntensity: 0.3,
-  envIntensity: 0.7,
+  dirColor: new THREE.Color(0xfffaf0), // 真昼の高い太陽。影 (SUN_SHADOW) と同じ右前から
+  dirIntensity: 3.6,
+  dirPos: new THREE.Vector3(1000, 2400, 1300),
+  backColor: new THREE.Color(0xa9ccff), // 影側に入る空の青
+  backIntensity: 0.35,
+  envIntensity: 0.65,
 };
 
 // 画面に変化があったときだけ描画する
@@ -479,12 +479,13 @@ const GRID_HALF_SIZE = 5000; // カメラが引いても途切れない広さ。
 // スマホ幅でも常に切れ目が映り、流れる速さが分かる長さ
 const ROAD_DASH_LEN = 2000;
 const ROAD_DASH_SPACING = 4000;
-const ROAD_DASH_COUNT = 7;
+const ROAD_DASH_COUNT = 9; // 前後の見える範囲を途切れずに埋める数
+const ROAD_FRONT = 14000; // 前は、道が霞んで消える所まで
 const ROAD_BACK = 17000; // 後ろは、斜め前から振り返ったときに見える長さまで
 
 function updateRoadDashes() {
   roadDashes.forEach((dash, i) => {
-    // 最初はグリッド前端 (+GRID_HALF_SIZE) のすぐ外で待機し、走り出すと進入してくる
+    // 最初は自転車の少し先 (+GRID_HALF_SIZE) から並べ、走り出すと足元へ流れてくる
     let startFront = GRID_HALF_SIZE + i * ROAD_DASH_SPACING - roadDistance;
     // 後ろの端から出たものだけを、前の列の先頭へ回す
     const cycle = ROAD_DASH_SPACING * ROAD_DASH_COUNT;
@@ -493,7 +494,7 @@ function updateRoadDashes() {
     const xMax = startFront + ROAD_DASH_LEN;
     const xMin = startFront;
     const visMin = Math.max(-ROAD_BACK, xMin);
-    const visMax = Math.min(GRID_HALF_SIZE, xMax);
+    const visMax = Math.min(ROAD_FRONT, xMax);
     const visLen = visMax - visMin;
     if (visLen <= 1) {
       dash.visible = false;
@@ -510,11 +511,11 @@ let riderHead = null; // 体力を頭の上に出すため
 // 地面は一度だけ作り、高さだけ動かす
 const roadGrid = new THREE.GridHelper(GRID_HALF_SIZE * 2, 100, 0x5f7fb0, 0x98a2ae);
 roadGrid.material.transparent = true;
-fadeAtEdge(roadGrid.material, { fadesBack: true });
+fadeAtEdge(roadGrid.material, { back: LINES_BACK, edge: ROAD_EDGE });
 roadGrid.position.z = -700; // 奥のレーンの2台目まで地面を届かせる
 // 進む向きと直角の線は、走り出すと流れて見えなくなる。止まって見える線が残ると、速さを感じにくい
 const crossLines = new THREE.LineSegments(roadGrid.geometry.clone(), roadGrid.material.clone());
-fadeAtEdge(crossLines.material, { fadesBack: true });
+fadeAtEdge(crossLines.material, { back: LINES_BACK });
 {
   // GridHelper は、進む向きの線と直角の線を交互に持つ
   const vertices = Array.from({ length: roadGrid.geometry.attributes.position.count }, (_, i) => i);
@@ -530,9 +531,15 @@ function updateScenery() {
   // 大きな背景が流れるので、「視差効果を減らす」では出さない
   buildings.update({ distance: roadDistance, cameraZ: camera.position.z, amount: reducedMotion.matches ? 0 : 1 - indoor });
 }
-const dashMat = fadeAtEdge(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }));
-const roadShadow = createGroundShadow();
-groundGroup.add(roadGrid, crossLines, roadShadow.mesh, buildings.group);
+const dashMat = fadeAtEdge(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }), { edge: ROAD_EDGE });
+// 前後へ長く続き、奥はビルの足元で霞む地面。線やビルより先に描く。色は style.css の道の色に合わせる
+const roadMat = fadeAtEdge(new THREE.MeshBasicMaterial({ color: 0xc6cbce, transparent: true, depthWrite: false }), {
+  back: GROUND_BACK, edge: { value: new THREE.Vector2(12000, 24000) },
+});
+const roadSurface = new THREE.Mesh(new THREE.PlaneGeometry(50000, 30000).rotateX(-Math.PI / 2).translate(0, -3, -5000), roadMat);
+roadSurface.renderOrder = -4;
+const roadShadow = createGroundShadow(SUN_SHADOW);
+groundGroup.add(roadSurface, roadGrid, crossLines, roadShadow.mesh, buildings.group);
 {
   // 走行演出用の白いセンターライン（破線: グリッド上のみ表示、初期は前端外で待機）
   const dashGeo = new THREE.BoxGeometry(ROAD_DASH_LEN, 2, 150);
@@ -555,6 +562,7 @@ function showIndoor(amount) {
   workshop.setAmount(amount);
   groundGroup.visible = amount < 1;
   roadGrid.material.opacity = 1 - amount;
+  roadMat.opacity = 1 - amount;
   roadShadow.setOpacity(1 - amount);
   dashMat.opacity = 0.85 * (1 - amount);
   document.getElementById('stage-indoor').style.opacity = amount;
