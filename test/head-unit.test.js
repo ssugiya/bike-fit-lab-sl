@@ -140,3 +140,14 @@ test('足を止めると、上りでは早く止まり、下りでは転がり�
   assert.ok(Math.abs(after(-15, 300) - after(-15, 200)) < 0.1);
   assert.ok(after(-5, 120) < kmhOn(-5));
 });
+
+test('立って漕ぐ力は、上りが急なほど増える。平地と下りでは変わらない', () => {
+  const gain = (percent) => {
+    const me = { cadence: 80, slope: slopeAngle(percent) };
+    return steadyPower({ ...me, stance: 'standing' }) / steadyPower({ ...me, stance: 'seated' });
+  };
+  assert.ok(Math.abs(gain(0) - 1.1) < 1e-9 && Math.abs(gain(-10) - 1.1) < 1e-9);
+  assert.ok(gain(5) > gain(0) && gain(10) > gain(5) && Math.abs(gain(15) - 1.3) < 1e-9);
+  const climb = (stance) => kmhOn(10, { stance, drag: stance === 'standing' ? 1.075 : 1 });
+  assert.ok(climb('standing') > climb('seated') + 2 && climb('attack') > climb('standing') + 5);
+});

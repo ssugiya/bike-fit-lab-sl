@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { slopeAngle } from '../src/slope.js';
 import { PERSONAS } from '../src/persona.js';
 import { COAST_S, FOLLOW_GAP, canCatch, createDuel, dragOf, effortCost, isMilestone, parseWins, rivalSkill, spinCost, passSpeed, passingZ } from '../src/duel.js';
 
@@ -355,4 +356,35 @@ test('下がってくる途中の相手は、足を止めている間だけ前�
   assert.ok(duel.stamina.rival > from);
   keep(duel, seated(80), 1.5);
   assert.ok(duel.velocity < 0);
+});
+
+test('上りで立つと、速く回さなくても前へ出られる。平地や下り、ゆっくり漕ぐときは出られない', () => {
+  const standing = { stance: 'standing', cadence: 80 };
+  const onClimb = { ...standing, slope: slopeAngle(3) };
+  const time = until(settled(), onClimb, ({ x }) => x < -1700);
+  const attackTime = until(settled(), { ...onClimb, stance: 'attack' }, ({ x }) => x < -1700);
+  assert.ok(time < 12 && attackTime < time, `${time} ${attackTime}`);
+  for (const me of [standing, { ...standing, slope: slopeAngle(-8) }, { ...onClimb, cadence: 50 }, { ...onClimb, stance: 'seated' }]) {
+    const duel = settled();
+    until(duel, me, () => false, 4);
+    assert.ok(duel.place !== 'front' && duel.x > FOLLOW_GAP - 60, `${duel.x}`);
+  }
+});
+
+test('上りで立つと、アタックの半分だけ体力が減る。座れば戻る', () => {
+  const slope = slopeAngle(8);
+  const climb = (stance) => effortCost({ stance, cadence: 80, slope });
+  assert.equal(climb('standing') * 2, climb('attack'));
+  assert.equal(climb('seated'), 0);
+  assert.equal(effortCost({ stance: 'standing', cadence: 80 }), 0);
+});
+
+test('上りで立って前を引くと、後ろの相手は休みきれずに疲れていく。座って120rpmで回しても疲れない', () => {
+  const tire = (me) => {
+    const duel = createDuel({ x: -FOLLOW_GAP, rivalStamina: 0.8 });
+    until(duel, { ...me, slope: slopeAngle(8) }, () => false, 10);
+    return 0.8 - duel.stamina.rival;
+  };
+  assert.ok(tire({ stance: 'standing', cadence: 80 }) > 0.15);
+  assert.ok(tire({ stance: 'seated', cadence: 120 }) < 0.05);
 });

@@ -4,7 +4,7 @@
 // パワーはすぐに、速さは少し遅れて、心拍数はもっと遅れて変わる
 // ==========================================
 
-import { slopePull } from './slope.js';
+import { slopeAngle, slopePull } from './slope.js';
 
 export const RESTING_BPM = 90;  // 自転車にまたがって、足を止めているとき
 const MAX_BPM = 192;
@@ -27,13 +27,16 @@ const POWER_CURVE = [[0, 0], [60, 105], [80, 180], [120, 330], [160, 520], [220,
 // アタックは重いギアで踏むので、同じ回転数でもずっと強い。80rpm で時速45kmになる力
 const ATTACK_CURVE = [[0, 0], [60, 300], [80, 457], [120, 640], [160, 850], [220, 1200]];
 const STANDING_POWER = 1.1;
+const CLIMB_POWER = 0.2;         // 上りで立つと、体重を乗せて踏める分。CLIMB_FULL の坂で全部効く
+const CLIMB_FULL = slopeAngle(10);
+const standingPower = (slope) => STANDING_POWER + CLIMB_POWER * Math.min(1, Math.max(0, slope / CLIMB_FULL));
 const SHELTER_POWER = 0.7;
 const POWER_S = 0.35;
 const WOBBLE = 0.04;            // 本物のように、一定に漕いでいても数字が少し揺れる
 
-/** drag: 上体の低さで決まる、受ける風の強さ。1 が基準 */
-export const steadyPower = ({ stance, cadence, isSheltered = false, drag = 1 }) =>
-  along(stance === 'attack' ? ATTACK_CURVE : POWER_CURVE, cadence) * (stance === 'standing' ? STANDING_POWER : 1) * (isSheltered ? SHELTER_POWER : drag);
+/** drag: 上体の低さで決まる、受ける風の強さ。1 が基準 / slope: 坂の角度 (ラジアン) */
+export const steadyPower = ({ stance, cadence, isSheltered = false, drag = 1, slope = 0 }) =>
+  along(stance === 'attack' ? ATTACK_CURVE : POWER_CURVE, cadence) * (stance === 'standing' ? standingPower(slope) : 1) * (isSheltered ? SHELTER_POWER : drag);
 
 export const stepPower = (watts, dt, me) => {
   const goal = steadyPower(me);
@@ -62,7 +65,7 @@ function speedAt(watts, drag, slope) {
  * その漕ぎ方を続けたときの速さ (m/s)。slope は坂の角度 (ラジアン)
  * 相手の後ろではパワーが下がるが、受ける風も減るので、速さは変わらない
  */
-export const steadySpeed = ({ stance, cadence, drag = 1, slope = 0 }) => speedAt(steadyPower({ stance, cadence }), drag, slope);
+export const steadySpeed = ({ stance, cadence, drag = 1, slope = 0 }) => speedAt(steadyPower({ stance, cadence, slope }), drag, slope);
 
 /** 平地で 1 とした、その坂で出る速さの割合 */
 export const slopePace = (slope) => steadySpeed({ stance: 'seated', cadence: 80, slope }) / BASE_SPEED;

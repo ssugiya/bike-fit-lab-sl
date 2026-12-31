@@ -2054,13 +2054,13 @@ function animate(now = performance.now()) {
   // 道では漕ぐ力に見合う速さで走る。足を止めたら、惰性で進みながらだんだん遅くなる
   const isRolling = focus === 'road' && (isCoasting() || !isPedaling());
   const paceGoal = isPedaling() ? roadSpeed(cadence) : 0;
-  const effort = { stance: gripOfState === 'aero' ? 'seated' : stance, cadence, torsoAngle: state.rider.torsoAngle };
+  const effort = { stance: gripOfState === 'aero' ? 'seated' : stance, cadence, torsoAngle: state.rider.torsoAngle, slope: slopeNow() };
   if (isRolling) {
     const drag = dragOf({ ...effort, stance: 'seated' });
-    speedMmPerSec = coastSpeed(speedMmPerSec / 1000, dt, drag, slopeNow()) * 1000;
+    speedMmPerSec = coastSpeed(speedMmPerSec / 1000, dt, drag, effort.slope) * 1000;
     duelSpeed = coastSpeed(duelSpeed, dt, drag); // 勝負は、坂でも平地と同じ進み方にする
   } else {
-    if (focus === 'road') speedMmPerSec = stepSpeed(speedMmPerSec / 1000, dt, { ...effort, drag: dragOf(effort), slope: slopeNow() }) * 1000;
+    if (focus === 'road') speedMmPerSec = stepSpeed(speedMmPerSec / 1000, dt, { ...effort, drag: dragOf(effort) }) * 1000;
     else speedMmPerSec += (paceGoal * 1000 - speedMmPerSec) * Math.min(1, dt * 3);
     duelSpeed += (paceGoal - duelSpeed) * Math.min(1, dt * 3);
   }

@@ -2,6 +2,8 @@
 // 走る速さと、ガレージの1台との追い越し方（DOM・Three.js に依存しない）
 // ==========================================
 
+import { slopeAngle } from './slope.js';
+
 const KMH_PER_RPM = 33 / 80; // 80rpm で時速33km
 const FAST_CADENCE = 120;
 
@@ -16,8 +18,13 @@ export const coastCadence = (speed) => Math.min(80, speed / roadSpeed(1));
 /** 後ろの端 (-half) から出たものを、前の端へ回した位置 */
 export const loopX = (x, half) => ((((x + half) % (half * 2)) + half * 2) % (half * 2)) - half;
 
-/** 相手を抜く側か。アタックしているか、速く回していれば抜く */
-export const isFast = ({ stance, cadence }) => cadence > 0 && (stance === 'attack' || cadence >= FAST_CADENCE);
+const CLIMB_FROM = slopeAngle(2.5); // いちばん緩い坂 (3%) に差しかかれば、上りとみなす
+const CLIMB_CADENCE = 60;
+/** 上りで立って漕いでいるか。体重を乗せられるので、速く回さなくても前へ出られる */
+export const isClimbing = ({ stance, cadence, slope = 0 }) => stance === 'standing' && cadence >= CLIMB_CADENCE && slope >= CLIMB_FROM;
+
+/** 相手を抜く側か。アタックしているか、速く回しているか、上りで立っていれば抜く。slope は坂の角度 (ラジアン) */
+export const isFast = (me) => me.cadence > 0 && (me.stance === 'attack' || me.cadence >= FAST_CADENCE || isClimbing(me));
 
 /**
  * 相手が自分に対して進む速さ (m/s)。正なら相手が前へ抜いていき、負なら自分が抜く。

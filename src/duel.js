@@ -2,7 +2,7 @@
 // 敵に食いついてからの進み方（DOM・Three.js に依存しない）
 // ルールは1つ。速く漕ぐと前へ出て、緩めると後ろで休む。相手の体力を先に使い切らせたら勝ち
 // ==========================================
-import { isFast } from './pace.js';
+import { isClimbing, isFast } from './pace.js';
 import { STANDARD } from './persona.js';
 
 const HOLD_CADENCE = 80;    // 後ろは風よけになるので、これだけ回せば離されない。下回ると、その分だけ少しずつ離れる
@@ -43,6 +43,8 @@ const SHELTER = 0.4;        // 後ろでは、同じ漕ぎ方でもこの割合�
 const PULL_COST = 0.025;    // 相手が前で風を受けている間
 const PULL_FLOOR = 0.3;     // 前を引くだけでは、相手はここまでしか減らない
 const CHASE_REST = 0.04;    // 相手が、速い自分の後ろで休む分
+const CLIMB_CHASE = 0.5;    // 上りで自分が立っていれば、相手は後ろでもこの割合しか休めない。遅いので、風よけが効きにくい
+                            // 立つだけでもアタックだけと同じくらい勝て、立って前へ出てからアタックすると一番強い値
 const RIVAL_REST = 0.06;    // 相手が、緩めた自分の後ろで休む分
 // 相手のアタック。抜いた後、速く漕いで食らいつかないと引き離される
 // 体力の使い方と引き離し方は、性格で変わる (persona.js)
@@ -139,7 +141,7 @@ export function createDuel({ x = 0, rivalStamina = 1, restAt = 0.6, skill = 0, p
     if (!coast.rival) {
       let change = 0;
       if (attack) change = -persona.attack.cost;
-      else if (place === 'front') change = cost ? chaseRest - cost * chaseShare : x <= -CLOSE_GAP || me.isCoasting ? RIVAL_REST : 0; // 下がっている途中では休めない。自分も足を止めれば、相手も休む
+      else if (place === 'front') change = cost ? chaseRest * (isClimbing(me) ? CLIMB_CHASE : 1) - cost * chaseShare : x <= -CLOSE_GAP || me.isCoasting ? RIVAL_REST : 0; // 下がっている途中では休めない。自分も足を止めれば、相手も休む
       else if (stamina.rival > PULL_FLOOR) change = -PULL_COST;
       stamina.rival = clamp(stamina.rival + ((change > 0 ? change * persona.recover : change) / persona.tank) * dt, 0, 1);
     }
