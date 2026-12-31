@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { createRacer } from './racer.js';
 import { SUN_SHADOW, createGroundShadow } from './shadow.js';
 import { RIVAL_STENCIL } from './speech-label.js';
+import { slopePace } from './head-unit.js';
 import { createWind } from './wind.js';
 import { EDGE, edgeAt, fadeAtEdge, uEdge } from './edge-fade.js';
 import { canCatch, createDuel, dragOf, passingZ } from './duel.js';
@@ -138,8 +139,8 @@ export function createRivals({ pick, skill, say, onWin }) {
       point: labelPoint,
       opacity: uFade.value * (1 - THREE.MathUtils.smoothstep(Math.abs(x), startX - HALF_LENGTH - LABEL_FADE, startX - HALF_LENGTH)),
     })),
-    /** isOn: 出してよいか / me: { stance, cadence, speed (m/s), torsoAngle }。漕いでいなければ cadence は 0 / viewHalfAt(z): 奥行き z で見えている幅の半分 (mm)。描き直しが必要なら true */
-    update(dt, { isOn, me, groundY, viewHalfAt }) {
+    /** isOn: 出してよいか / me: { stance, cadence, speed (m/s), torsoAngle }。漕いでいなければ cadence は 0 / viewHalfAt(z): 奥行き z で見えている幅の半分 (mm) / slope: 坂の角度 (ラジアン)。描き直しが必要なら true */
+    update(dt, { isOn, me, groundY, viewHalfAt, slope }) {
       if (!fighting) speaker?.talk.update(dt, null, me);
       const fast = isFast(me);
       if (fast !== wasFast) wait = Math.min(wait, REACTION_S);
@@ -181,7 +182,7 @@ export function createRivals({ pick, skill, say, onWin }) {
         shadow.setOpacity(uFade.value);
         const rpm = rival.isBeaten || rival.duel?.isRivalCoasting ? 0 : RIVAL_CADENCE[stance];
         rival.rpm = (rival.rpm ?? rpm) + (rpm - (rival.rpm ?? rpm)) * Math.min(1, dt * 5);
-        racer.update(dt, { stance, rpm: rival.rpm, speed: Math.max(MIN_WHEEL_SPEED, me.speed + ownSpeed) });
+        racer.update(dt, { stance, rpm: rival.rpm, speed: Math.max(MIN_WHEEL_SPEED * Math.min(1, slopePace(slope)), me.speed + ownSpeed), slope });
         rival.labelPoint.copy(racer.headPosition()).add(racer.group.position);
         if (speaker?.rival === rival) speaker.mouth.copy(rival.labelPoint).add(MOUTH_FROM_HEAD);
         rival.labelPoint.y += LABEL_ABOVE_HEAD;

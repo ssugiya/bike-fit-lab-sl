@@ -279,7 +279,8 @@ test('200rpm では数秒で体力が尽き、休んだ後でも押し切れな�
 });
 
 test('勝負中に足を止めても、短ければ付いていけ、続ければ離される', async () => {
-  const { coastCadence, coastSpeed, roadSpeed } = await import('../src/pace.js');
+  const { coastCadence, roadSpeed } = await import('../src/pace.js');
+  const { coastSpeed } = await import('../src/head-unit.js');
   const coast = (seconds) => {
     const duel = createDuel({ x: 1950, rivalStamina: 1, restAt: 0 });
     let speed = roadSpeed(80);

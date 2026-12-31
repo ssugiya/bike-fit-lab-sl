@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { coastCadence, coastSpeed, isFast, pickRival, pickRivals, pickRivalStance, relativeSpeed, roadSpeed } from '../src/pace.js';
+import { coastSpeed } from '../src/head-unit.js';
+import { coastCadence, isFast, pickRival, pickRivals, pickRivalStance, relativeSpeed, roadSpeed } from '../src/pace.js';
 
 const slow = { stance: 'seated', cadence: 80 };
 const attack = { stance: 'attack', cadence: 80 };

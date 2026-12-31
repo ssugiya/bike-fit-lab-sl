@@ -4,7 +4,7 @@
 // ==========================================
 
 import { parseWins } from './duel.js';
-import { RESTING_BPM, formatDistance, parseDistance, pulseScale, shownPower, stepBpm, stepPower } from './head-unit.js';
+import { RESTING_BPM, formatDistance, formatSlope, parseDistance, pulseScale, shownPower, stepBpm, stepPower } from './head-unit.js';
 
 const WINS_STORAGE_KEY = 'bikeFitWins_v1';
 const DISTANCE_STORAGE_KEY = 'bikeFitDistance_v1';
@@ -22,6 +22,8 @@ export function createBikeComputer(root, { reducedMotion, askReset }) {
   const heartEl = byId('road-heart-value');
   const heartIcon = byId('road-heart-icon');
   const crankIcon = byId('road-crank-icon');
+  const slopeEl = byId('road-slope-value');
+  const slopeIcon = byId('road-slope-icon');
   const crownEl = byId('crown');
   let totalKm = 0;   // 道を走った距離。この端末での通算。ガレージのローラーの分は数えない
   let unsavedKm = 0; // そのうち、まだ端末に残していない分
@@ -92,8 +94,8 @@ export function createBikeComputer(root, { reducedMotion, askReset }) {
       void crownEl.offsetWidth; // 続けて勝っても、毎回動かし直す
       crownEl.classList.add('won');
     },
-    /** effort: 漕ぎ方 (head-unit.js) / speed: 速さ (m/s) / isShown: 道を走っているか */
-    update(dt, { effort, speed, crankAngle, isShown }) {
+    /** effort: 漕ぎ方 (head-unit.js) / speed: 速さ (m/s) / slope: 坂の角度 (ラジアン) / isShown: 道を走っているか */
+    update(dt, { effort, speed, crankAngle, slope, isShown }) {
       bpm = stepBpm(bpm, dt, effort);
       watts = stepPower(watts, dt, effort);
       seconds += dt;
@@ -103,6 +105,8 @@ export function createBikeComputer(root, { reducedMotion, askReset }) {
       unsavedKm += km;
       if (seconds - savedAt >= DISTANCE_SAVE_S) saveDistance();
       show(distanceEl, formatDistance(totalKm));
+      show(slopeEl, formatSlope(slope));
+      slopeIcon.style.transform = slope < 0 ? 'scaleX(-1)' : ''; // 下りでは、右へ下がる坂にする
       show(speedEl, String(Math.round(speed * 3.6)));
       if (seconds - powerShownAt >= POWER_REFRESH_S) {
         powerShownAt = seconds;

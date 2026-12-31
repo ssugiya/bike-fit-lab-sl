@@ -28,21 +28,26 @@ export function createBuildings() {
   const buildings = SIZES.map(([width, height, depth, gap]) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.scale.set(width, height, depth);
-    mesh.position.set(0, height / 2, FRONT_Z - depth / 2);
+    mesh.position.z = FRONT_Z - depth / 2;
     mesh.renderOrder = -3; // 相手や地面より先に描く
     group.add(mesh);
     const start = left + width / 2;
     left += width + gap;
-    return { mesh, start };
+    return { mesh, start, width, height };
   });
 
   return {
     group,
-    /** distance: 走った距離 (mm) / cameraZ: カメラの奥行き / amount: 濃さ 0〜1 */
-    update({ distance, cameraZ, amount }) {
+    /** distance: 走った距離 (mm) / cameraZ: カメラの奥行き / amount: 濃さ 0〜1 / slope: 坂の角度 (ラジアン) */
+    update({ distance, cameraZ, amount, slope }) {
       uFade.value = OPACITY * amount * THREE.MathUtils.smoothstep(cameraZ, ...SIDE);
       group.visible = uFade.value > 0;
-      buildings.forEach(({ mesh, start }) => { mesh.position.x = loopX(start - distance, HALF); });
+      buildings.forEach(({ mesh, start, width, height }) => {
+        mesh.position.x = loopX(start - distance, HALF);
+        // 坂でもまっすぐ立てる。谷側の足元が浮かないよう、傾けた分だけ埋める
+        mesh.rotation.z = -slope;
+        mesh.position.y = (height / 2) * Math.cos(slope) - (width / 2) * Math.abs(Math.sin(slope));
+      });
     },
   };
 }

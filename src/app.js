@@ -27,7 +27,7 @@ import { crankArmGeometry, spiderArmGeometry } from './crank.js';
 import { createHelmet, shellMat } from './helmet.js';
 import { HAIR_COLOR, SHORTS_ROWS, SLEEVE_ROWS, createHairGeometry, girthOf, torsoOutline, torsoProfile } from './body.js';
 import { CADENCE_RANGE, STARTING_CADENCE, degPerSecond, parseCadence } from './cadence.js';
-import { DANCE_STYLES, danceMotion, mixPoses, mixStyles, rollAbout, standingPose } from './dance.js';
+import { DANCE_STYLES, danceMotion, mixPoses, mixStyles, rollAbout, standingPoses } from './dance.js';
 import { HEAD_FOLLOW, ROLL_SHARE, fadeSway, shoulderSway } from './sway.js';
 import { initLanguageSwitcher, getDockText, formatFitWarning, getUnreachableText } from './i18n.js';
 import { createFork } from './fork.js';
@@ -58,8 +58,8 @@ import { createHistory } from './history.js';
 import { createMobileDock, formatSigned } from './mobile-dock.js';
 import { createJointFan, KNEE_MAX_FAN, KNEE_MIN_FAN, ELBOW_FAN, TORSO_FAN } from './joint-fan.js';
 import { createPlumbLine } from './plumb-line.js';
-import { coastCadence, coastSpeed, pickRivals, roadSpeed } from './pace.js';
-import { stepSpeed } from './head-unit.js';
+import { coastCadence, pickRivals, roadSpeed } from './pace.js';
+import { coastSpeed, stepSpeed } from './head-unit.js';
 import { createRivals } from './rivals.js';
 import { createSound } from './sound.js';
 import { createBikeComputer } from './bike-computer.js';
@@ -71,6 +71,7 @@ import { CLOSE_GAP, dragOf, COAST_S, isMilestone, rivalSkill } from './duel.js';
 import { createConfetti } from './confetti.js';
 import { GROUND_BACK, LINES_BACK, ROAD_EDGE, fadeAtEdge, uBehind } from './edge-fade.js';
 import { createBuildings } from './buildings.js';
+import { createTerrain, fixedSlope } from './slope.js';
 import { createAeroBar } from './aero-bar.js';
 import { createSurroundings } from './surroundings.js';
 import { createWorkshop } from './workshop.js';
@@ -527,10 +528,13 @@ crossLines.position.copy(roadGrid.position);
 roadGrid.scale.x = ROAD_BACK / GRID_HALF_SIZE; // 進む向きの線だけなので、伸ばしても間隔は変わらない
 const CROSS_LINES_GONE = 3000; // この速さ (mm/s) で消える
 const buildings = createBuildings();
+const terrain = createTerrain({ fixed: fixedSlope(window.location.search) });
+/** 坂の角度 (ラジアン)。ガレージの床は平ら。景色が傾くので、「視差効果を減らす」では坂にしない */
+const slopeNow = () => (reducedMotion.matches ? 0 : terrain.angle * (1 - indoor));
 function updateScenery() {
   crossLines.material.opacity = (1 - indoor) * Math.max(0, 1 - speedMmPerSec / CROSS_LINES_GONE);
   // 大きな背景が流れるので、「視差効果を減らす」では出さない
-  buildings.update({ distance: roadDistance, cameraZ: camera.position.z, amount: reducedMotion.matches ? 0 : 1 - indoor });
+  buildings.update({ distance: roadDistance, cameraZ: camera.position.z, amount: reducedMotion.matches ? 0 : 1 - indoor, slope: slopeNow() });
 }
 const dashMat = fadeAtEdge(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }), { edge: ROAD_EDGE });
 // 前後へ長く続き、奥はビルの足元で霞む地面。線やビルより先に描く。色は style.css の道の色に合わせる
@@ -560,6 +564,7 @@ let indoorGoal = 1;
 
 function showIndoor(amount) {
   indoor = amount;
+  if (amount === 1) terrain.reset();
   workshop.setAmount(amount);
   groundGroup.visible = amount < 1;
   roadGrid.material.opacity = 1 - amount;
@@ -1122,9 +1127,9 @@ function placeUpperBody() {
   head.position.copy(neckBase).sub(shoulderCenter).multiplyScalar(HEAD_FOLLOW).add(headRest);
   if (up > 0) {
     upperBody.standing ??= [DANCE_STYLES.standing, DANCE_STYLES.attack].map((style) =>
-      standingPose(pedalingContext.setup, rider, pedalingContext.landmarks, groundY, style));
+      standingPoses(pedalingContext.setup, rider, pedalingContext.landmarks, groundY, style));
     const attack = THREE.MathUtils.smoothstep(attackAmount, 0, 1);
-    const standing = mixPoses(...upperBody.standing, attack);
+    const standing = mixPoses(...upperBody.standing.map((poseAt) => poseAt(slopeNow())), attack);
     const style = mixStyles(DANCE_STYLES.standing, DANCE_STYLES.attack, attack);
     const motion = danceMotion(pedalAngle, style);
     elbowOut = style.elbowOut * up;
@@ -2052,10 +2057,10 @@ function animate(now = performance.now()) {
   const effort = { stance: gripOfState === 'aero' ? 'seated' : stance, cadence, torsoAngle: state.rider.torsoAngle };
   if (isRolling) {
     const drag = dragOf({ ...effort, stance: 'seated' });
-    speedMmPerSec = coastSpeed(speedMmPerSec / 1000, dt, drag) * 1000;
-    duelSpeed = coastSpeed(duelSpeed, dt, drag);
+    speedMmPerSec = coastSpeed(speedMmPerSec / 1000, dt, drag, slopeNow()) * 1000;
+    duelSpeed = coastSpeed(duelSpeed, dt, drag); // 勝負は、坂でも平地と同じ進み方にする
   } else {
-    if (focus === 'road') speedMmPerSec = stepSpeed(speedMmPerSec / 1000, dt, { ...effort, drag: dragOf(effort) }) * 1000;
+    if (focus === 'road') speedMmPerSec = stepSpeed(speedMmPerSec / 1000, dt, { ...effort, drag: dragOf(effort), slope: slopeNow() }) * 1000;
     else speedMmPerSec += (paceGoal * 1000 - speedMmPerSec) * Math.min(1, dt * 3);
     duelSpeed += (paceGoal - duelSpeed) * Math.min(1, dt * 3);
   }
@@ -2074,6 +2079,10 @@ function animate(now = performance.now()) {
     // センターラインを前(+X)から後ろ(-X)へ同じ速度で流す（グリッド範囲内にクリップ）
     roadDistance += speedMmPerSec * dt;
     updateRoadDashes();
+    if (indoorGoal === 0) {
+      terrain.advance((speedMmPerSec * dt) / 1000);
+      if (danceAmount > 0 && !state.rider.autoRotate) isMoved = true; // 立ったまま惰性で進む間も、坂に合わせて腰を動かす
+    }
   }
 
   if (isMoved) updatePedaling();
@@ -2081,14 +2090,14 @@ function animate(now = performance.now()) {
   const me = { ...effort, cadence: isPedaling() && !isCoasting() ? cadence : 0, speed: speedMmPerSec / 1000 };
   // 足を止めても、すぐには置いていかれない。落ちた速さの分だけ離される
   const pace = isRolling && !isCoasting() ? { ...me, stance: 'seated', cadence: coastCadence(duelSpeed), isCoasting: true } : me;
-  const needsDraw = rivals.update(dt, { isOn: isRidingView(), me: pace, groundY: groundGroup.position.y, viewHalfAt: laneViewHalf });
+  const needsDraw = rivals.update(dt, { isOn: isRidingView(), me: pace, groundY: groundGroup.position.y, viewHalfAt: laneViewHalf, slope: slopeNow() });
   if (needsDraw || rivalLine.group.visible) invalidate(); // 相手が消えた後も、ひとことを消すまでは描く
   // まだ1台もちぎっていなければ、仕掛けどきにアタックのボタンを光らせる。言葉では教えない
   stanceButton.classList.toggle('is-calling', bikeComputer.wins === 0 && isRidingView() && rivals.isCatchable);
   if (confetti.update(dt, { isOn: isRidingView(), speed: speedMmPerSec, groundY: groundGroup.position.y })) invalidate();
   const { duel } = rivals;
   const isSheltered = duel?.place === 'behind' && duel.x >= CLOSE_GAP;
-  bikeComputer.update(dt, { effort: { ...me, isSheltered, drag: dragOf(me) }, speed: me.speed, crankAngle: state.rider.crankAngle, isShown: isRidingView() });
+  bikeComputer.update(dt, { effort: { ...me, isSheltered, drag: dragOf(me) }, speed: me.speed, crankAngle: state.rider.crankAngle, slope: slopeNow(), isShown: isRidingView() });
   updateCoasting(dt);
   updateDuelView(dt);
   // 道でも、止まっている間はガレージの静かな編成にする
@@ -2099,6 +2108,8 @@ function animate(now = performance.now()) {
   hasJustWon = false;
   hasJustSpoken = false;
 
+  const slope = slopeNow();
+  camera.up.set(Math.sin(slope), Math.cos(slope), 0); // 道から見た、本当の真上
   controls.update();
   if (!needsRender) return;
   needsRender = false;

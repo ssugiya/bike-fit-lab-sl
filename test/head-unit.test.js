@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RESTING_BPM, formatDistance, parseDistance, pulseScale, shownPower, steadyBpm, steadyPower, steadySpeed, stepBpm, stepPower, stepSpeed } from '../src/head-unit.js';
+import { RESTING_BPM, coastSpeed, formatDistance, formatSlope, parseDistance, pulseScale, shownPower, steadyBpm, steadyPower, steadySpeed, stepBpm, stepPower, stepSpeed } from '../src/head-unit.js';
+import { slopeAngle } from '../src/slope.js';
 
 const at = (cadence, stance = 'seated') => ({ stance, cadence });
 const after = (bpm, seconds, me) => {
@@ -97,4 +98,45 @@ test('速さは少し遅れて伸び、緩めるともっとゆっくり落ち�
   assert.ok(share(stepSpeed(low, 0.3, hard)) < 0.3);
   assert.ok(share(stepSpeed(low, 3, hard)) > 0.8);
   assert.ok(share(stepSpeed(high, 1.5, easy)) > 0.5);
+});
+
+test('斜度は整数の%で、下りには負の符号を付ける', () => {
+  assert.equal(formatSlope(Math.atan(0.074)), '7%');
+  assert.equal(formatSlope(Math.atan(-0.15)), '-15%');
+  assert.equal(formatSlope(Math.atan(-0.002)), '0%');
+});
+
+const kmhOn = (percent, me = {}) => steadySpeed({ stance: 'seated', cadence: 80, slope: slopeAngle(percent), ...me }) * 3.6;
+
+test('同じ漕ぎ方でも、上りは急なほど遅く、下りは急なほど速い', () => {
+  const speeds = [-15, -10, -5, 0, 5, 10, 15].map((percent) => kmhOn(percent));
+  assert.ok(speeds.every((v, i) => i === 0 || v < speeds[i - 1]));
+  assert.ok(Math.abs(kmhOn(0) - 33) < 1e-9);
+  assert.ok(kmhOn(15) > 9 && kmhOn(-15) < 65, `${speeds}`);
+});
+
+test('坂の速さは、使うパワーと釣り合う', () => {
+  for (const percent of [-15, -3, 3, 15]) for (const cadence of [1, 40, 80, 220]) for (const stance of ['seated', 'attack']) {
+    const v = kmhOn(percent, { stance, cadence }) / 3.6;
+    const air = 180 * (v / (33 / 3.6)) ** 3;
+    const climb = 80 * 9.8 * 0.4 * Math.sin(slopeAngle(percent)) * v;
+    assert.ok(v > 0 && Math.abs(air + climb - steadyPower({ stance, cadence })) < 0.01, `${percent} ${cadence} ${stance}`);
+  }
+});
+
+test('風の強さは、下りほど速さに効き、上りではあまり効かない', () => {
+  const gain = (percent) => kmhOn(percent, { drag: 0.9 }) / kmhOn(percent);
+  assert.ok(gain(-10) > gain(0) && gain(0) > gain(10));
+});
+
+test('足を止めると、上りでは早く止まり、下りでは転がり続ける', () => {
+  const after = (percent, seconds, from = 33 / 3.6) => {
+    let speed = from;
+    for (let t = 0; t < seconds; t += 0.02) speed = coastSpeed(speed, 0.02, 1, slopeAngle(percent));
+    return speed * 3.6;
+  };
+  assert.ok(after(10, 15) === 0 && after(0, 15) > 0);
+  assert.ok(after(-5, 120) > 20 && after(-15, 120) > 40);
+  assert.ok(Math.abs(after(-15, 300) - after(-15, 200)) < 0.1);
+  assert.ok(after(-5, 120) < kmhOn(-5));
 });

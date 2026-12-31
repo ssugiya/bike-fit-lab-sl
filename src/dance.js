@@ -6,6 +6,7 @@
 // （BB が原点、+X が前、+Z が右）、自転車から見た体の傾きとして計算する
 // ==========================================
 import { computePedalingFrame } from './kinematics.js';
+import { MAX_PERCENT, slopeAngle } from './slope.js';
 
 const deg2rad = (deg) => (deg * Math.PI) / 180;
 
@@ -54,9 +55,13 @@ const oppositeSide = (a, b, deg) => Math.sqrt(a * a + b * b - 2 * a * b * Math.c
 
 const MAX_STANDING_TORSO_DEG = 78; // ハンドルが近い自転車でも、上体を後ろへ反らさず、肘を曲げて立つ
 
-/** 立った姿勢の腰の位置と、上体の角度 (度)。体格と自転車が変わったときに1回だけ求める */
-export function standingPose(setup, rider, landmarks, groundY, style) {
-  const { hipX, elbowFlexDeg } = style;
+/**
+ * 立った姿勢の腰の位置と、上体の角度 (度)。体格と自転車が変わったときに1回だけ求める
+ * slope: 坂の角度 (ラジアン、上りが正)。坂でも水平な地面に対してまっすぐ立つよう、腰を上りでは前へ、下りでは後ろへ動かす
+ */
+export function standingPose(setup, rider, landmarks, groundY, style, slope = 0) {
+  const { elbowFlexDeg } = style;
+  const hipXAt = (y) => style.hipX + y * Math.tan(slope);
   // 1回転のどこでも、膝が伸びきらない一番高い腰の位置
   const legLimit = oppositeSide(rider.thighLength, rider.shinLength, KNEE_MAX_DEG);
   const steps = Array.from({ length: 36 }, (_, i) => {
@@ -64,7 +69,7 @@ export function standingPose(setup, rider, landmarks, groundY, style) {
     return { ankle: ankleR, ...danceMotion(Math.atan2(PedalR.y, PedalR.x), style) };
   });
   const reaches = (y) => steps.every(({ ankle, bodyRoll, bob }) => {
-    const hip = rollAbout({ x: hipX, y: y + bob, z: landmarks.hipR.z }, bodyRoll, groundY);
+    const hip = rollAbout({ x: hipXAt(y), y: y + bob, z: landmarks.hipR.z }, bodyRoll, groundY);
     return Math.hypot(hip.x - ankle.x, hip.y - ankle.y, hip.z - ankle.z) <= legLimit;
   });
   let [low, high] = [0, legLimit];
@@ -73,7 +78,7 @@ export function standingPose(setup, rider, landmarks, groundY, style) {
     if (reaches(middle)) low = middle;
     else high = middle;
   }
-  const hip = { x: hipX, y: low };
+  const hip = { x: hipXAt(low), y: low };
 
   // 肘が軽く曲がる距離に肩が来るよう、腰を中心に上体を起こす
   const grip = landmarks.gripR;
@@ -83,5 +88,15 @@ export function standingPose(setup, rider, landmarks, groundY, style) {
   const torso = rider.torsoLength;
   const cos = (torso ** 2 + toGrip ** 2 - arm ** 2) / (2 * torso * toGrip);
   const torsoAngle = Math.atan2(grip.y - hip.y, grip.x - hip.x) + Math.acos(Math.min(1, Math.max(-1, cos)));
-  return { hip, torsoAngle: Math.min(MAX_STANDING_TORSO_DEG, (torsoAngle * 180) / Math.PI) };
+  return { hip, torsoAngle: Math.min(MAX_STANDING_TORSO_DEG - (slope * 180) / Math.PI, (torsoAngle * 180) / Math.PI) };
+}
+
+/**
+ * 坂の角度から、立った姿勢を返す関数。坂は走りながら変わるので、いちばん急な上りと下り、平地の3つだけ先に求め、間をつなぐ
+ * (足が届く範囲は凸なので、間の姿勢でも届く)
+ */
+export function standingPoses(setup, rider, landmarks, groundY, style) {
+  const steepest = slopeAngle(MAX_PERCENT);
+  const [down, flat, up] = [-steepest, 0, steepest].map((slope) => standingPose(setup, rider, landmarks, groundY, style, slope));
+  return (slope) => mixPoses(flat, slope < 0 ? down : up, Math.min(1, Math.abs(slope) / steepest));
 }

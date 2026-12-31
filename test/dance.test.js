@@ -5,12 +5,12 @@ import { DEFAULT_RIDER, DEFAULT_SETUP, deriveFromHeight } from '../src/defaults.
 import {
   ELBOW_BEND_DIR, computeBikeGeometry, computePedalingFrame, computeRiderLandmarks, solve2LinkIK3D, solveTorsoAngle,
 } from '../src/kinematics.js';
-import { DANCE_STYLES, danceMotion, rollAbout, standingPose } from '../src/dance.js';
+import { DANCE_STYLES, danceMotion, rollAbout, standingPoses } from '../src/dance.js';
 
 const RIDERS = [['44', 1500], ['54', 1780], ['61', 1950]];
 
 /** 1回転の間の、膝の角度と肘の曲がり */
-function ride(size, height, style) {
+function ride(size, height, style, slope = 0) {
   const frame = frameOf('tarmac_sl8', size);
   const derived = deriveFromHeight(height, 170);
   const rider = { ...DEFAULT_RIDER, ...derived.rider, height };
@@ -19,7 +19,7 @@ function ride(size, height, style) {
   rider.torsoAngle = solveTorsoAngle(bike, setup, rider);
   const seated = computeRiderLandmarks(bike, setup, rider);
   const groundY = frame.bbDrop - setup.wheelOuterRadius;
-  const pose = standingPose(setup, rider, seated, groundY, style);
+  const pose = standingPoses(setup, rider, seated, groundY, style)(slope);
   const torso = (pose.torsoAngle * Math.PI) / 180;
   const steps = Array.from({ length: 72 }, (_, i) => {
     const { PedalR } = computePedalingFrame(setup, rider, seated, i * 5);
@@ -62,4 +62,17 @@ test('自転車は踏み込む足と反対へ傾き、体はその逆に起き�
   assert.ok(rightDown.lean < 0 && leftDown.lean > 0);
   assert.ok(rightDown.bodyRoll > 0);
   assert.ok(Math.abs(rightDown.lean + leftDown.lean) < 1e-9);
+});
+
+test('坂では、水平な地面に対してまっすぐ立つよう、上りは腰を前へ、下りは後ろへ動かす', () => {
+  for (const [name, style] of Object.entries(DANCE_STYLES)) {
+    for (const [size, height] of RIDERS) {
+      const flat = ride(size, height, style).pose.hip;
+      for (const slope of [0.03, 0.07, 0.11, 0.148, -0.03, -0.07, -0.11, -0.148]) {
+        const { pose: { hip }, steps } = ride(size, height, style, slope);
+        assert.ok((hip.x - flat.x) * Math.sign(slope) > flat.y * Math.abs(slope) * 0.8, `${name} ${height} ${slope}`);
+        assert.ok(steps.every((s) => s.legOk && s.armOk), `${name} ${height} ${slope}`);
+      }
+    }
+  }
 });

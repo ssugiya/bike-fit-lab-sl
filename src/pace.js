@@ -10,11 +10,6 @@ const lerp = (a, b, t) => a + (b - a) * Math.min(1, Math.max(0, t));
 /** ケイデンスに見合う、走る速さ (m/s) */
 export const roadSpeed = (cadence) => (cadence * KMH_PER_RPM) / 3.6;
 
-const ROLL_DRAG = 0.25;  // 転がり抵抗で落ちる速さ (m/s²)。遅くても効くので、いつかは止まる
-const AIR_DRAG = 0.006;  // 空気抵抗。速いほど強く落ちる。実際より強くして、時速33km から約25秒で止める
-/** 足を止めて惰性で進むときの、dt 秒後の速さ (m/s)。drag は風の受けやすさで、伏せているほど小さい */
-export const coastSpeed = (speed, dt, drag = 1) => Math.max(0, speed - (ROLL_DRAG + AIR_DRAG * drag * speed * speed) * dt);
-
 /** 惰性の速さを保つのに要る回転数。休んでいるのと同じなので、80rpm より上にはしない */
 export const coastCadence = (speed) => Math.min(80, speed / roadSpeed(1));
 

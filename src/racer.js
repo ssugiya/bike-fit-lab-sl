@@ -13,7 +13,7 @@ import { createHelmet, shellMat } from './helmet.js';
 import { HAIR_COLOR, SHORTS_ROWS, SLEEVE_ROWS, createHairGeometry, girthOf, torsoOutline, torsoProfile } from './body.js';
 import { DEFAULT_FRAME, DEFAULT_SETUP, DEFAULT_RIDER, deriveFromHeight } from './defaults.js';
 import { isFlatBar, computeBikeGeometry, computeRiderLandmarks, solveTorsoAngle, computePedalingFrame, solve2LinkIK3D, computeAeroBar, headPose } from './kinematics.js';
-import { DANCE_STYLES, danceMotion, mixPoses, mixStyles, rollAbout, standingPose } from './dance.js';
+import { DANCE_STYLES, danceMotion, mixPoses, mixStyles, rollAbout, standingPoses } from './dance.js';
 
 const vec = (p) => new THREE.Vector3(p.x, p.y, p.z);
 const defaultMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, flatShading: true });
@@ -210,25 +210,25 @@ export function createRacer({ frame: savedFrame, setup: savedSetup, rider: saved
   });
   arms.forEach(({ upper, fore }) => { upper.userData.girth = fore.userData.girth = girthOf('arm', rider.body); });
 
-  const poses = [DANCE_STYLES.standing, DANCE_STYLES.attack].map((style) => standingPose(setup, rider, marks, groundY, style));
+  const poses = [DANCE_STYLES.standing, DANCE_STYLES.attack].map((style) => standingPoses(setup, rider, marks, groundY, style));
   const dropsStyle = { ...DANCE_STYLES.attack, elbowFlexDeg: DROPS_ELBOW_DEG };
-  const dropsPose = dropMarks ? standingPose(setup, rider, dropMarks, groundY, dropsStyle) : null;
+  const dropsPose = dropMarks ? standingPoses(setup, rider, dropMarks, groundY, dropsStyle) : null;
   let inDrops = 0; // 下ハンドルに持ち替えた割合
   let low = 0; // 立った姿勢のうち、アタックの伏せた形に近い割合
   let crankDeg = Math.random() * 360;
   let up = 0;
   const matrix = new THREE.Matrix4();
 
-  /** 1こま進める。rpm: 足の速さ / speed: m/s / stance: seated / standing / attack / tuck: 上体を下げる割合 */
-  function update(dt, { rpm, speed, stance: wanted, tuck: wantedTuck = 0 }) {
+  /** 1こま進める。rpm: 足の速さ / speed: m/s / stance: seated / standing / attack / tuck: 上体を下げる割合 / slope: 坂の角度 (ラジアン) */
+  function update(dt, { rpm, speed, stance: wanted, tuck: wantedTuck = 0, slope = 0 }) {
     const stance = isAero ? 'seated' : wanted;
     const tuck = isAero ? 0 : wantedTuck;
     crankDeg = (crankDeg + rpm * 6 * dt) % 360;
     up += ((stance === 'seated' ? 0 : 1) - up) * Math.min(1, dt * 6);
     if (stance !== 'seated') low += ((stance === 'attack' ? 1 : 0) - low) * Math.min(1, dt * 6);
     if (dropMarks) inDrops += ((stance === 'attack' ? 1 : 0) - inDrops) * Math.min(1, dt * 6);
-    const attackPose = dropsPose ? mixPoses(poses[1], dropsPose, inDrops) : poses[1];
-    const standing = mixPoses(poses[0], attackPose, low);
+    const attackPose = dropsPose ? mixPoses(poses[1](slope), dropsPose(slope), inDrops) : poses[1](slope);
+    const standing = mixPoses(poses[0](slope), attackPose, low);
     const style = mixStyles(DANCE_STYLES.standing, DANCE_STYLES.attack, low);
     wheels.forEach((w) => { w.rotation.z -= (speed * dt) / (setup.wheelOuterRadius / 1000); });
     crank.rotation.z = -THREE.MathUtils.degToRad(crankDeg);
