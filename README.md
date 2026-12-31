@@ -6,7 +6,8 @@ BikeRideLab is a browser app with a real-scale (1 unit = 1 mm) 3D bike and a rid
 
 **▶ Try it: https://ssugiya.github.io/bikeridelab/** — no install, works on phones and desktops.
 
-![BikeRideLab](docs/demo.gif)
+![BikeRideLab](docs/bikeridelab1.png)
+![BikeRideLab](docs/bikeridelab2.png)
 
 [日本語](#日本語)
 
