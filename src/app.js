@@ -64,6 +64,7 @@ import { createRivals } from './rivals.js';
 import { createSound } from './sound.js';
 import { createBikeComputer } from './bike-computer.js';
 import { createHeadLabels } from './head-labels.js';
+import { createSpeechLabel } from './speech-label.js';
 import { createLinePicker, parseLines } from './rival-talk.js';
 import { createViewGizmo } from './view-gizmo.js';
 import { CLOSE_GAP, dragOf, COAST_S, isMilestone, rivalSkill } from './duel.js';
@@ -1961,14 +1962,9 @@ function placeHeadLabels() {
 }
 
 /** 相手のひとこと。相手のハンドルの上に出す */
-const rivalLine = document.getElementById('rival-line');
-function placeRivalLine() {
-  const line = isRidingView() ? rivals.line : null;
-  rivalLine.hidden = !line;
-  if (!line) return;
-  if (rivalLine.textContent !== line.text) rivalLine.textContent = line.text;
-  placeAt(rivalLine, line.point, true);
-}
+const rivalLine = createSpeechLabel(renderer);
+scene.add(rivalLine.group);
+const placeRivalLine = () => rivalLine.update(isRidingView() ? rivals.line : null, camera, container.clientWidth, container.clientHeight);
 
 /** 勝負で体力が尽きたら、しばらく足を止めて惰性で走る。その後は、座って休める回転数から漕ぎ直す */
 let coastLeft = 0;
@@ -2086,7 +2082,7 @@ function animate(now = performance.now()) {
   // 足を止めても、すぐには置いていかれない。落ちた速さの分だけ離される
   const pace = isRolling && !isCoasting() ? { ...me, stance: 'seated', cadence: coastCadence(duelSpeed), isCoasting: true } : me;
   const needsDraw = rivals.update(dt, { isOn: isRidingView(), me: pace, groundY: groundGroup.position.y, viewHalfAt: laneViewHalf });
-  if (needsDraw || !rivalLine.hidden) invalidate(); // 相手が消えた後も、ひとことを消すまでは描く
+  if (needsDraw || rivalLine.group.visible) invalidate(); // 相手が消えた後も、ひとことを消すまでは描く
   // まだ1台もちぎっていなければ、仕掛けどきにアタックのボタンを光らせる。言葉では教えない
   stanceButton.classList.toggle('is-calling', bikeComputer.wins === 0 && isRidingView() && rivals.isCatchable);
   if (confetti.update(dt, { isOn: isRidingView(), speed: speedMmPerSec, groundY: groundGroup.position.y })) invalidate();
@@ -2108,10 +2104,10 @@ function animate(now = performance.now()) {
   needsRender = false;
   updateScenery();
   viewGizmo.update();
+  placeRivalLine();
   renderer.render(scene, camera);
   placeJointLabel();
   placeHeadLabels();
-  placeRivalLine();
 }
 
 // 起動時に state から全スライダーUIを同期
@@ -2259,7 +2255,7 @@ function takeThumbnail() {
   const thumbCamera = new THREE.OrthographicCamera(-width * scale, width * scale, height * scale, -height * scale, 10, 10000);
   thumbCamera.position.set(FULL_VIEW.x, FULL_VIEW.y, 5000);
 
-  const hidden = [groundGroup, workshop.group, ghost.group, rivals.group, confetti.mesh].filter((group) => group.visible);
+  const hidden = [groundGroup, workshop.group, ghost.group, rivals.group, rivalLine.group, confetti.mesh].filter((group) => group.visible);
   hidden.forEach((group) => { group.visible = false; });
   renderer.render(scene, thumbCamera);
   const canvas = document.createElement('canvas');

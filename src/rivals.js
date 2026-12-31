@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { createRacer } from './racer.js';
 import { SUN_SHADOW, createGroundShadow } from './shadow.js';
+import { RIVAL_STENCIL } from './speech-label.js';
 import { createWind } from './wind.js';
 import { EDGE, edgeAt, fadeAtEdge, uEdge } from './edge-fade.js';
 import { canCatch, createDuel, dragOf, passingZ } from './duel.js';
@@ -20,7 +21,7 @@ const HALF_LENGTH = 950;    // 自転車の長さの半分
 const CATCH_BEFORE = 600;   // 自分の横に並ぶより手前。狭い画面でも、抜いた後まで映る
 const LABEL_FADE = 400;
 const LABEL_ABOVE_HEAD = 190;
-const LINE_AT = { x: 480, y: 1260 }; // ひとことを出す、ハンドルの上で顔の下。体は漕ぐたびに揺れるので、BB の真下の地面から測る (mm)
+const LINE_AT = { x: 620, y: 1260 }; // ひとことを出す、ハンドルの上で顔の下。体は漕ぐたびに揺れるので、BB の真下の地面から測る (mm)
 const FIRST_WAIT_S = 3;
 const WAIT_S = [8, 12];
 const REACTION_S = 1;       // 急に速く（遅く）なったら、これ以内に次の1台を出す
@@ -41,7 +42,7 @@ const MIN_WHEEL_SPEED = 6;  // 自分が止まっていても、相手は走っ�
 /** 地面の端で薄くなる材質。uFade は全体の濃さ */
 const uFade = { value: 1 };
 const material = fadeAtEdge(
-  new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, flatShading: true, transparent: true }), { uFade });
+  new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, flatShading: true, transparent: true, stencilWrite: true, stencilRef: RIVAL_STENCIL, stencilZPass: THREE.ReplaceStencilOp }), { uFade });
 
 /**
  * pick(count): 次に出す相手 { saved, name } を count 台まで。いなければ空
