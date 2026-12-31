@@ -71,6 +71,7 @@ import { createConfetti } from './confetti.js';
 import { fadeAtEdge, uBehind } from './edge-fade.js';
 import { createBuildings } from './buildings.js';
 import { createAeroBar } from './aero-bar.js';
+import { createSurroundings } from './surroundings.js';
 import { createWorkshop } from './workshop.js';
 import { createGroundShadow } from './shadow.js';
 
@@ -285,26 +286,29 @@ const backLight = new THREE.DirectionalLight(0xe6eeff, 0.9);
 backLight.position.set(-1000, 1000, -1500);
 scene.add(backLight);
 
-// 室内（蛍光灯）と屋外（日光）のライティング定義
+// 室内（シャッターからの外光）と屋外（日光）のライティング定義。環境光の大半は surroundings が受け持ち、envIntensity はその強さ
+const surroundings = createSurroundings(renderer);
 const LIGHT_INDOOR = {
-  hemiSky: new THREE.Color(0xe6f0ff),
-  hemiGround: new THREE.Color(0x9aa3ad),
-  hemiIntensity: 1.85,
-  dirColor: new THREE.Color(0xedf4ff),
-  dirIntensity: 1.55,
-  dirPos: new THREE.Vector3(300, 2400, 900),
-  backColor: new THREE.Color(0xdce8ff),
-  backIntensity: 0.85,
+  hemiSky: new THREE.Color(0xeef1f5),
+  hemiGround: new THREE.Color(0xa08a72),
+  hemiIntensity: 0.6,
+  dirColor: new THREE.Color(0xfbfaf6),
+  dirIntensity: 1.9,
+  dirPos: new THREE.Vector3(1900, 1500, 1500), // 右前の開いたシャッター
+  backColor: new THREE.Color(0xffe3c4), // 壁と床の照り返し
+  backIntensity: 0.35,
+  envIntensity: 0.75,
 };
 const LIGHT_OUTDOOR = {
   hemiSky: new THREE.Color(0xdbeeff),
   hemiGround: new THREE.Color(0x8a8f7a),
-  hemiIntensity: 1.5,
+  hemiIntensity: 0.5,
   dirColor: new THREE.Color(0xfff1d6),
   dirIntensity: 2.55,
   dirPos: new THREE.Vector3(1400, 1800, 1600),
   backColor: new THREE.Color(0xcfe2ff),
-  backIntensity: 0.7,
+  backIntensity: 0.3,
+  envIntensity: 0.7,
 };
 
 // 画面に変化があったときだけ描画する
@@ -313,7 +317,10 @@ function invalidate() {
   needsRender = true;
 }
 controls.addEventListener('change', invalidate);
-renderer.domElement.addEventListener('webglcontextrestored', invalidate);
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  surroundings.bakeAll();
+  showIndoor(indoor);
+});
 
 // 部品の材質。色は実物に合わせる。映り込む環境がないので、金属度は低くして色を出す
 const standardMat = (color, roughness, metalness = 0.05, flatShading = true) =>
@@ -339,8 +346,9 @@ const twoTone = {
   uIsVertical: { value: 0 },
 };
 const SOLID_COLOR_SPLIT = -1e6; // どの位置も境界より上になり、1色になる
+const PAINT_GLOSS = 3; // フレームに映る灯りを強める量。0 で素の強さ、上げるほどツルッとする
 function createPaintMat() {
-  const mat = standardMat(0xffffff, 0.45, 0.1);
+  const mat = standardMat(0xffffff, 0.2, 0); // ほかの部品よりツヤのある塗装。金属度を上げると、映る光に塗装の色が付いて浮く
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, twoTone);
     shader.vertexShader = shader.vertexShader
@@ -357,7 +365,9 @@ function createPaintMat() {
       .replace(
         '#include <color_fragment>',
         '#include <color_fragment>\nfloat coord = mix(vTwoToneWorldPos.x, vTwoToneWorldPos.y, uIsVertical);\nif (coord < uSplit) { diffuseColor.rgb = uColor2; }'
-      );
+      )
+      // 灯りの映り込みだけを強める。壁や空まで強めると、塗装の色が白っぽくなる
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\nradiance += max(radiance - 0.8, 0.0) * ${PAINT_GLOSS.toFixed(2)};`);
   };
   mat.customProgramCacheKey = () => 'two-tone';
   return mat;
@@ -548,7 +558,7 @@ function showIndoor(amount) {
   roadShadow.setOpacity(1 - amount);
   dashMat.opacity = 0.85 * (1 - amount);
   document.getElementById('stage-indoor').style.opacity = amount;
-  // 室内（蛍光灯）⇔ 屋外（日光）の光源を滑らかに補間
+  // 室内（シャッターからの外光）⇔ 屋外（日光）の光源を滑らかに補間
   hemiLight.color.copy(LIGHT_OUTDOOR.hemiSky).lerp(LIGHT_INDOOR.hemiSky, amount);
   hemiLight.groundColor.copy(LIGHT_OUTDOOR.hemiGround).lerp(LIGHT_INDOOR.hemiGround, amount);
   hemiLight.intensity = THREE.MathUtils.lerp(LIGHT_OUTDOOR.hemiIntensity, LIGHT_INDOOR.hemiIntensity, amount);
@@ -557,6 +567,13 @@ function showIndoor(amount) {
   dirLight.position.copy(LIGHT_OUTDOOR.dirPos).lerp(LIGHT_INDOOR.dirPos, amount);
   backLight.color.copy(LIGHT_OUTDOOR.backColor).lerp(LIGHT_INDOOR.backColor, amount);
   backLight.intensity = THREE.MathUtils.lerp(LIGHT_OUTDOOR.backIntensity, LIGHT_INDOOR.backIntensity, amount);
+  const { soft, sharp } = surroundings.at(amount);
+  scene.environment = soft;
+  scene.environmentIntensity = THREE.MathUtils.lerp(LIGHT_OUTDOOR.envIntensity, LIGHT_INDOOR.envIntensity, amount);
+  [frameMat, forkMat].forEach((mat) => {
+    mat.envMap = sharp;
+    mat.envMapIntensity = scene.environmentIntensity;
+  });
   invalidate();
 }
 showIndoor(1);

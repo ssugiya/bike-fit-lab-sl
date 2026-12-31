@@ -65,9 +65,45 @@ function drumGeometry() {
   ]);
 }
 
+const LIGHT_LIFT = 3; // 床とちらつかない高さ
+/** 開いたシャッターから床に落ちる、縁のぼけた光。右前から斜めに差し込む */
+function createLightPool() {
+  const material = new THREE.ShaderMaterial({
+    vertexShader: `
+varying vec2 vAt;
+void main() {
+  vAt = position.xz;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+    // 光の向きに沿った along と、横の across で四角を作る。入口から遠いほど、縁がぼけて弱まる
+    fragmentShader: `
+uniform float uOpacity;
+varying vec2 vAt;
+void main() {
+  vec2 dir = normalize(vec2(1.9, 1.5));
+  float along = dot(vAt, dir);
+  float across = abs(dot(vAt, vec2(-dir.y, dir.x)));
+  float blur = mix(700.0, 200.0, smoothstep(-1500.0, 2500.0, along));
+  float pool = (1.0 - smoothstep(1150.0 - blur, 1150.0 + blur, across)) * smoothstep(-1500.0, 1100.0, along);
+  float edge = 1.0 - smoothstep(2300.0, 3000.0, max(abs(vAt.x), abs(vAt.y)));
+  gl_FragColor = vec4(1.0, 0.93, 0.82, uOpacity * pool * edge * 0.3);
+}`,
+    uniforms: { uOpacity: { value: 1 } },
+    transparent: true,
+    depthWrite: false,
+    // 床に光を足す。背景との重なり具合 (アルファ) は変えない
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.SrcAlphaFactor,
+    blendDst: THREE.OneFactor,
+    blendSrcAlpha: THREE.ZeroFactor,
+    blendDstAlpha: THREE.OneFactor,
+  });
+  return new THREE.Mesh(new THREE.PlaneGeometry(FLOOR_HALF * 2, FLOOR_HALF * 2).rotateX(-Math.PI / 2), material);
+}
+
 export function createWorkshop() {
   const group = new THREE.Group();
-  const floorMat = fading({ vertexColors: true, roughness: 0.95 });
+  const floorMat = fading({ vertexColors: true, roughness: 0.95, color: new THREE.Color().setScalar(0.72) }); // 光だまりが見えるよう、床そのものは抑える
   const metalMat = fading({ vertexColors: true, roughness: 0.5, metalness: 0.1 });
   const railMat = fading({ color: 0x33373d, roughness: 0.7 });
   const floor = new THREE.Mesh(floorGeometry(), floorMat);
@@ -82,7 +118,8 @@ export function createWorkshop() {
   });
   const feet = [0, 1].map(() => new THREE.Mesh(new THREE.BoxGeometry(50, 22, DRUM_HALF_WIDTH * 2 + 110), railMat));
   const shadow = createGroundShadow();
-  group.add(floor, shadow.mesh, ...drums, ...rails, ...feet);
+  const pool = createLightPool();
+  group.add(floor, pool, shadow.mesh, ...drums, ...rails, ...feet);
   group.visible = false;
 
   return {
@@ -95,7 +132,8 @@ export function createWorkshop() {
       drums.forEach((drum, i) => drum.position.set(...spots[i], 0));
       const floorY = Math.min(...spots.map(([, y]) => y)) - DRUM_RADIUS - FLOOR_GAP;
       floor.position.y = floorY;
-      shadow.place(RearHub.x, FrontHub.x, floorY);
+      pool.position.y = floorY + LIGHT_LIFT;
+      shadow.place(RearHub.x - 90, FrontHub.x - 90, floorY, -80); // 光と反対側へずらす
       const [from, to] = [spots[0][0] - 90, spots[2][0] + 90];
       rails.forEach((rail) => {
         rail.scale.x = to - from;
@@ -112,6 +150,7 @@ export function createWorkshop() {
     setAmount(amount) {
       group.visible = amount > 0;
       shadow.setOpacity(amount);
+      pool.material.uniforms.uOpacity.value = amount;
       [floorMat, metalMat, railMat].forEach((mat) => { mat.opacity = amount; });
     },
   };

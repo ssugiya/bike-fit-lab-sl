@@ -46,7 +46,10 @@ body {
 .stage-indoor {
   position: absolute;
   inset: 0;
-  background: linear-gradient(#d8d3cb 0%, #cbc5bb 60%, #b9b1a5 100%);
+  /* 右のシャッターから入る光で、左の奥ほど暗い */
+  background:
+    linear-gradient(100deg, rgba(74, 62, 50, 0.3) 0%, rgba(74, 62, 50, 0) 62%),
+    linear-gradient(#dedad2 0%, #d0cac0 60%, #b9b1a5 100%);
 }
 
 #canvas-container {
