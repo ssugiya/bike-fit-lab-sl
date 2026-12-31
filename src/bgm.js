@@ -18,7 +18,7 @@ export const SONGS = {
       lead: { scenes: ['ride'], chance: 0.75 },
     },
   },
-  battle: { bpm: 160, bars: 4, parts: { battle: {} } },
+  battle: { bpm: 160, bars: 8, parts: { battle: {} } },
   win: { bpm: 160, bars: 4, parts: { win: {} } },
 };
 const FILL = 'fill'; // バトルの直前に重ねる、BPM 80 の1小節
