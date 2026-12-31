@@ -22,6 +22,7 @@ const CATCH_BEFORE = 600;   // 自分の横に並ぶより手前。狭い画面�
 const LABEL_FADE = 400;
 const LABEL_ABOVE_HEAD = 190;
 const LINE_AT = { x: 620, y: 1260 }; // ひとことを出す、ハンドルの上で顔の下。体は漕ぐたびに揺れるので、BB の真下の地面から測る (mm)
+const MOUTH_FROM_HEAD = new THREE.Vector3(90, -70, 0);
 const FIRST_WAIT_S = 3;
 const WAIT_S = [8, 12];
 const REACTION_S = 1;       // 急に速く（遅く）なったら、これ以内に次の1台を出す
@@ -60,7 +61,7 @@ export function createRivals({ pick, skill, say, onWin }) {
   let speed = 0;
   let wasFast = false;
   let fighting = null; // 勝負中の相手
-  let speaker = null;  // 最後に勝負した相手 { rival, talk, point: ひとことを出す場所 }。見えなくなっても、言い終えるまで残す
+  let speaker = null;  // 最後に勝負した相手 { rival, talk, point: ひとことを出す場所, mouth: 口元 }。見えなくなっても、言い終えるまで残す
   let reach = 0;       // DUEL_REACH をどれだけ効かせるか。0〜1
 
   function remove(rival) {
@@ -74,7 +75,7 @@ export function createRivals({ pick, skill, say, onWin }) {
     fighting = rivals.find(({ x }) => canCatch(x)) ?? null;
     if (!fighting) return;
     const persona = pickPersona();
-    speaker = { rival: fighting, point: new THREE.Vector3(), talk: createTalk({ persona, say: (trigger) => say(trigger, persona.kind) }) };
+    speaker = { rival: fighting, point: new THREE.Vector3(), mouth: new THREE.Vector3(), talk: createTalk({ persona, say: (trigger) => say(trigger, persona.kind) }) };
     fighting.duel = createDuel({ x: fighting.x, rivalStamina: THREE.MathUtils.lerp(...RIVAL_STAMINA, Math.random()), restAt: THREE.MathUtils.lerp(...RIVAL_REST_AT, Math.random()), skill: skill(), persona });
     fighting.pace = 1;
     fighting.startX = DUEL_LEAVE_X;
@@ -125,8 +126,8 @@ export function createRivals({ pick, skill, say, onWin }) {
     group,
     /** 勝負の様子 { x: 相手の位置, stamina: { me, rival }, isCoasting }。勝負していなければ null */
     get duel() { return fighting?.duel ?? null; },
-    /** 相手のひとこと { text, point }。黙っていれば null */
-    get line() { return speaker?.talk.line ? { text: speaker.talk.line, point: speaker.point } : null; },
+    /** 相手のひとこと { text, point, mouth }。黙っていれば null */
+    get line() { return speaker?.talk.line ? { text: speaker.talk.line, point: speaker.point, mouth: speaker.mouth } : null; },
     /** 画面に見えていて、いま速く漕ぎ出せば食いつける相手がいるか */
     get isCatchable() { return !fighting && !wasFast && rivals.some(({ x, isSeen }) => isSeen && canCatch(x)); },
     /** 名前と、置く場所と、濃さ */
@@ -182,6 +183,7 @@ export function createRivals({ pick, skill, say, onWin }) {
         rival.rpm = (rival.rpm ?? rpm) + (rpm - (rival.rpm ?? rpm)) * Math.min(1, dt * 5);
         racer.update(dt, { stance, rpm: rival.rpm, speed: Math.max(MIN_WHEEL_SPEED, me.speed + ownSpeed) });
         rival.labelPoint.copy(racer.headPosition()).add(racer.group.position);
+        if (speaker?.rival === rival) speaker.mouth.copy(rival.labelPoint).add(MOUTH_FROM_HEAD);
         rival.labelPoint.y += LABEL_ABOVE_HEAD;
       });
       // 前にいる方に風を当てる。抜く途中で入れ替わる
