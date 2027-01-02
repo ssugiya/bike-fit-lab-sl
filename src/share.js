@@ -62,6 +62,7 @@ const URL_COLOR_KEYS = {
   tc: 'tireColor',
   hc: 'helmetColor',
   jc: 'jerseyColor',
+  slc: 'sleeveColor',
   pc: 'shortsColor',
   kc: 'sockColor',
   oc: 'shoeColor',

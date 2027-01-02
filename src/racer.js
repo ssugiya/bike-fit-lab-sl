@@ -99,6 +99,7 @@ export function createRacer({ frame: savedFrame, setup: savedSetup, rider: saved
   const merged = (parts) => new THREE.Mesh(mergeGeometries(parts), material);
   const colors = { ...DEFAULT_COLORS, ...savedColors };
   const { jerseyColor: jersey, shortsColor: shorts } = colors;
+  const sleeve = colors.sleeveColor || jersey;
   const fitted = deriveFromHeight(savedRider?.height ?? 1780, DEFAULT_SETUP.crankLength, savedRider?.body);
   const frame = { ...DEFAULT_FRAME, ...savedFrame };
   const setup = { ...DEFAULT_SETUP, ...fitted.setup, ...savedSetup };
@@ -196,7 +197,7 @@ export function createRacer({ frame: savedFrame, setup: savedSetup, rider: saved
   const arms = [[marks.shoulderR, marks.wristR, marks.gripR, marks.elbowBendR, dropMarks?.wristR], [marks.shoulderL, marks.wristL, marks.gripL, marks.elbowBendL, dropMarks?.wristL]].map(([from, wrist, grip, bend, dropWrist]) => ({
     dropWrist: dropWrist ? vec(dropWrist) : null,
     from: vec(from), wrist: vec(wrist), hold: vec(isAero ? grip : wrist), bend, // TTバーでは、肘をパッドからずらさない
-    upper: merged([tint(LIMBS.sleeve, jersey), tint(LIMBS.upperArm, SKIN)]), fore: merged([tint(LIMBS.forearm, SKIN)]),
+    upper: merged([tint(LIMBS.sleeve, sleeve), tint(LIMBS.upperArm, SKIN)]), fore: merged([tint(LIMBS.forearm, SKIN)]),
   }));
   legs.forEach((leg) => body.add(leg.thigh, leg.shin, leg.shoe));
   arms.forEach((arm) => body.add(arm.upper, arm.fore));

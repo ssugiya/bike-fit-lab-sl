@@ -334,6 +334,7 @@ const MATS = {
   rail: standardMat(0x9a9ea4, 0.4, 0.3, false),
   skin: standardMat(0xcdb5a2, 0.88),
   jersey: standardMat(0x4d7c7a, 0.85),
+  sleeve: standardMat(0x4d7c7a, 0.85),
   shorts: standardMat(0x2f3947, 0.88),
   sock: standardMat(0xeef0f2, 0.85),
   shoe: standardMat(0x3a424e, 0.8),
@@ -723,6 +724,7 @@ const PAINT_TARGETS = {
   tireColor: [sidewallMat.color],
   helmetColor: [shellMat.color],
   jerseyColor: [MATS.jersey.color],
+  sleeveColor: [MATS.sleeve.color],
   shortsColor: [MATS.shorts.color],
   sockColor: [MATS.sock.color],
   shoeColor: [MATS.shoe.color],
@@ -904,7 +906,7 @@ function rebuildScene(pose = state) {
     [shoulderR, elbowIK_R.C, wristR, landmarks.gripR, 1, landmarks.elbowBendR],
     [shoulderL, elbowIK_L.C, wristL, landmarks.gripL, -1, landmarks.elbowBendL],
   ].map(([shoulder, elbow, wrist, grip, side, bend]) => {
-    const sleeve = createLimb(LIMBS.sleeve, shoulder, elbow, MATS.jersey, armGirth);
+    const sleeve = createLimb(LIMBS.sleeve, shoulder, elbow, MATS.sleeve, armGirth);
     const upperArm = createLimb(LIMBS.upperArm, shoulder, elbow, armMat, armGirth);
     const elbowJoint = createJoint(LIMBS.elbow, elbow, armMat);
     elbowJoint.scale.setScalar(armGirth);

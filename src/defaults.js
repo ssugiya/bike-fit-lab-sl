@@ -78,6 +78,7 @@ export const DEFAULT_COLORS = {
   tireColor: '#1d1d1f', // タイヤの側面。路面に触れる部分はいつも黒
   helmetColor: '#f1f2f3',
   jerseyColor: '#4d7c7a',
+  sleeveColor: '#4d7c7a',
   shortsColor: '#2f3947',
   sockColor: '#eef0f2',
   shoeColor: '#3a424e',
