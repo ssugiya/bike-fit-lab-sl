@@ -81,13 +81,19 @@ const DEFAULT_COLORS = {
   jerseyColor: '#4d7c7a', shortsColor: '#20262f', sockColor: '#eef0f2', shoeColor: '#eef0f2',
 };
 
-/** 塗り分けに合わせて、位置から色を返す。境目は app.js の塗装と同じ */
-function framePaint({ frameColor, frameColor2, frameColorMode }, frame) {
+/** 塗り分けに合わせて、位置から色を返す。境目は app.js の塗装と同じ（4象限） */
+function framePaint({ frameColor, frameColor2, frameColor3, frameColor4, frameColorMode }, frame) {
+  const splitX = frame.reach * 0.35;
+  const splitY = frame.stack * 0.52;
+  if (frameColor3 && frameColor4) {
+    const [c1, c2, c3, c4] = [frameColor, frameColor2 || frameColor, frameColor3, frameColor4].map((c) => new THREE.Color(c));
+    return (x, y) => (y >= splitY ? (x >= splitX ? c2 : c1) : (x >= splitX ? c4 : c3));
+  }
   if (!frameColor2 || !['vertical', 'horizontal'].includes(frameColorMode)) return frameColor;
   const [main, second] = [new THREE.Color(frameColor), new THREE.Color(frameColor2)];
   return frameColorMode === 'vertical'
-    ? (x, y) => (y < frame.stack * 0.52 ? second : main)
-    : (x) => (x < frame.reach * 0.35 ? second : main);
+    ? (x, y) => (y < splitY ? second : main)
+    : (x) => (x < splitX ? second : main);
 }
 
 /**

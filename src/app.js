@@ -345,8 +345,10 @@ const MATS = {
 // フレームとフォークの塗装。色と塗り分けは uniform で変え、材質は使い回す
 const twoTone = {
   uColor2: { value: new THREE.Color() },
-  uSplit: { value: 0 },
-  uIsVertical: { value: 0 },
+  uColor3: { value: new THREE.Color() },
+  uColor4: { value: new THREE.Color() },
+  uSplitX: { value: 0 },
+  uSplitY: { value: 0 },
 };
 const SOLID_COLOR_SPLIT = -1e6; // どの位置も境界より上になり、1色になる
 const PAINT_GLOSS = 3; // フレームに映る灯りを強める量。0 で素の強さ、上げるほどツルッとする
@@ -363,11 +365,11 @@ function createPaintMat() {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform vec3 uColor2;\nuniform float uSplit;\nuniform float uIsVertical;\nvarying vec3 vTwoToneWorldPos;'
+        '#include <common>\nuniform vec3 uColor2;\nuniform vec3 uColor3;\nuniform vec3 uColor4;\nuniform float uSplitX;\nuniform float uSplitY;\nvarying vec3 vTwoToneWorldPos;'
       )
       .replace(
         '#include <color_fragment>',
-        '#include <color_fragment>\nfloat coord = mix(vTwoToneWorldPos.x, vTwoToneWorldPos.y, uIsVertical);\nif (coord < uSplit) { diffuseColor.rgb = uColor2; }'
+        '#include <color_fragment>\nfloat isTop = step(uSplitY, vTwoToneWorldPos.y);\nfloat isFront = step(uSplitX, vTwoToneWorldPos.x);\ndiffuseColor.rgb = mix(mix(uColor3, uColor4, isFront), mix(diffuseColor.rgb, uColor2, isFront), isTop);'
       )
       // 灯りの映り込みだけを強める。壁や空まで強めると、塗装の色が白っぽくなる
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\nradiance += max(radiance - 0.8, 0.0) * ${PAINT_GLOSS.toFixed(2)};`);
@@ -719,6 +721,8 @@ function holdTorso(pose, heldAngle) {
 const PAINT_TARGETS = {
   frameColor: [frameMat.color, forkMat.color],
   frameColor2: [twoTone.uColor2.value],
+  frameColor3: [twoTone.uColor3.value],
+  frameColor4: [twoTone.uColor4.value],
   logoColor: [MATS.logo.color],
   barTapeColor: [tapeMat.color],
   tireColor: [sidewallMat.color],
@@ -801,11 +805,9 @@ function rebuildScene(pose = state) {
   roadShadow.place(bike.RearHub.x, bike.FrontHub.x, 0);
 
   // --- 塗装 ---
-  const isVertical = state.frameColorMode === 'vertical';
-  const isTwoTone = isVertical || state.frameColorMode === 'horizontal';
   paint();
-  twoTone.uIsVertical.value = isVertical ? 1 : 0;
-  twoTone.uSplit.value = !isTwoTone ? SOLID_COLOR_SPLIT : isVertical ? f.stack * 0.52 : f.reach * 0.35;
+  twoTone.uSplitX.value = f.reach * 0.35;
+  twoTone.uSplitY.value = f.stack * 0.52;
 
   // --- フレーム描画（全チューブを1つのメッシュにまとめる） ---
   const tubes = frameTubes(bike, { ...f, seatstayJoinPct: s.seatstayJoinPct ?? 85 }, s);
@@ -1775,7 +1777,7 @@ function syncColorUI() {
     document.getElementById(`val-${key}`).textContent = state[key];
   });
   document.getElementById('inp-frameColorMode').value = state.frameColorMode;
-  document.getElementById('row-frameColor2').hidden = state.frameColorMode === 'solid';
+  document.getElementById('row-frameColor2').hidden = false;
 }
 
 document.getElementById('inp-frameColorMode').addEventListener('change', (e) => {

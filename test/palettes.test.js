@@ -8,7 +8,7 @@ const contrast = (a, b) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 const assertValid = ({ frameColorMode, colors }, label) => {
-  assert.ok(['solid', 'vertical', 'horizontal'].includes(frameColorMode), label);
+  assert.ok(['solid', 'vertical', 'horizontal', 'quad'].includes(frameColorMode), label);
   assert.deepEqual(Object.keys(colors).sort(), Object.keys(DEFAULT_COLORS).sort(), label);
   for (const [key, color] of Object.entries(colors)) assert.match(color, /^#[0-9a-f]{6}$/, `${label} ${key}`);
   assert.ok(contrast(colors.frameColor, colors.logoColor) >= 2, `${label}: ロゴがフレームに埋もれる`);

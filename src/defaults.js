@@ -72,7 +72,9 @@ export function wheelsForRoad({ wheelOuterRadius, rimOuterRadius }) {
 /** 色の初期値。共有URLとメモリーに含める項目もこの一覧に従う */
 export const DEFAULT_COLORS = {
   frameColor: '#ffea00',
-  frameColor2: '#111827',
+  frameColor2: '#ffea00',
+  frameColor3: '#ffea00',
+  frameColor4: '#ffea00',
   logoColor: '#111111',
   barTapeColor: '#222630',
   tireColor: '#1d1d1f', // タイヤの側面。路面に触れる部分はいつも黒
@@ -90,7 +92,7 @@ export const DEFAULT_COLORS = {
  */
 export const NEUTRAL_BIKES = [
   { modelId: 'canyon_ultimate_cfr', size: 'M', colors: { frameColor: '#ffea00', logoColor: '#111111' } },
-  { modelId: 'pardus_robin_evo', size: 'M', colors: { frameColor: '#0085ca', logoColor: '#ffffff' } },
+  { modelId: 'pardus_robin_evo', size: 'M', colors: { frameColor: '#0085ca', frameColor2: '#0085ca', frameColor3: '#0085ca', frameColor4: '#0085ca', logoColor: '#ffffff' } },
 ];
 
 /** exceptId: いま出ているモデル。続けて押しても、別のバイクが出るようにする */

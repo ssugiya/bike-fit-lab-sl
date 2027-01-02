@@ -57,6 +57,8 @@ const URL_FRAME_KEYS = {
 const URL_COLOR_KEYS = {
   c: 'frameColor',
   c2: 'frameColor2',
+  c3: 'frameColor3',
+  c4: 'frameColor4',
   lc: 'logoColor',
   bc: 'barTapeColor',
   tc: 'tireColor',

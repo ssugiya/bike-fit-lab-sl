@@ -6,7 +6,17 @@ import { DEFAULT_COLORS } from './defaults.js';
 /** 側面が茶色いタイヤ（タンウォール） */
 const TAN = '#b8864b';
 
-const palette = (name, frameColorMode, colors) => ({ name, frameColorMode, colors: { ...DEFAULT_COLORS, ...colors } });
+const palette = (name, frameColorMode, colors) => {
+  const base = { ...DEFAULT_COLORS, ...colors };
+  const c1 = base.frameColor;
+  const c2 = base.frameColor2 ?? c1;
+  const quad = frameColorMode === 'vertical'
+    ? { frameColor: c1, frameColor2: c1, frameColor3: c2, frameColor4: c2 }
+    : frameColorMode === 'horizontal'
+      ? { frameColor: c1, frameColor2: c2, frameColor3: c1, frameColor4: c2 }
+      : { frameColor: c1, frameColor2: c1, frameColor3: c1, frameColor4: c1 };
+  return { name, frameColorMode, colors: { ...base, ...quad } };
+};
 
 /** 最初の2つは、起動時に出るニュートラルバイクの色 */
 export const PALETTES = [
@@ -104,11 +114,10 @@ export function findPalette({ frameColorMode, ...colors }) {
 }
 
 /** 見えている色の項目。単色のフレームでは2色目を除く */
-export const visibleColorKeys = ({ frameColorMode }) =>
-  Object.keys(DEFAULT_COLORS).filter((key) => key !== 'frameColor2' || frameColorMode !== 'solid');
+export const visibleColorKeys = () => Object.keys(DEFAULT_COLORS);
 
 // これだけ同じ色が残っていれば、そのセットを手直ししたものとみなす
-const MIN_SHARED_COLORS = 6;
+const MIN_SHARED_COLORS = 9;
 
 /**
  * いまの色の元になった配色セット。手直しした後も「Sakura +」のように元が分かるようにする
@@ -118,7 +127,7 @@ export function describePalette(colors) {
   const exact = findPalette(colors);
   if (exact >= 0) return { index: exact, edited: false };
   const keys = visibleColorKeys(colors);
-  const shared = PALETTES.map((p) => keys.filter((key) => colors[key].toLowerCase() === (p.colors[key] ?? (key === 'sleeveColor' ? p.colors.jerseyColor : ''))) .length
+  const shared = PALETTES.map((p) => keys.filter((key) => (colors[key] || '').toLowerCase() === (p.colors[key] ?? (key === 'sleeveColor' ? p.colors.jerseyColor : p.colors.frameColor ?? '')).toLowerCase()).length
     + (p.frameColorMode === colors.frameColorMode ? 0.5 : 0));
   const best = Math.max(...shared);
   return { index: best >= MIN_SHARED_COLORS ? shared.indexOf(best) : -1, edited: true };
@@ -169,13 +178,28 @@ export function randomColors(random = Math.random) {
   const white = '#f4f5f6';
 
   const frameColor = pick([main, main, main, dark, white]);
-  const frameColorMode = pick(['solid', 'solid', 'vertical', 'horizontal']);
+  const second = pick([accent, dark, white].filter((c) => c !== frameColor));
+  const frameColorMode = pick(['solid', 'vertical', 'horizontal', 'quad']);
+  const [c1, c2, c3, c4] = frameColorMode === 'solid'
+    ? [frameColor, frameColor, frameColor, frameColor]
+    : frameColorMode === 'vertical'
+      ? [frameColor, frameColor, second, second]
+      : frameColorMode === 'horizontal'
+        ? [second, frameColor, second, frameColor]
+        : pick([
+            [frameColor, frameColor, second, pick([accent, dark, white])],
+            [frameColor, second, frameColor, pick([accent, dark, white])],
+            [frameColor, second, pick([accent, dark, white]), frameColor],
+            [second, frameColor, pick([accent, dark, white]), frameColor],
+          ]);
   return {
     frameColorMode,
     colors: {
-      frameColor,
-      frameColor2: pick([accent, dark, white].filter((c) => c !== frameColor)),
-      logoColor: luminance(frameColor) > 0.3 ? dark : white,
+      frameColor: c1,
+      frameColor2: c2,
+      frameColor3: c3,
+      frameColor4: c4,
+      logoColor: luminance(c1) > 0.3 ? dark : white,
       barTapeColor: pick([dark, dark, white, accent]),
       tireColor: pick([DEFAULT_COLORS.tireColor, DEFAULT_COLORS.tireColor, DEFAULT_COLORS.tireColor, TAN]),
       helmetColor: pick([white, dark, main, accent]),
